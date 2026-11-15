@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 558,
-  "estado": "disparada",
+  "estado": "parada",
   "etapa": 7,
-  "desde": "2026-11-15T04:03:27.713Z",
+  "desde": "2026-11-15T04:04:24.285Z",
   "tentativas": 0,
   "entrega": "entrega/558-leituras-do-banco",
   "pr": null,
@@ -11,26 +11,26 @@
   "sessao": "https://claude.ai/code/cse_015EoPZsUXKnYDVRG8LAiHAP",
   "pergunta": {
     "branch": null,
-    "feito": "Nada implementado: li o contrato da etapa 7, o ListPayeesUseCase, o EditRulesUseCase.list, os dois controllers e as duas páginas do front, e parei antes de escrever código.",
+    "feito": "Nada implementado nesta sessão: a resposta pede uma decisão de arquitetura (dado guardado e invalidação) que o contrato da etapa 7 não cobre. Nenhuma branch criada.",
     "opcoes": [
       {
         "letra": "A",
         "recomendada": true,
-        "texto": "Paginar no servidor com o servidor calculando tudo: a página de Favorecidos vem com as regras de cada um (texto e destino) e as regras gerais à parte; a busca casa o destino no servidor; o \"Juntar?\" e a contagem vêm de uma consulta de candidatos (CNPJ base por SQL, nome cortado por intervalo de chave normalizada) com o mesmo resultado, provado por propriedade contra a versão em Java; o ↑/↓ percorre só a página aberta e a URL ?favorecido= pede a página dele ao servidor. Mantém a lista sem limite zerada, custa a etapa inteira (back e front) e muda o ↑/↓ entre páginas."
+        "texto": "Guardar os pares candidatos de junção numa tabela nova (migração), atualizada na mesma transação em que um favorecido é criado, renomeado, juntado, apagado ou muda de CNPJ, só para os pares do favorecido afetado; \"Juntar?\" e a contagem viram consulta nessa tabela, a lista segue paginada no servidor, a busca pelo destino, as regras gerais e o ↑/↓ seguem a A anterior; ADR novo, linha em heuristicas.md e propriedade provando guardado = calculado do zero. A etapa fica maior (migração, atualização nos casos de uso, ADR)."
       },
       {
         "letra": "B",
         "recomendada": false,
-        "texto": "Paginar no servidor só Regras e o resto de Favorecidos (a busca pelo nome, \"Com regra\"/\"Sem regra\" e a contagem por filtro no SQL), deixando o \"Juntar?\" e a busca por destino numa consulta separada só de sugestões (um GET próprio, limitado aos favorecidos com par candidato) que o front junta à página; sem mudar o ↑/↓."
+        "texto": "Não guardar: calcular os candidatos por consulta (CNPJ base em SQL, nome cortado por intervalo de chave), como na opção A da pergunta anterior, provado por propriedade contra a versão em Java. Sem tabela nova, sem invalidação, custo de leitura por página."
       },
       {
         "letra": "C",
         "recomendada": false,
-        "texto": "Dividir a etapa 7 em duas (7a Regras, que é direta; 7b Favorecidos com a decisão de A ou B) e acrescentar a 7b ao plano, mexendo no checklist da issue."
+        "texto": "Dividir a etapa 7 em 7a (Regras e o resto de Favorecidos paginados, sem o \"Juntar?\") e 7b (a tabela de pares guardados e o \"Juntar?\"), acrescentando a 7b ao plano e ao checklist da issue."
       }
     ],
-    "porque": "O \"Parar se\" da etapa diz para parar se um filtro de hoje depender de algo que só o Java calcula sobre a lista inteira. É o caso: (1) \"Juntar?\" vem do ListPayeesUseCase comparando cada favorecido com todos os outros (CounterpartyNames.truncationOf, CNPJ base e descartes), que não cabe numa consulta sem reescrever a heurística; (2) a busca da tela casa também o texto do destino, que o front monta de GET /api/rules inteiro e do AccountStore, e com as Regras paginadas o front deixa de ter todas as regras (o groupRules, as regras gerais e o showGeneral dependem delas); (3) o ↑/↓ e o abrir pelo ?favorecido= percorrem a lista filtrada de todas as páginas. O contrato não diz qual comportamento vale em cada um.",
-    "texto": "A tela Favorecidos calcula no front, sobre a lista inteira, o filtro \"Juntar?\" (as sugestões de juntar, pares comparados em Java), a busca pelo destino (\"Vai para\", montado das regras e dos rótulos das contas), as regras gerais no topo e o ↑/↓ entre páginas; como pagina no servidor sem mudar o que se vê?"
+    "porque": "Sua resposta propõe guardar as sugestões de junção e revê-las só quando entra um favorecido novo. Faz sentido para a paginação (o filtro e a contagem viram um SELECT simples), mas é decisão de arquitetura que o contrato não cobre: tabela nova com migração Flyway, um ponto de invalidação (criar, renomear, juntar, apagar favorecido, mudar o CNPJ, descartar sugestão) e uma heurística guardada, o que pede ADR e linha em docs/heuristicas.md (ADR-0035). O risco é o guardado ficar velho se algum caminho de gravação esquecer de recalcular; por isso a recomendada guarda só os pares candidatos e mantém o veredito final no domínio, com uma propriedade do jqwik provando que o guardado é igual ao calculado do zero. Os outros pontos (busca pelo destino, regras gerais, ↑/↓) seguem a opção A da pergunta anterior.",
+    "texto": "O \"Juntar?\" passa a ser guardado numa tabela (pares candidatos), recalculada só quando entra ou muda um favorecido, em vez de calculado a cada leitura?"
   },
   "resposta": "mas essa sugestão ser calculada em tempo real faz sentido? Não deveria ficar guardado e rever isso apenas quando entra um novo favorecido?",
   "anterior": null,
@@ -286,6 +286,13 @@
       "de": "parada",
       "para": "disparada",
       "evento": "seguir",
+      "nota": "etapa 7"
+    },
+    {
+      "em": "2026-11-15T04:04:24.285Z",
+      "de": "disparada",
+      "para": "parada",
+      "evento": "parei",
       "nota": "etapa 7"
     }
   ]
