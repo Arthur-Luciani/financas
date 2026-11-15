@@ -48,6 +48,7 @@ class PayeePageFlowTest extends ClassificationFlowTest {
 		assertThat(names(page("?q=comida pagina"))).containsExactly("Aurora Pagina");
 		assertThat(names(page("?filter=WITH_RULE"))).containsExactly("Aurora Pagina");
 		assertThat(page("?filter=NO_RULE").get("total").asInt()).isEqualTo(2);
+		assertThat(page("?filter=MERGE").get("total").asInt()).isZero();
 
 		// cada favorecido da página traz as regras dele, com o lugar na ordem; as gerais vêm à parte
 		JsonNode withRule = list(page("?filter=WITH_RULE").get("items")).getFirst();
@@ -56,6 +57,18 @@ class PayeePageFlowTest extends ClassificationFlowTest {
 		assertThat(page("").get("general").get("total").asInt()).isEqualTo(1);
 		assertThat(page("?filter=NO_RULE").get("general").get("total").asInt()).isZero();
 		assertThat(page("?q=nada que case").get("general").get("items")).isEmpty();
+
+		// o chip "Juntar?": dois favorecidos com o nome cortado pelo banco se sugerem; o servidor filtra e conta
+		JsonNode full = pixToPerson(checking, "-40.00", "2026-08-07", "Rosana Aparecida Dias Lima");
+		JsonNode cut = pixToPerson(checking, "-50.00", "2026-08-08", "ROSANA APARECIDA DIAS LIM");
+		api().post(Map.of("transactionId", full.get("id").asLong()), "/api/payees").ok();
+		api().post(Map.of("transactionId", cut.get("id").asLong()), "/api/payees").ok();
+		JsonNode merge = page("?filter=MERGE");
+		assertThat(merge.get("total").asInt()).isEqualTo(2);
+		assertThat(merge.get("mergeCount").asInt()).isEqualTo(2);
+		assertThat(page("").get("mergeCount").asInt()).isEqualTo(2);
+		assertThat(page("?filter=NO_RULE").get("mergeCount").asInt()).isEqualTo(2);
+		assertThat(list(merge.get("items")).stream().allMatch(e -> !e.get("mergeSuggestions").isEmpty())).isTrue();
 
 		// o favorecido pedido leva à página que o tem
 		JsonNode focused = page("?limit=1&focus=" + aurora);
