@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { account, payeePage } from '../api/testing';
@@ -118,6 +118,32 @@ describe('regras em várias páginas', () => {
     const el = await open('/aprendido/regras?pagina=3');
     expect(el.querySelectorAll('.list-item').length).toBe(20);
     expect(el.textContent).toContain('REGRA 101');
+  });
+
+  it('trocar de página pede a página nova ao servidor', async () => {
+    const el = await open('/aprendido/regras');
+    [...el.querySelectorAll<HTMLButtonElement>('app-pagination button')].find((b) => b.textContent!.trim() === '3')!.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const req = http.expectOne((r) => r.url === '/api/rules' && r.params.get('offset') === '100');
+    expect(req.request.params.get('limit')).toBe('50');
+    req.flush(page(MANY.slice(100, 150), MANY.length));
+  });
+
+  it('buscar pede ao servidor e volta para a primeira página', async () => {
+    const el = await open('/aprendido/regras?pagina=2');
+    const input = el.querySelector<HTMLInputElement>('app-search-field input')!;
+    input.value = 'Regra 1';
+    input.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+    // a busca espera a pessoa parar de digitar
+    await new Promise((done) => setTimeout(done, 400));
+    harness.detectChanges();
+    const req = http.match((r) => r.url === '/api/rules' && r.params.get('q') === 'Regra 1').at(-1)!;
+    expect(req.request.params.get('offset')).toBe('0');
+    req.flush(page(MANY.slice(0, 3), 3));
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).not.toContain('pagina');
   });
 
   it('subir e descer valem para o grupo inteiro: só a primeira e a última de todas ficam paradas', async () => {

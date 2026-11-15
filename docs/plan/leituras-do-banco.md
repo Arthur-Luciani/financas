@@ -665,6 +665,9 @@ filtros vindas do servidor; o que se vê não muda.
   (`ClassificationApi.payees()`) → #573 (o seletor sob demanda). O ↑/↓ entre páginas e o painel aberto numa página que
   saiu eram do cálculo no front: mudou, como decidido. A busca de Regras casa a frase e o nome da conta de destino (não o
   caminho completo da conta); a de Favorecidos, o nome, os identificadores e as contas de destino.
+- **Prints**: a demonstração tem 40 favorecidos e 32 regras, uma página só; os prints mostram a busca e os filtros nas duas
+  telas (1440×900 e 390×844), e a página 2 fica coberta pelos specs (`rules-page.spec.ts` e `learned-page.spec.ts`, com 120
+  itens) → descartada (a demo não tem dados para a segunda página).
 - **Pendências descobertas**: o seletor de favorecido com a lista inteira → #573; Favorecidos ainda monta a lista toda em
   memória a cada página (opção B) e o "Juntar?" é O(n²) → #574 (modelo de leitura do favorecido, junto com a
   decisão sobre guardar os pares).
