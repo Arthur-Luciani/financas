@@ -111,12 +111,10 @@ export class SplitDialog {
       next: (list) => this.payees.set(payeeOptionsOf(list)),
       error: () => this.payees.set([]),
     });
-    this.ledger
-      .receivableAccounts()
-      .subscribe({
-        next: (list) => this.known.set([...list].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))),
-        error: () => this.known.set([]),
-      });
+    this.ledger.receivableAccounts().subscribe({
+      next: (list) => this.known.set([...list].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))),
+      error: () => this.known.set([]),
+    });
     // as contas dão o nome do devedor ao reabrir uma dividida: começa quando elas chegam, uma vez
     let started = false;
     effect(() => {

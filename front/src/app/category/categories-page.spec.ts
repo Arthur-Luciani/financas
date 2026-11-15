@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { account } from '../api/testing';
@@ -142,5 +142,36 @@ describe('CategoriesPage: a página da árvore', () => {
     expect(ups).toEqual([true, false, true]);
     expect(downs).toEqual([false, true, true]);
     expect(el.querySelector('.archived-name')!.textContent).toContain('Velha');
+  });
+
+  it('trocar de página pede a página nova ao servidor, com o deslocamento, e leva a página à URL', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([{ path: 'categorias', component: CategoriesPage }])],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/categorias', CategoriesPage);
+    const muitas = { ...TREE, total: 120 };
+    const responder = async () => {
+      for (let i = 0; i < 3; i++) {
+        for (const req of http.match((r) => r.method === 'GET')) {
+          req.flush(req.request.url === '/api/accounts/tree' ? muitas : []);
+        }
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+      }
+    };
+    await responder();
+    const el = harness.routeNativeElement!;
+    const dois = [...el.querySelectorAll<HTMLButtonElement>('app-pagination button')].find((b) => b.textContent!.trim() === '2')!;
+    dois.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    const pedido = http.expectOne((r) => r.url === '/api/accounts/tree');
+    expect(pedido.request.params.get('offset')).toBe('50');
+    expect(pedido.request.params.get('limit')).toBe('50');
+    expect(TestBed.inject(Router).url).toContain('pagina=2');
+    pedido.flush(muitas);
   });
 });
