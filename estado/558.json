@@ -1,15 +1,37 @@
 {
   "versao": 1,
   "issue": 558,
-  "estado": "executando",
+  "estado": "parada",
   "etapa": 7,
-  "desde": "2026-11-15T03:58:18.494Z",
+  "desde": "2026-11-15T03:59:05.433Z",
   "tentativas": 0,
   "entrega": "entrega/558-leituras-do-banco",
   "pr": null,
   "painel": 6878151063,
   "sessao": "https://claude.ai/code/cse_015EoPZvHdaCKt9p3gw68H8x",
-  "pergunta": null,
+  "pergunta": {
+    "branch": null,
+    "feito": "Nada implementado: li o contrato da etapa 7, o ListPayeesUseCase, o EditRulesUseCase.list, os dois controllers e as duas páginas do front, e parei antes de escrever código.",
+    "opcoes": [
+      {
+        "letra": "A",
+        "recomendada": true,
+        "texto": "Paginar no servidor com o servidor calculando tudo: a página de Favorecidos vem com as regras de cada um (texto e destino) e as regras gerais à parte; a busca casa o destino no servidor; o \"Juntar?\" e a contagem vêm de uma consulta de candidatos (CNPJ base por SQL, nome cortado por intervalo de chave normalizada) com o mesmo resultado, provado por propriedade contra a versão em Java; o ↑/↓ percorre só a página aberta e a URL ?favorecido= pede a página dele ao servidor. Mantém a lista sem limite zerada, custa a etapa inteira (back e front) e muda o ↑/↓ entre páginas."
+      },
+      {
+        "letra": "B",
+        "recomendada": false,
+        "texto": "Paginar no servidor só Regras e o resto de Favorecidos (a busca pelo nome, \"Com regra\"/\"Sem regra\" e a contagem por filtro no SQL), deixando o \"Juntar?\" e a busca por destino numa consulta separada só de sugestões (um GET próprio, limitado aos favorecidos com par candidato) que o front junta à página; sem mudar o ↑/↓."
+      },
+      {
+        "letra": "C",
+        "recomendada": false,
+        "texto": "Dividir a etapa 7 em duas (7a Regras, que é direta; 7b Favorecidos com a decisão de A ou B) e acrescentar a 7b ao plano, mexendo no checklist da issue."
+      }
+    ],
+    "porque": "O \"Parar se\" da etapa diz para parar se um filtro de hoje depender de algo que só o Java calcula sobre a lista inteira. É o caso: (1) \"Juntar?\" vem do ListPayeesUseCase comparando cada favorecido com todos os outros (CounterpartyNames.truncationOf, CNPJ base e descartes), que não cabe numa consulta sem reescrever a heurística; (2) a busca da tela casa também o texto do destino, que o front monta de GET /api/rules inteiro e do AccountStore, e com as Regras paginadas o front deixa de ter todas as regras (o groupRules, as regras gerais e o showGeneral dependem delas); (3) o ↑/↓ e o abrir pelo ?favorecido= percorrem a lista filtrada de todas as páginas. O contrato não diz qual comportamento vale em cada um.",
+    "texto": "A tela Favorecidos calcula no front, sobre a lista inteira, o filtro \"Juntar?\" (as sugestões de juntar, pares comparados em Java), a busca pelo destino (\"Vai para\", montado das regras e dos rótulos das contas), as regras gerais no topo e o ↑/↓ entre páginas; como pagina no servidor sem mudar o que se vê?"
+  },
   "resposta": null,
   "anterior": null,
   "artefatos": [
@@ -250,6 +272,13 @@
       "de": "disparada",
       "para": "executando",
       "evento": "comecei",
+      "nota": "etapa 7"
+    },
+    {
+      "em": "2026-11-15T03:59:05.433Z",
+      "de": "executando",
+      "para": "parada",
+      "evento": "parei",
       "nota": "etapa 7"
     }
   ]
