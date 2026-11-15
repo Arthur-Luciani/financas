@@ -133,7 +133,7 @@ public class JdbcTransactionRepository implements TransactionRepository {
 				t.id IN (SELECT e.transaction_id FROM entry e WHERE e.role = 'FACT'
 				    AND CAST(round(abs(e.amount) * 100) AS INTEGER) = :cents AND e.posted_on <= :upTo
 				    AND e.account_id = :account)""",
-				spec -> spec.param("cents", amount.abs().movePointRight(2).longValueExact())
+				spec -> spec.param("cents", amount.abs().movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact())
 					.param("upTo", upTo.toString())
 					.param("account", accountId))
 			.stream()

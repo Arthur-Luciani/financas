@@ -287,6 +287,9 @@ public class Reclassifier {
 	}
 
 	private static List<List<Long>> chunks(Collection<Long> ids, int size) {
+		if (size < 1) {
+			throw new IllegalArgumentException("O lote tem ao menos uma transação");
+		}
 		List<Long> all = List.copyOf(new LinkedHashSet<>(ids));
 		List<List<Long>> chunks = new ArrayList<>();
 		for (int from = 0; from < all.size(); from += size) {
