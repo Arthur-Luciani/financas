@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 558,
-  "estado": "executando",
+  "estado": "parada",
   "etapa": 7,
-  "desde": "2026-11-15T14:36:42.449Z",
+  "desde": "2026-11-15T14:38:16.489Z",
   "tentativas": 0,
   "entrega": "entrega/558-leituras-do-banco",
   "pr": null,
@@ -11,26 +11,24 @@
   "sessao": "https://claude.ai/code/cse_015EoPZt3qo67TA8kWMndf1D",
   "pergunta": {
     "branch": null,
-    "feito": "Nada implementado; só leitura do contrato, de ListPayeesUseCase, EditRulesUseCase, dos controllers, do tally e da tela. Nenhuma branch enviada.",
+    "feito": "Nada implementado: li o contrato, o ListPayeesUseCase, o EditRulesUseCase, o RuleOrder, os repositórios e as duas telas, e conferi quais testes de fluxo tocam GET /api/rules e /api/payees (17 classes). Nenhuma branch enviada.",
     "opcoes": [
       {
         "letra": "A",
         "recomendada": true,
-        "texto": "Dividir a 7: 7a = Regras paginadas no servidor (direto: prioridade, uso agregado, busca e filtros 'Desligadas'/'Sem uso' no SQL) e 7b = Favorecidos, com uma etapa própria de modelo de leitura; acrescentar a 7b ao plano e ao checklist."
+        "texto": "Servidor ordena em SQL pela especificidade (soma de CASE por coluna) e prioridade, devolve a posição de cada regra e a página; subir/descer vira PUT /api/rules/{id}/move (delta e escopo: todas, favorecido ou gerais) que troca a prioridade com a vizinha do grupo, sem ler todas; o PUT /order continua na API, só que sem uso da tela; a busca varre em lotes e as regras gerais do painel de Favorecidos vêm limitadas às 50 primeiras, com link para Todas as regras. Favorecidos: lista montada em memória como na B, a página já traz as regras de cada um."
       },
       {
         "letra": "B",
-        "recomendada": false,
-        "texto": "Fazer a 7 inteira, com a lista de Favorecidos montada em memória a partir dos agregados (grupos por contraparte) e do cadastro lido em lotes de tamanho fixo, paginando em cima dela; o sensor de escala segue vendo o cadastro crescer nessa rota, e a lista de exceções do FullReadSensorTest ficaria com ela até a etapa 9 decidir."
+        "texto": "Igual à A, mas sem mexer no subir/descer: ele só vale na tela Todas as regras sem busca nem filtro, e continua mandando todos os ids (a lista de ids, só a coluna, em lotes), mantendo essa leitura como exceção até a etapa 9; no painel de Favorecidos o subir/descer some."
       },
       {
         "letra": "C",
-        "recomendada": false,
-        "texto": "Guardar numa tabela de leitura (favorecido, nome mostrado, contagem, total, datas), mantida nas gravações, e paginar nela em SQL; ADR novo e migração, etapa maior que a da opção anterior."
+        "texto": "Tirar o subir/descer da lista paginada e mantê-lo só no painel de cada favorecido (grupo pequeno, trocando a prioridade com a vizinha do grupo no servidor); Todas as regras passa a só listar, com a posição."
       }
     ],
-    "porque": "Seguindo a B, os candidatos de junção saem por consulta, mas o contrato assume filtro/ordem/busca no SQL e isso não vale aqui: o nome mostrado (apelido, nome fantasia do CNPJ ou o do banco), a ordem por contagem de transações e o destino das regras só existem calculados em Java, e os favorecidos sem nenhuma transação só se listam lendo o cadastro todo. Paginar de verdade pede mudar o modelo de leitura (nome mostrado e contagem acessíveis ao SQL), o que o contrato não decide e é maior que uma etapa. A recomendada separa o que é direto (Regras) do que pede decisão de modelo.",
-    "texto": "A lista de Favorecidos é uma visão derivada (cadastrados + nomes sem cadastro vindos dos grupos por contraparte, ordenada por nº de transações e nome mostrado, que é calculado em Java): como paginá-la no servidor sem ler o cadastro inteiro?"
+    "porque": "A lista de Regras é ordenada por RuleOrder.sorted (mais condições primeiro, depois prioridade manual), e a posição, o subir/descer (moveInGroup sobre a ordem global inteira, no front) e o PUT /order (todas as regras, uma vez cada) dependem dessa ordem completa. Paginar no SQL pede reproduzir a especificidade em SQL e trocar o subir/descer por uma operação do servidor; o contrato não diz como, nem o que fazer com as regras gerais (sem favorecido) no painel de Favorecidos, que hoje vêm todas. A busca também casa a frase da regra (montada em Java com os nomes de favorecido e contas), então com busca o servidor varre em lotes de tamanho fixo.",
+    "texto": "Com Favorecidos pela opção B, como paginar e reordenar as Regras no servidor, se a ordem mostrada é a efetiva (especificidade, calculada em Java, depois prioridade) e o PUT /api/rules/order exige todos os ids?"
   },
   "resposta": "B",
   "anterior": null,
@@ -328,6 +326,13 @@
       "de": "disparada",
       "para": "executando",
       "evento": "comecei",
+      "nota": "etapa 7"
+    },
+    {
+      "em": "2026-11-15T14:38:16.489Z",
+      "de": "executando",
+      "para": "parada",
+      "evento": "parei",
       "nota": "etapa 7"
     }
   ]
