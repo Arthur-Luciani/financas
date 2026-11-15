@@ -70,7 +70,7 @@ public class JdbcTransactionRepository implements TransactionRepository {
 
 	@Override
 	public Optional<Transaction> findByEntryId(long entryId) {
-		return load("EXISTS (SELECT 1 FROM entry x WHERE x.transaction_id = t.id AND x.id = :entry)",
+		return load("t.id IN (SELECT x.transaction_id FROM entry x WHERE x.id = :entry)",
 				spec -> spec.param("entry", entryId))
 			.stream()
 			.findFirst();
@@ -80,7 +80,7 @@ public class JdbcTransactionRepository implements TransactionRepository {
 	public List<Transaction> findByPeriod(LocalDate from, LocalDate to, Long accountId) {
 		String where = "t.date BETWEEN :from AND :to";
 		if (accountId != null) {
-			where += " AND EXISTS (SELECT 1 FROM entry x WHERE x.transaction_id = t.id AND x.account_id = :account)";
+			where += " AND t.id IN (SELECT x.transaction_id FROM entry x WHERE x.account_id = :account)";
 		}
 		return load(where, spec -> {
 			StatementSpec with = spec.param("from", from.toString()).param("to", to.toString());
@@ -149,7 +149,7 @@ public class JdbcTransactionRepository implements TransactionRepository {
 
 	@Override
 	public List<Transaction> findByAccount(long accountId) {
-		return load("EXISTS (SELECT 1 FROM entry x WHERE x.transaction_id = t.id AND x.account_id = :account)",
+		return load("t.id IN (SELECT x.transaction_id FROM entry x WHERE x.account_id = :account)",
 				spec -> spec.param("account", accountId));
 	}
 
@@ -403,11 +403,18 @@ public class JdbcTransactionRepository implements TransactionRepository {
 		if (headers.isEmpty()) {
 			return List.of();
 		}
+		// os lançamentos pelos ids já achados (o índice do lançamento), em pedaços: refazer o filtro sobre a tabela das
+		// transações varreria a tabela inteira (sensor do plano, #558)
 		Map<Long, List<Entry>> entries = new LinkedHashMap<>();
-		params.apply(jdbc.sql(ENTRY_COLUMNS + " WHERE e.transaction_id IN (SELECT t.id FROM ledger_transaction t WHERE "
-				+ where + ")" + ENTRY_ORDER))
-			.query((rs, i) -> entries.computeIfAbsent(rs.getLong("transaction_id"), k -> new ArrayList<>()).add(entry(rs)))
-			.list();
+		List<Long> ids = List.copyOf(headers.keySet());
+		for (int from = 0; from < ids.size(); from += IDS_PER_QUERY) {
+			List<Long> chunk = ids.subList(from, Math.min(ids.size(), from + IDS_PER_QUERY));
+			jdbc.sql(ENTRY_COLUMNS + " WHERE e.transaction_id IN (:ids)" + ENTRY_ORDER)
+				.param("ids", chunk)
+				.query((rs, i) -> entries.computeIfAbsent(rs.getLong("transaction_id"), k -> new ArrayList<>())
+					.add(entry(rs)))
+				.list();
+		}
 		List<Transaction> result = new ArrayList<>();
 		headers.forEach((id, h) -> result.add(new Transaction(id, h.date(), entries.getOrDefault(id, List.of()),
 				h.title(), h.note(), h.extraordinary(), h.source())));

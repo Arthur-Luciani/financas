@@ -3655,8 +3655,8 @@ export interface operations {
     };
     queue: {
         parameters: {
-            query?: {
-                month?: string;
+            query: {
+                month: string;
             };
             header?: never;
             path?: never;

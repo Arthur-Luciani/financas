@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Set;
 
@@ -174,8 +175,9 @@ class DemoFlowTest extends DemoFlowBase {
 	@Test
 	@Order(6)
 	void theReviewProposesARuleForTheCafeteriaVisitLeftInTheQueue() {
-		JsonNode visit = get("/api/review").get("pending")
-			.valueStream()
+		YearMonth now = YearMonth.from(LocalDate.now(clock));
+		JsonNode visit = java.util.stream.Stream.of(now, now.minusMonths(1), now.minusMonths(2))
+			.flatMap(month -> get("/api/review?month=" + month).get("pending").valueStream())
 			.filter(item -> item.get("transaction").toString().contains("GRAO DOURADO"))
 			.findFirst()
 			.orElseThrow();

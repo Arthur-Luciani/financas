@@ -88,6 +88,9 @@ public class StandardizePayeeNamesUseCase {
 		});
 	}
 
+	/** Quantos favorecidos por lote. */
+	private static final int BATCH = 500;
+
 	private record Candidate(Payee payee, String from, String to) {
 	}
 
@@ -95,23 +98,31 @@ public class StandardizePayeeNamesUseCase {
 		List<CounterpartyTally> all = tallies.byCounterparty();
 		Classifier classifier = reclassifier.classifierFor(List.of(), Also.NOTHING,
 				all.stream().map(CounterpartyTally::counterparty).filter(Objects::nonNull).distinct().toList());
-		List<Payee> registered = payees.findAll();
-		Map<String, String> companies = companyNames.byCnpj(Candidates.cnpjs(registered, List.of()));
 		List<Candidate> result = new ArrayList<>();
-		for (Payee payee : registered) {
-			if (payee.nickname() != null) {
-				continue;
+		// o cadastro em lotes por id (ADR-0052, item 6): nenhuma leitura da tabela inteira de uma vez
+		long after = 0;
+		while (true) {
+			List<Payee> batch = payees.findAfter(after, BATCH);
+			if (batch.isEmpty()) {
+				break;
 			}
-			// quem já mostra o nome da empresa não ganha apelido por aqui: o apelido o esconderia (ADR-0046)
-			if (PayeeNames.of(payee, null, companies)
-				.filter(shown -> shown.source() == PayeeNameSource.COMPANY)
-				.isPresent()) {
-				continue;
-			}
-			String from = reportedNameOf(payee, classifier, all);
-			String to = EditPayeesUseCase.standardized(from);
-			if (to != null) {
-				result.add(new Candidate(payee, from, to));
+			after = batch.getLast().id();
+			Map<String, String> companies = companyNames.byCnpj(Candidates.cnpjs(batch, List.of()));
+			for (Payee payee : batch) {
+				if (payee.nickname() != null) {
+					continue;
+				}
+				// quem já mostra o nome da empresa não ganha apelido por aqui: o apelido o esconderia (ADR-0046)
+				if (PayeeNames.of(payee, null, companies)
+					.filter(shown -> shown.source() == PayeeNameSource.COMPANY)
+					.isPresent()) {
+					continue;
+				}
+				String from = reportedNameOf(payee, classifier, all);
+				String to = EditPayeesUseCase.standardized(from);
+				if (to != null) {
+					result.add(new Candidate(payee, from, to));
+				}
 			}
 		}
 		return result;

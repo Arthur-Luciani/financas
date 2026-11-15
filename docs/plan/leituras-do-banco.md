@@ -805,3 +805,17 @@ quentes ganham orçamento fixo de comandos.
 - `node tools/verificar.mjs` e `node --test tools/*.test.mjs` verdes.
 
 ### Handoff
+
+**Parada** (a etapa não terminou; a branch `feat/558-sensores-em-falha` tem o que foi feito, sem PR).
+
+- **Feito**: `SensorMode` com uma chave por sensor (`FULL_READ`, `PLAN` e `SCALE` em `FAIL`; `REPEATED` em `WARN`, com a
+  #565) e o relatório com o modo de cada seção; `GET /api/review` exige o mês (`ReviewUseCase` sem `findAll`; contrato e
+  `schema.d.ts` regenerados); `StandardizePayeeNamesUseCase` lê o cadastro em lotes (`findAfter`); o plano em zero: o
+  `load` do `JdbcTransactionRepository` filtra por `t.id IN (SELECT …)` e lê os lançamentos pelos ids achados, e o
+  `JdbcChangeHistory` troca o `OR :upTo IS NULL` por `id <= :upTo` e o `EXISTS` por `IN`; o `ScaleSensor` com orçamento de
+  comandos por rota (`ScaleFlowTest.BUDGET`, ainda vazio) e a rota sem orçamento como achado; a regra do
+  `FullReadSensorTest` ampliada para todo método de port em `..application..` sem parâmetro que devolve coleção, com
+  fixture e autotestes.
+- **Pendente (a parada)**: a regra ampliada acha 10 chamadas que nenhuma etapa previu, e a escala ainda tem 4 rotas com
+  linhas que crescem (veja a pergunta na issue). Faltam o orçamento fixado com os números medidos, o CI e a seção
+  "Sensores do banco" de `docs/desenvolvimento.md`.

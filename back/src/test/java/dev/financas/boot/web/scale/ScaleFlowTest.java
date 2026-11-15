@@ -63,6 +63,12 @@ class ScaleFlowTest extends FlowTest {
 	/** A pendente que a Revisar classifica: a compra no débito (n.º 3 das fixtures, sem regra que a resolva). */
 	private static final int PENDING_TRANSACTION = 3;
 
+	/**
+	 * O orçamento de comandos de cada rota quente (#558): o que ela executa hoje, com as linhas iguais com muito histórico.
+	 * Uma consulta a mais reprova mesmo sem crescer; quem tira uma consulta baixa o número aqui.
+	 */
+	static final Map<String, Long> BUDGET = Map.ofEntries();
+
 	private static final FakePluggy PLUGGY = new FakePluggy();
 
 	private static final MutableClock CLOCK = new MutableClock(NOW, ZoneId.of("America/Sao_Paulo"));
@@ -150,8 +156,8 @@ class ScaleFlowTest extends FlowTest {
 			seen.forEach(WorkUnit::finished);
 		}
 
-		List<Finding> findings = ScaleSensor.instance().measured(history(), measures);
-		SensorReport.failIfNeeded(SensorMode.CURRENT, findings);
+		List<Finding> findings = ScaleSensor.instance().measured(history(), measures, BUDGET);
+		SensorReport.failIfNeeded(SensorMode.SCALE, findings);
 	}
 
 	/** Chama a rota e guarda o que a unidade dela fez; as unidades que terminaram no caminho ficam em {@code seen}. */
