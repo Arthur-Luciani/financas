@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 558,
-  "estado": "parada",
+  "estado": "disparada",
   "etapa": 7,
-  "desde": "2026-11-15T14:38:16.489Z",
+  "desde": "2026-11-15T14:40:57.946Z",
   "tentativas": 0,
   "entrega": "entrega/558-leituras-do-banco",
   "pr": null,
@@ -30,7 +30,7 @@
     "porque": "A lista de Regras é ordenada por RuleOrder.sorted (mais condições primeiro, depois prioridade manual), e a posição, o subir/descer (moveInGroup sobre a ordem global inteira, no front) e o PUT /order (todas as regras, uma vez cada) dependem dessa ordem completa. Paginar no SQL pede reproduzir a especificidade em SQL e trocar o subir/descer por uma operação do servidor; o contrato não diz como, nem o que fazer com as regras gerais (sem favorecido) no painel de Favorecidos, que hoje vêm todas. A busca também casa a frase da regra (montada em Java com os nomes de favorecido e contas), então com busca o servidor varre em lotes de tamanho fixo.",
     "texto": "Com Favorecidos pela opção B, como paginar e reordenar as Regras no servidor, se a ordem mostrada é a efetiva (especificidade, calculada em Java, depois prioridade) e o PUT /api/rules/order exige todos os ids?"
   },
-  "resposta": "B",
+  "resposta": "não precisa ficar me perguntando tudo, você pode ter autonomia para decidir",
   "anterior": null,
   "artefatos": [
     {
@@ -333,6 +333,13 @@
       "de": "executando",
       "para": "parada",
       "evento": "parei",
+      "nota": "etapa 7"
+    },
+    {
+      "em": "2026-11-15T14:40:57.946Z",
+      "de": "parada",
+      "para": "disparada",
+      "evento": "seguir",
       "nota": "etapa 7"
     }
   ]
