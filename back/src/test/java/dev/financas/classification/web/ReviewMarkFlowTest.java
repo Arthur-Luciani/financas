@@ -169,6 +169,8 @@ class ReviewMarkFlowTest extends ClassificationFlowTest {
 				.as("as revisadas de %s, com a escolhida de outro mês", month)
 				.allSatisfy(item -> assertThat(item.get("transaction").get("date").asString()).startsWith(month));
 		}
+		assertThat(queue("2026-02")).as("a Banca do Zé, de 10/02, segue pendente").isNotEmpty();
+		assertThat(reviewed("2026-03")).as("a revisada de 02/03 está no mês dela").isNotEmpty();
 		assertThat(reviewed("2026-01")).singleElement()
 			.satisfies(item -> assertThat(item.get("along").get("date").asString()).isEqualTo("2026-02-27"));
 	}

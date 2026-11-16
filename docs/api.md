@@ -26,7 +26,7 @@ erros no formato `{code, message}`.
 | `GET` | `/api/transactions/search` | A busca da tela Transações (sem período, só com `payeeId` ou `categoryId`: de qualquer data, uma página por vez, com `offset`, `limit` e o `total`) |
 | `GET` | `/api/transactions/{id}/resolution` | Favorecido, nome e regras que valem para ela |
 | `POST` | `/api/transactions/{id}/correction` · `/preview` | A correção da sidebar (escopo só esta, favorecido, regra; "aplicar também" em `adopt`) e a prévia, com as já classificadas à parte |
-| `GET` · `POST` | `/api/review` · `/api/review/{id}` | O mês na revisão (pendentes e revisadas) · classificar na revisão |
+| `GET` · `POST` | `/api/review` · `/api/review/{id}` | O mês na revisão (pendentes e revisadas; `month` é obrigatório) · classificar na revisão |
 | `POST` | `/api/review/{id}/edit` · `/api/review/{id}/edit/preview` | Mudar uma revisada na própria revisão · o que a mudança faz |
 | `GET` `POST` | `/api/payees` | Uma página dos favorecidos (`limit`, `offset`, `q`, `filter` = `ALL`/`WITH_RULE`/`NO_RULE`/`MERGE`, `focus` = a página que tem esse favorecido), cada um com o movimento, a ficha da empresa, as contagens por identificador, as sugestões de juntar e as regras dele; com o total, quantos têm juntar? e as primeiras regras gerais · cadastra |
 | `PUT` | `/api/payees/{id}` | Apelido e a conta do favorecido (a regra dele) |
