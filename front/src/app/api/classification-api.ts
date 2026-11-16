@@ -71,9 +71,9 @@ export class ClassificationApi {
     return this.http.post<Preview>(`/api/transactions/${transactionId}/correction/preview`, correction);
   }
 
-  /** O mês na revisão: as pendentes (a fila) e as revisadas; sem mês, todos. */
-  review(month?: string): Observable<ReviewMonth> {
-    return this.http.get<ReviewMonth>('/api/review', month ? { params: { month } } : {});
+  /** O mês na revisão: as pendentes (a fila) e as revisadas. */
+  review(month: string): Observable<ReviewMonth> {
+    return this.http.get<ReviewMonth>('/api/review', { params: { month } });
   }
 
   /** Classifica na revisão (a correção leva a conta). */

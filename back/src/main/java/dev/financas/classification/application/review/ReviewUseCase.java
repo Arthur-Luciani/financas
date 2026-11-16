@@ -152,7 +152,7 @@ public class ReviewUseCase {
 	/**
 	 * O mês na revisão.
 	 *
-	 * @param month o mês (pela data da operação); nulo = todos
+	 * @param month o mês (pela data da operação)
 	 */
 	public Month month(YearMonth month) {
 		List<Transaction> ofTheMonth = ofTheMonth(month);
@@ -162,16 +162,15 @@ public class ReviewUseCase {
 	/**
 	 * Lista a fila de revisão.
 	 *
-	 * @param month o mês da fila (pela data da operação); nulo = todos
+	 * @param month o mês da fila (pela data da operação)
 	 */
 	public List<Item> queue(YearMonth month) {
 		return queue(ofTheMonth(month));
 	}
 
-	/** As transações do mês, filtradas no banco pela data (ADR-0052, item 6: o mês basta); todas sem mês. */
+	/** As transações do mês, filtradas no banco pela data (ADR-0052, item 6: o mês basta; sem mês não há leitura). */
 	private List<Transaction> ofTheMonth(YearMonth month) {
-		return month == null ? transactions.findAll()
-				: transactions.findByPeriod(month.atDay(1), month.atEndOfMonth(), null);
+		return transactions.findByPeriod(month.atDay(1), month.atEndOfMonth(), null);
 	}
 
 	private List<Item> queue(List<Transaction> ofTheMonth) {

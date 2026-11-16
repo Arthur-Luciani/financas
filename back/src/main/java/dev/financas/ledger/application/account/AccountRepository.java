@@ -77,8 +77,8 @@ public interface AccountRepository {
 	/** A conta de topo de um tipo (a mãe "A receber"), a primeira por posição; vazio se não há. */
 	Optional<Account> findTopLevelOfType(AccountType type);
 
-	/** As contas acompanhadas (de um fato, inclusive as encerradas), por posição. */
-	List<Account> findTracked();
+	/** As contas (que não são de sistema) destes tipos, inclusive as encerradas, por posição: as acompanhadas, por exemplo. */
+	List<Account> findByTypes(Collection<AccountType> types);
 
 	/** As filhas de um tipo, ativas ou não, por posição (os devedores do racha). */
 	List<Account> findChildrenOfType(AccountType type);
@@ -86,8 +86,8 @@ public interface AccountRepository {
 	/** A conta de sistema, criada pela migração. */
 	Account findSystem(SystemAccount code);
 
-	/** As contas de sistema (uma por código, ADR-0014). */
-	List<Account> findSystemAccounts();
+	/** As contas de sistema com estes códigos (uma por código, ADR-0014). */
+	List<Account> findSystemAccounts(Collection<SystemAccount> codes);
 
 	/** As contas com estes ids (as que não existem não vêm). */
 	List<Account> findByIds(Collection<Long> ids);

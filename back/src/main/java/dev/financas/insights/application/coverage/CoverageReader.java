@@ -3,6 +3,7 @@ package dev.financas.insights.application.coverage;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ import dev.financas.ledger.application.account.AccountRepository;
 import dev.financas.ledger.application.balance.BalanceAssertionRepository;
 import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.account.Account;
+import dev.financas.ledger.domain.account.AccountType;
 import dev.financas.ledger.domain.balance.BalanceAssertion;
 import dev.financas.ledger.domain.balance.BalanceCheck;
 import dev.financas.ledger.domain.balance.Coverage;
@@ -26,6 +28,11 @@ import dev.financas.ledger.domain.balance.BalanceMode;
  */
 @Component
 public class CoverageReader {
+
+	/** Os tipos de conta acompanhadas (as de um fato). */
+	private static final List<AccountType> TRACKED = Arrays.stream(AccountType.values())
+		.filter(AccountType::isTracked)
+		.toList();
 
 	private final AccountRepository accounts;
 
@@ -65,7 +72,7 @@ public class CoverageReader {
 
 	/** As contas acompanhadas (inclusive as encerradas), por posição. */
 	public List<AccountCoverage> accounts() {
-		return accounts.findTracked().stream().map(this::of).toList();
+		return accounts.findByTypes(TRACKED).stream().map(this::of).toList();
 	}
 
 	/**

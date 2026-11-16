@@ -47,7 +47,7 @@ class SensorReportTest {
 
 		String text = Files.readString(file, StandardCharsets.UTF_8);
 		assertThat(text).startsWith("# Sensores do banco: nenhum achado\n")
-			.contains("## Leitura completa (0)\n\nNenhum achado.");
+			.contains("## Leitura completa (0)\n\nModo: falha (reprova).\n\nNenhum achado.");
 	}
 
 	@Test
@@ -62,6 +62,8 @@ class SensorReportTest {
 		String text = Files.readString(file, StandardCharsets.UTF_8);
 		assertThat(text).contains("""
 				## Escala (1)
+
+				Modo: falha (reprova).
 
 				- GET /api/x: linhas: 2 e 9. Correção: filtre no SQL
 

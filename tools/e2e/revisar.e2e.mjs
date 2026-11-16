@@ -6,7 +6,7 @@
 // para onde foram as do favorecido, com o motivo, e o ↵ o escolhe (#262).
 import assert from 'node:assert/strict';
 
-import { abrir, api, doMesmoFavorecido, jornadas, texto, buscarCategoria } from './suporte.mjs';
+import { abrir, api, doMesmoFavorecido, filaPendente, jornadas, texto, buscarCategoria } from './suporte.mjs';
 
 const jornada = jornadas();
 
@@ -139,7 +139,7 @@ jornada('mudar uma revisada na própria revisão e desfazer', async ({ page }) =
 });
 
 jornada('escolher pelo palpite, que vem de para onde foram as do favorecido', async ({ page }) => {
-  const [base, alvo] = doMesmoFavorecido((await api('/review')).pending);
+  const [base, alvo] = doMesmoFavorecido(await filaPendente());
   assert.ok(alvo, 'a demonstração tem duas saídas pendentes do mesmo favorecido');
   const periodo = alvo.transaction.date.slice(0, 7);
   const contas = await api('/accounts');
@@ -229,7 +229,7 @@ jornada('criar uma regra com R na revisão: o diálogo decide pela revisão numa
 // 3 cafés (8,50 a 9,00) em Café, e um café está na fila. O cartão diz o motivo e R abre o diálogo com a regra proposta,
 // que os 3 cafés sustentam (a faixa deles → Café).
 jornada('a cafeteria pede regra: o cartão mostra o motivo e R abre o diálogo com a regra proposta', async ({ page }) => {
-  const alvo = (await api('/review')).pending.find((i) => /GRAO DOURADO/.test(JSON.stringify(i.transaction)));
+  const alvo = (await filaPendente()).find((i) => /GRAO DOURADO/.test(JSON.stringify(i.transaction)));
   assert.ok(alvo, 'a demonstração deixa uma ida à cafeteria na fila');
   const periodo = alvo.transaction.date.slice(0, 7);
   const sugestao = (await api(`/rules/suggestions?transactionId=${alvo.transaction.id}`)).find((s) => s.kind === 'NEEDS_RULE');

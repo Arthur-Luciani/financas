@@ -2,6 +2,7 @@ package dev.financas.classification.application;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -114,7 +115,7 @@ public class Reclassifier {
 			}
 		}
 		Map<Long, Account> chosen = new LinkedHashMap<>();
-		accounts.findSystemAccounts().forEach(account -> chosen.put(account.id(), account));
+		accounts.findSystemAccounts(EnumSet.allOf(SystemAccount.class)).forEach(account -> chosen.put(account.id(), account));
 		Set<Long> accountIds = new LinkedHashSet<>(Candidates.accountIds(candidates, txs));
 		accountIds.addAll(also.accountIds());
 		accountIds.removeAll(chosen.keySet());

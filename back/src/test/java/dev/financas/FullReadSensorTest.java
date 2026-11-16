@@ -5,12 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -32,7 +33,10 @@ import dev.financas.boot.support.sensors.Finding;
 import dev.financas.boot.support.sensors.SensorMode;
 import dev.financas.boot.support.sensors.SensorReport;
 import dev.financas.boot.support.sensors.fixture.FullReadFixture;
+import dev.financas.boot.support.sensors.fixture.application.WholeListRepository;
+import dev.financas.boot.support.sensors.fixture.domain.Item;
 import dev.financas.classification.application.payee.PayeeRepository;
+import dev.financas.classification.domain.payee.Payee;
 
 /**
  * O sensor de leitura completa (ADR-0052, item 1; plano {@code docs/plan/sensores-do-banco.md}, etapa 1): só as
@@ -46,20 +50,17 @@ class FullReadSensorTest {
 
 	private static final String PAYEE_REPOSITORY = "dev.financas.classification.application.payee.PayeeRepository";
 
-	private static final String COMPANY_NAMES = "dev.financas.classification.application.company.CompanyNames";
-
-	/** Os métodos que leem tudo além do {@code findAll} dos ports: o dono e os nomes. */
-	private static final Map<String, Set<String>> OTHER_FULL_READS = Map.of(PAYEE_REPOSITORY, Set.of("payees"),
-			COMPANY_NAMES, Set.of("load", "byCnpj", "activityClasses"));
+	/** As classes cujo retorno é uma coleção: o método sem parâmetro que devolve uma delas lê tudo (ADR-0052, item 6). */
+	private static final List<Class<?>> COLLECTIONS = List.of(Collection.class, Map.class, Stream.class);
 
 	/**
-	 * As exceções legítimas, por "classe.método" de quem chama, cada uma com o motivo. Começa vazia: a #558 decide quem
-	 * entra.
+	 * As exceções legítimas, por "classe.método" de quem chama, cada uma com o motivo. Vazia: nenhuma leitura completa é
+	 * legítima (#558; decisão do usuário).
 	 */
 	static final Map<String, String> EXCEPTIONS = Map.of();
 
-	private static final String FIX = "um método filtrado no port (o filtro no SQL), um `exists…` no lugar de "
-			+ "`findAll().anyMatch`, ou a entrada na lista de exceções do FullReadSensorTest com o motivo (#558)";
+	private static final String FIX = "um método filtrado no port (o filtro no SQL, por ids, por período, por página ou "
+			+ "por lote) ou um `exists…` no lugar de `findAll().anyMatch`; exceção não há (#558)";
 
 	private static final Pattern LAMBDA = Pattern.compile("lambda\\$(.+)\\$\\d+");
 
@@ -71,13 +72,14 @@ class FullReadSensorTest {
 	@Test
 	void onlyTheListedClassesReadAWholePort() {
 		JavaClasses production = PRODUCTION;
-		assertThat(production.contain(PAYEE_REPOSITORY) && production.contain(COMPANY_NAMES))
-			.as("as leituras completas que o sensor conhece existem (renomeou? atualize OTHER_FULL_READS)")
+		assertThat(production.contain(PAYEE_REPOSITORY))
+			.as("o port que o sensor conhece existe (renomeou? atualize PAYEE_REPOSITORY)")
 			.isTrue();
+		assertThat(EXCEPTIONS).as("nenhuma leitura completa é legítima").isEmpty();
 
 		List<Finding> findings = findings(production, EXCEPTIONS);
 		SensorReport.instance().report(SENSOR, findings);
-		SensorReport.failIfNeeded(SensorMode.CURRENT, findings);
+		SensorReport.failIfNeeded(SensorMode.FULL_READ, findings);
 	}
 
 	@Test
@@ -88,18 +90,34 @@ class FullReadSensorTest {
 		List<Finding> findings = findings(fixture, EXCEPTIONS);
 
 		assertThat(result.hasViolation()).isTrue();
-		assertThat(findings).singleElement()
-			.satisfies(finding -> assertThat(finding.where()).contains("FullReadFixture.anyNamed"));
+		assertThat(findings).extracting(Finding::where)
+			.anySatisfy(where -> assertThat(where).contains("FullReadFixture.anyNamed"));
 		assertThatThrownBy(() -> SensorReport.failIfNeeded(SensorMode.FAIL, findings))
 			.hasMessageContaining("FullReadFixture.anyNamed")
 			.hasMessageContaining("PayeeRepository.findAll");
 	}
 
 	@Test
+	void anyPortMethodWithoutParametersThatReturnsACollectionIsAFullRead() {
+		List<Finding> findings = findings(fixtureClasses(), EXCEPTIONS);
+
+		assertThat(findings).extracting(Finding::line)
+			.anySatisfy(line -> assertThat(line).contains("WholeListRepository.names"))
+			.anySatisfy(line -> assertThat(line).contains("WholeListRepository.byName"))
+			.anySatisfy(line -> assertThat(line).contains("WholeListRepository.lazily"))
+			.noneSatisfy(line -> assertThat(line).contains("WholeListRepository.named"))
+			.noneSatisfy(line -> assertThat(line).contains("WholeListRepository.first"))
+			.noneSatisfy(line -> assertThat(line).contains("WholeListRepository.totals"));
+		assertThat(findings).extracting(Finding::where)
+			.noneSatisfy(where -> assertThat(where).contains("FullReadFixture.limited"));
+	}
+
+	@Test
 	void anExceptionSilencesTheCaller() {
 		JavaClasses fixture = fixtureClasses();
 
-		Map<String, String> exceptions = Map.of(FullReadFixture.class.getName() + ".anyNamed", "fixture");
+		Map<String, String> exceptions = Map.of(FullReadFixture.class.getName() + ".anyNamed", "fixture",
+				FullReadFixture.class.getName() + ".everything", "fixture");
 
 		assertThat(findings(fixture, exceptions)).isEmpty();
 		assertThat(rule(exceptions, new ArrayList<>()).evaluate(fixture).hasViolation()).isFalse();
@@ -138,12 +156,13 @@ class FullReadSensorTest {
 		report.report(SENSOR, findings(fixture, EXCEPTIONS));
 		report.report(SENSOR, findings(fixture, EXCEPTIONS));
 
-		assertThat(report.count()).isEqualTo(1);
+		assertThat(report.count()).isEqualTo(findings(fixture, EXCEPTIONS).size());
 	}
 
 	/** A fixture e o port que ela chama: sem o port importado, o ArchUnit não sabe que ele é uma interface. */
 	private static JavaClasses fixtureClasses() {
-		return new ClassFileImporter().importClasses(FullReadFixture.class, PayeeRepository.class);
+		return new ClassFileImporter().importClasses(FullReadFixture.class, PayeeRepository.class, Payee.class,
+				WholeListRepository.class, WholeListRepository.Total.class, Item.class);
 	}
 
 	/**
@@ -197,32 +216,52 @@ class FullReadSensorTest {
 	}
 
 	/**
-	 * O port da leitura completa que a chamada faz: a interface de {@code ..application..} que declara o
-	 * {@code findAll} chamado (pelo tipo da chamada ou por uma interface dele), ou o dono de uma das outras leituras
-	 * completas.
+	 * O port da leitura completa que a chamada faz: a interface de {@code ..application..} que declara o método
+	 * chamado, de um repositório, sem parâmetro e com uma coleção de entidades ({@code List}, {@code Set}, {@code Map}, {@code Collection},
+	 * {@code Stream}) como retorno (ADR-0052, item 6). Vale para o {@code findAll} e para qualquer outro nome.
 	 */
 	private static Optional<JavaClass> fullReadPort(MethodCallTarget target) {
+		if (!target.getRawParameterTypes().isEmpty() || !returnsACollection(target) || !returnsEntities(target)) {
+			return Optional.empty();
+		}
 		JavaClass owner = target.getOwner();
 		List<JavaClass> candidates = new ArrayList<>();
 		candidates.add(owner);
 		candidates.addAll(owner.getAllRawInterfaces());
 		candidates.addAll(owner.getAllRawSuperclasses());
-		if (target.getRawParameterTypes().isEmpty()) {
-			Optional<JavaClass> other = candidates.stream()
-				.filter(type -> OTHER_FULL_READS.getOrDefault(type.getName(), Set.of()).contains(target.getName()))
-				.findFirst();
-			if (other.isPresent()) {
-				return other;
-			}
-		}
-		if (!target.getName().equals("findAll")) {
-			return Optional.empty();
-		}
 		return candidates.stream()
 			.filter(JavaClass::isInterface)
 			.filter(type -> type.getPackageName().contains(".application"))
-			.filter(type -> type.getMethods().stream().anyMatch(method -> method.getName().equals("findAll")))
+			.filter(type -> type.getSimpleName().endsWith("Repository"))
+			.filter(type -> type.getMethods()
+				.stream()
+				.anyMatch(method -> method.getName().equals(target.getName()) && method.getRawParameterTypes().isEmpty()))
 			.findFirst();
+	}
+
+	/**
+	 * A leitura devolve entidades do domínio ({@code List<Account>}), e não um agregado calculado pelo banco
+	 * ({@code GROUP BY}, número por chave) nem o que não vem do banco (o catálogo de versões, as falhas em memória):
+	 * esses (sem {@code id()}) são limitados pelo que agregam (ADR-0052, item 6; #558).
+	 */
+	private static boolean returnsEntities(MethodCallTarget target) {
+		return target.resolveMember()
+			.stream()
+			.anyMatch(method -> method.getReturnType()
+				.getAllInvolvedRawTypes()
+				.stream()
+				.anyMatch(type -> type.getPackageName().contains(".domain") && hasId(type)));
+	}
+
+	/** A entidade tem identidade ({@code id()}); o agregado do banco ({@code Tally}) é só valor. */
+	private static boolean hasId(JavaClass type) {
+		return type.getAllMethods().stream().anyMatch(method -> method.getName().equals("id")
+				&& method.getRawParameterTypes().isEmpty());
+	}
+
+	private static boolean returnsACollection(MethodCallTarget target) {
+		JavaClass returned = target.getRawReturnType();
+		return COLLECTIONS.stream().anyMatch(returned::isAssignableTo);
 	}
 
 	/**

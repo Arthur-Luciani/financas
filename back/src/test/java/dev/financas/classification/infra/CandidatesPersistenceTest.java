@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
@@ -33,6 +34,7 @@ import dev.financas.classification.infra.rule.JdbcRuleRepository;
 import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.account.AccountClass;
 import dev.financas.ledger.domain.account.AccountType;
+import dev.financas.ledger.domain.account.SystemAccount;
 import dev.financas.ledger.domain.transaction.Channel;
 import dev.financas.ledger.domain.transaction.CounterpartyAccount;
 import dev.financas.ledger.infra.account.JdbcAccountRepository;
@@ -187,8 +189,8 @@ class CandidatesPersistenceTest {
 	void accountsComeByTheirIdsAndTheSystemOnesTogether() {
 		assertThat(accounts.findByIds(List.of(market.id(), checking.id(), 999_999L))).extracting(Account::id)
 			.containsExactlyInAnyOrder(market.id(), checking.id());
-		assertThat(accounts.findSystemAccounts()).isNotEmpty().allMatch(account -> account.system() != null);
-		assertThat(accounts.findSystemAccounts()).containsExactlyInAnyOrderElementsOf(
+		assertThat(accounts.findSystemAccounts(EnumSet.allOf(SystemAccount.class))).isNotEmpty().allMatch(account -> account.system() != null);
+		assertThat(accounts.findSystemAccounts(EnumSet.allOf(SystemAccount.class))).containsExactlyInAnyOrderElementsOf(
 				accounts.findAll().stream().filter(account -> account.system() != null).toList());
 	}
 

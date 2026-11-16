@@ -79,8 +79,9 @@ jobs:
       # front (lint, formatação, build + Vitest) e back (todos os testes), como o `mvn install` local
       - run: mvn -B install
       # Os sensores do banco (ADR-0052, docs/desenvolvimento.md, "Sensores do banco"): o resumo que os testes gravaram
-      # vai para o relatório da execução, e os achados viram um aviso com a contagem. Não reprova: quem reprova é o
-      # próprio teste, com a chave em falha (#558).
+      # vai para o relatório da execução, e os achados viram um aviso com a contagem. A leitura completa, o plano e a
+      # escala reprovam no próprio teste (a chave de cada sensor, em SensorMode); aqui o comando repetido, que só avisa
+      # até a #565, e o resumo de tudo.
       - name: Sensores do banco
         if: always()
         run: |

@@ -120,8 +120,8 @@ public class RecordingAccountRepository implements AccountRepository {
 	}
 
 	@Override
-	public List<Account> findTracked() {
-		return delegate.findTracked();
+	public List<Account> findByTypes(Collection<AccountType> types) {
+		return delegate.findByTypes(types);
 	}
 
 	@Override
@@ -140,8 +140,8 @@ public class RecordingAccountRepository implements AccountRepository {
 	}
 
 	@Override
-	public List<Account> findSystemAccounts() {
-		return delegate.findSystemAccounts();
+	public List<Account> findSystemAccounts(Collection<SystemAccount> codes) {
+		return delegate.findSystemAccounts(codes);
 	}
 
 	@Override

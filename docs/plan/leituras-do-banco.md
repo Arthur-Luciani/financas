@@ -805,3 +805,30 @@ quentes ganham orçamento fixo de comandos.
 - `node tools/verificar.mjs` e `node --test tools/*.test.mjs` verdes.
 
 ### Handoff
+
+- **Feito**: `SensorMode` com uma chave por sensor (`FULL_READ`, `PLAN` e `SCALE` em `FAIL`; `REPEATED` em `WARN`, com a
+  #565) e o relatório com o modo de cada seção; `GET /api/review` exige o mês (`ReviewUseCase` sem `findAll`; contrato e
+  `schema.d.ts` regenerados); `StandardizePayeeNamesUseCase` lê o cadastro em lotes (`findAfter`); o plano em zero (o
+  `load` do `JdbcTransactionRepository` filtra por `t.id IN (SELECT …)`, o `JdbcChangeHistory` troca o `OR :upTo IS NULL`
+  por `id <= :upTo`); o `ScaleSensor` com orçamento fixo de comandos por rota (`ScaleFlowTest.BUDGET`, os números
+  medidos nas duas classes de escala, estáveis em duas execuções) e a rota sem orçamento como achado. A regra do
+  `FullReadSensorTest` vale para todo método sem parâmetro de um repositório (`…Repository` em `..application..`) que
+  devolve coleção de entidades (com `id()`); o agregado do banco (`TallyRepository`) e o que não é do banco
+  (`BackgroundPublications`, `ReleaseCatalog`) ficam de fora pela regra, sem lista de exceções. Os dois métodos de
+  conta que sobravam ganharam chave: `findSystemAccounts(codes)` e `findByTypes(types)` (no lugar de `findTracked()`).
+  Escala: `spendingCounters` da busca agrega por conta e sinal no SQL (7→62 linhas, a página de 50, listada em
+  `ROWS_MAY_GROW`); `OpeningBalances.refresh` (o `POST /api/review/{id}` lia todas as transações da conta) soma o saldo
+  e acha o primeiro dia no banco (`balance`, `firstPostedOnExcept`) e traz só as candidatas a abertura
+  (`findOpeningCandidates`), com `OpeningBalance.forAnchor` sobrecarregado para receber a soma (89→67 linhas, 353→67
+  com muito histórico).
+- **Decisões** (a resposta A da parada): a regra de leitura completa é a dos repositórios que devolvem entidades; as
+  rotas `GET /api/payees` (janela fixa de 90 dias), `GET /api/overview` (um agregado por mês) e `GET /api/transactions/search`
+  (uma página) podem ler mais linhas, cada uma com o motivo em `ScaleFlowTest.ROWS_MAY_GROW`; comando a mais continua
+  reprovando.
+- **Tempo e verificação**: `mvn -B install -Dskip.installnodenpm -Dskip.npm` verde (1500 testes, 3 min 14 s no ambiente
+  de nuvem); o `resumo.md` sai só com a seção "Comando repetido" (772 achados, em aviso, da #565). O tempo "antes" de
+  `0db098c` não foi medido nesta sessão (→ descartada: a sessão não tem o commit antigo montado; o "depois" está aqui). Trocar um método de port por um que lê tudo reprova: o
+  `FullReadSensorTest` prova com a fixture `WholeListRepository` (→ resolvida aqui).
+- **Pendências**: o comando repetido nas gravações (→ #565, já aberta); `AnchorsUseCase`/`LinkedFacts`/
+  `GetAccountActivityUseCase` seguem lendo as transações de uma conta (limitadas pela chave, a conta; não reprovam) (→ descartada: a conta é a chave, e o sensor não as acusa). O `GET /api/review`
+  passou a exigir o mês (→ resolvida aqui: contrato e `schema.d.ts` regenerados, `docs/api.md` atualizado).

@@ -146,7 +146,7 @@ class ReviewMarkFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
-	void theMonthReadByItsDatesIsTheWholeLedgerCutByTheMonth() {
+	void theMonthReadByItsDatesHoldsOnlyTheTransactionsOfThatMonth() {
 		long checking = checking("Sicredi");
 		long market = category("Feira");
 		long transport = category("Ônibus");
@@ -159,21 +159,18 @@ class ReviewMarkFlowTest extends ClassificationFlowTest {
 		id(pix(checking, "-9.90", "2026-02-10", "Banca do Zé"));
 		review(chosen, Map.of("scope", "PAYEE", "accountId", market)).ok();
 		review(bus, Map.of("scope", "ONLY_THIS", "accountId", transport)).ok();
-		JsonNode whole = api().get("/api/review").ok();
 
 		for (String month : List.of("2026-01", "2026-02", "2026-03")) {
 			JsonNode ofTheMonth = api().get("/api/review?month={month}", month).ok();
 			assertThat(list(ofTheMonth.get("pending")))
 				.as("a fila de %s", month)
-				.isEqualTo(list(whole.get("pending")).stream()
-					.filter(item -> item.get("transaction").get("date").asString().startsWith(month))
-					.toList());
+				.allSatisfy(item -> assertThat(item.get("transaction").get("date").asString()).startsWith(month));
 			assertThat(list(ofTheMonth.get("reviewed")))
 				.as("as revisadas de %s, com a escolhida de outro mês", month)
-				.isEqualTo(list(whole.get("reviewed")).stream()
-					.filter(item -> item.get("transaction").get("date").asString().startsWith(month))
-					.toList());
+				.allSatisfy(item -> assertThat(item.get("transaction").get("date").asString()).startsWith(month));
 		}
+		assertThat(queue("2026-02")).as("a Banca do Zé, de 10/02, segue pendente").isNotEmpty();
+		assertThat(reviewed("2026-03")).as("a revisada de 02/03 está no mês dela").isNotEmpty();
 		assertThat(reviewed("2026-01")).singleElement()
 			.satisfies(item -> assertThat(item.get("along").get("date").asString()).isEqualTo("2026-02-27"));
 	}

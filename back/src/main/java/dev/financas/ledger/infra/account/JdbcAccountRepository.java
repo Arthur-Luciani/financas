@@ -241,11 +241,11 @@ public class JdbcAccountRepository implements AccountRepository {
 	}
 
 	@Override
-	public List<Account> findTracked() {
-		List<String> types = Arrays.stream(AccountType.values())
-			.filter(AccountType::isTracked)
-			.map(AccountType::name)
-			.toList();
+	public List<Account> findByTypes(Collection<AccountType> wanted) {
+		if (wanted.isEmpty()) {
+			return List.of();
+		}
+		List<String> types = wanted.stream().map(AccountType::name).toList();
 		return jdbc.sql(SELECT + " WHERE system_code IS NULL AND type IN (:types) ORDER BY position, id")
 			.param("types", types)
 			.query((rs, i) -> map(rs))
@@ -270,8 +270,14 @@ public class JdbcAccountRepository implements AccountRepository {
 	}
 
 	@Override
-	public List<Account> findSystemAccounts() {
-		return jdbc.sql(SELECT + " WHERE system_code IS NOT NULL ORDER BY position, id").query((rs, i) -> map(rs)).list();
+	public List<Account> findSystemAccounts(Collection<SystemAccount> codes) {
+		if (codes.isEmpty()) {
+			return List.of();
+		}
+		return jdbc.sql(SELECT + " WHERE system_code IN (:codes) ORDER BY position, id")
+			.param("codes", codes.stream().map(SystemAccount::name).toList())
+			.query((rs, i) -> map(rs))
+			.list();
 	}
 
 	@Override
