@@ -1,10 +1,10 @@
 {
   "versao": 1,
   "issue": 558,
-  "estado": "executando",
+  "estado": "disparada",
   "etapa": 9,
-  "desde": "2026-11-15T17:58:40.562Z",
-  "tentativas": 0,
+  "desde": "2026-11-16T02:45:50.168Z",
+  "tentativas": 1,
   "entrega": "entrega/558-leituras-do-banco",
   "pr": null,
   "painel": 6878151063,
@@ -427,6 +427,13 @@
       "para": "executando",
       "evento": "comecei",
       "nota": "etapa 9"
+    },
+    {
+      "em": "2026-11-16T02:45:50.168Z",
+      "de": "executando",
+      "para": "disparada",
+      "evento": "relogio",
+      "nota": "etapa 9, tentativa 1"
     }
   ]
 }
