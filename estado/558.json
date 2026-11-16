@@ -1,12 +1,12 @@
 {
   "versao": 1,
   "issue": 558,
-  "estado": "debrief",
+  "estado": "entrega_aberta",
   "etapa": 9,
-  "desde": "2026-11-16T03:35:51.877Z",
+  "desde": "2026-11-16T11:26:56.862Z",
   "tentativas": 0,
   "entrega": "entrega/558-leituras-do-banco",
-  "pr": null,
+  "pr": 578,
   "painel": 6878151063,
   "sessao": "https://claude.ai/code/cse_015EoPZu6U66zfb16tZuUzHB",
   "pergunta": null,
@@ -440,6 +440,13 @@
       "para": "debrief",
       "evento": "mergeada",
       "nota": "etapa 9"
+    },
+    {
+      "em": "2026-11-16T11:26:56.862Z",
+      "de": "debrief",
+      "para": "entrega_aberta",
+      "evento": "relogio",
+      "nota": "etapa 9, tentativa 0"
     }
   ]
 }
