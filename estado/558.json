@@ -1,38 +1,16 @@
 {
   "versao": 1,
   "issue": 558,
-  "estado": "em_revisao",
+  "estado": "debrief",
   "etapa": 9,
-  "desde": "2026-11-16T03:02:43.687Z",
+  "desde": "2026-11-16T03:35:51.877Z",
   "tentativas": 0,
   "entrega": "entrega/558-leituras-do-banco",
-  "pr": 577,
+  "pr": null,
   "painel": 6878151063,
   "sessao": "https://claude.ai/code/cse_015EoPZsiQ1SBUqXSqCUTmwY",
-  "pergunta": {
-    "branch": "feat/558-sensores-em-falha",
-    "feito": "Branch enviada: chave por sensor, plano em zero (load e histórico), Revisar exige o mês, Padronizar nomes em lotes, orçamento de comandos no ScaleSensor (números ainda por fixar), regra ampliada com fixture e autotestes. Falta o orçamento, o CI e a doc.",
-    "opcoes": [
-      {
-        "letra": "A",
-        "recomendada": true,
-        "texto": "Restringir a regra ampliada aos métodos de repositórios que devolvem entidades (sem 'agregados' nem não-banco) e deixar a lista de exceções vazia; na escala, investigar e achatar search e POST /api/review/{id}, e aceitar payees (janela fixa) e overview (agregado por mês) com o motivo declarado no ScaleFlowTest."
-      },
-      {
-        "letra": "B",
-        "recomendada": false,
-        "texto": "Manter a regra como está e admitir uma lista de exceções explícita, cada uma com o motivo do item 6 (agregado, cadastro fixo, não é banco), e o mesmo para as rotas de escala com janela fixa."
-      },
-      {
-        "letra": "C",
-        "recomendada": false,
-        "texto": "Sem exceção nenhuma: reescrever os 10 métodos em lotes ou páginas e achatar as 4 rotas (várias etapas novas, fora do escopo desta)."
-      }
-    ],
-    "porque": "O 'Parar se' da etapa 9 manda parar quando sobra achado de leitura completa ou de escala sem etapa anterior que o trate, sem exceção. Leitura completa: TallyRepository.classified/byCounterparty (GROUP BY por contraparte, 4 chamadas: ReviewUseCase.guesses, StandardizePayeeNamesUseCase.candidates, EditPayeesUseCase.factAccountIdsOf, ListPayeesUseCase.build), ResolutionRepository.ruleUses (agregado por regra, 2 chamadas em EditRulesUseCase), AccountRepository.findSystemAccounts (contas de sistema, fixas) e findTracked (acompanhadas), BackgroundPublications.failures (falhas de publicação) e ReleaseCatalog.releases (chamada ao GitHub, não ao banco). O item 6 do ADR-0052 aceita 'agregado', mas a lista de exceções está decidida vazia. Escala: GET /api/payees 46→91 linhas (janela fixa de 90 dias), GET /api/overview 5→16 (uma linha por mês com pendente), GET /api/transactions/search 7→73 e POST /api/review/{id} 89→353 (só a medida com muito histórico lê mais; a causa não está nas etapas 1 a 8). A recomendada é a menor mudança que mantém o sensor útil.",
-    "texto": "A regra ampliada do FullReadSensorTest (todo método de port sem parâmetro que devolve coleção) e a escala sem exceção reprovam 10 chamadas e 4 rotas que nenhuma etapa previu como exceção: o que vale?"
-  },
-  "resposta": "A",
+  "pergunta": null,
+  "resposta": null,
   "anterior": null,
   "artefatos": [
     {
@@ -454,6 +432,13 @@
       "de": "em_revisao",
       "para": "em_revisao",
       "evento": "aprovado",
+      "nota": "etapa 9"
+    },
+    {
+      "em": "2026-11-16T03:35:51.877Z",
+      "de": "em_revisao",
+      "para": "debrief",
+      "evento": "mergeada",
       "nota": "etapa 9"
     }
   ]
