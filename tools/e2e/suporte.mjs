@@ -32,6 +32,16 @@ export function doMesmoFavorecido(fila) {
 }
 
 /** Dinheiro como o Cofre mostra: `R$ 1.234,56`, `-R$ 70,54` com o sinal do sinal. */
+/** As pendentes da Revisão de todos os meses a revisar (a rota pede um mês: #558). */
+export async function filaPendente() {
+  const meses = (await api('/overview')).toReview.map((item) => item.period);
+  const fila = [];
+  for (const mes of meses) {
+    fila.push(...(await api(`/review?month=${mes}`)).pending);
+  }
+  return fila;
+}
+
 export function brl(valor, { sinal = false } = {}) {
   const centavos = Math.round(valor * 100) / 100; // o sinal segue o que a tela mostra: -0,004 aparece como R$ 0,00
   const formato = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import AxeBuilder from '@axe-core/playwright';
 
-import { abrir, api, doMesmoFavorecido, jornadas, buscarCategoria } from './suporte.mjs';
+import { abrir, api, doMesmoFavorecido, filaPendente, jornadas, buscarCategoria } from './suporte.mjs';
 
 const jornada = jornadas();
 
@@ -90,7 +90,7 @@ jornada('O cartão de mudar uma revisada não tem violação grave de acessibili
 });
 
 jornada('O cartão com palpite não tem violação grave de acessibilidade', async ({ page }) => {
-  const [base, alvo] = doMesmoFavorecido((await api('/review')).pending);
+  const [base, alvo] = doMesmoFavorecido(await filaPendente());
   assert.ok(alvo, 'a demonstração tem duas saídas pendentes do mesmo favorecido');
   const periodo = alvo.transaction.date.slice(0, 7);
   const categoria = (await api('/accounts')).find((c) => c.klass === 'EXPENSE' && !c.archived && c.closedOn === null);
