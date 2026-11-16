@@ -827,7 +827,8 @@ quentes ganham orçamento fixo de comandos.
   reprovando.
 - **Tempo e verificação**: `mvn -B install -Dskip.installnodenpm -Dskip.npm` verde (1500 testes, 3 min 14 s no ambiente
   de nuvem); o `resumo.md` sai só com a seção "Comando repetido" (772 achados, em aviso, da #565). O tempo "antes" de
-  `0db098c` não foi medido nesta sessão (→ anotar no PR final). Trocar um método de port por um que lê tudo reprova: o
+  `0db098c` não foi medido nesta sessão (→ descartada: a sessão não tem o commit antigo montado; o "depois" está aqui). Trocar um método de port por um que lê tudo reprova: o
   `FullReadSensorTest` prova com a fixture `WholeListRepository` (→ resolvida aqui).
 - **Pendências**: o comando repetido nas gravações (→ #565, já aberta); `AnchorsUseCase`/`LinkedFacts`/
-  `GetAccountActivityUseCase` seguem lendo as transações de uma conta (limitadas pela chave, a conta; não reprovam).
+  `GetAccountActivityUseCase` seguem lendo as transações de uma conta (limitadas pela chave, a conta; não reprovam) (→ descartada: a conta é a chave, e o sensor não as acusa). O `GET /api/review`
+  passou a exigir o mês (→ resolvida aqui: contrato e `schema.d.ts` regenerados, `docs/api.md` atualizado).
