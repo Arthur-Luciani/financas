@@ -220,6 +220,26 @@ public class JdbcTransactionRepository implements TransactionRepository {
 	}
 
 	@Override
+	public List<Transaction> findOpeningCandidates(long accountId) {
+		return load("t.id IN (SELECT x.transaction_id FROM entry x WHERE x.account_id = :account)"
+				+ " AND t.id IN (SELECT y.transaction_id FROM entry y JOIN account s ON s.id = y.account_id"
+				+ " WHERE s.system_code = 'OPENING_BALANCE')", spec -> spec.param("account", accountId));
+	}
+
+	@Override
+	public Optional<LocalDate> firstPostedOnExcept(long accountId, Collection<Long> excluded) {
+		if (excluded.isEmpty()) {
+			return firstPostedOn(accountId);
+		}
+		return jdbc.sql("SELECT min(posted_on) FROM entry WHERE account_id = :account AND status <> 'REMOVED'"
+				+ " AND transaction_id NOT IN (:excluded)")
+			.param("account", accountId)
+			.param("excluded", excluded)
+			.query((rs, i) -> Optional.ofNullable(rs.getString(1)).map(LocalDate::parse))
+			.single();
+	}
+
+	@Override
 	public List<Transaction> findOpeningBalances(long accountId) {
 		return load("t.opening_balance_of = :account", spec -> spec.param("account", accountId));
 	}

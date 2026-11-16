@@ -33,8 +33,10 @@ import dev.financas.boot.support.sensors.Finding;
 import dev.financas.boot.support.sensors.SensorMode;
 import dev.financas.boot.support.sensors.SensorReport;
 import dev.financas.boot.support.sensors.fixture.FullReadFixture;
-import dev.financas.boot.support.sensors.fixture.application.WholeListPort;
+import dev.financas.boot.support.sensors.fixture.application.WholeListRepository;
+import dev.financas.boot.support.sensors.fixture.domain.Item;
 import dev.financas.classification.application.payee.PayeeRepository;
+import dev.financas.classification.domain.payee.Payee;
 
 /**
  * O sensor de leitura completa (ADR-0052, item 1; plano {@code docs/plan/sensores-do-banco.md}, etapa 1): só as
@@ -100,11 +102,12 @@ class FullReadSensorTest {
 		List<Finding> findings = findings(fixtureClasses(), EXCEPTIONS);
 
 		assertThat(findings).extracting(Finding::line)
-			.anySatisfy(line -> assertThat(line).contains("WholeListPort.names"))
-			.anySatisfy(line -> assertThat(line).contains("WholeListPort.byName"))
-			.anySatisfy(line -> assertThat(line).contains("WholeListPort.lazily"))
-			.noneSatisfy(line -> assertThat(line).contains("WholeListPort.named"))
-			.noneSatisfy(line -> assertThat(line).contains("WholeListPort.first"));
+			.anySatisfy(line -> assertThat(line).contains("WholeListRepository.names"))
+			.anySatisfy(line -> assertThat(line).contains("WholeListRepository.byName"))
+			.anySatisfy(line -> assertThat(line).contains("WholeListRepository.lazily"))
+			.noneSatisfy(line -> assertThat(line).contains("WholeListRepository.named"))
+			.noneSatisfy(line -> assertThat(line).contains("WholeListRepository.first"))
+			.noneSatisfy(line -> assertThat(line).contains("WholeListRepository.totals"));
 		assertThat(findings).extracting(Finding::where)
 			.noneSatisfy(where -> assertThat(where).contains("FullReadFixture.limited"));
 	}
@@ -153,12 +156,13 @@ class FullReadSensorTest {
 		report.report(SENSOR, findings(fixture, EXCEPTIONS));
 		report.report(SENSOR, findings(fixture, EXCEPTIONS));
 
-		assertThat(report.count()).isEqualTo(1);
+		assertThat(report.count()).isEqualTo(findings(fixture, EXCEPTIONS).size());
 	}
 
 	/** A fixture e o port que ela chama: sem o port importado, o ArchUnit não sabe que ele é uma interface. */
 	private static JavaClasses fixtureClasses() {
-		return new ClassFileImporter().importClasses(FullReadFixture.class, PayeeRepository.class, WholeListPort.class);
+		return new ClassFileImporter().importClasses(FullReadFixture.class, PayeeRepository.class, Payee.class,
+				WholeListRepository.class, WholeListRepository.Total.class, Item.class);
 	}
 
 	/**
@@ -213,11 +217,11 @@ class FullReadSensorTest {
 
 	/**
 	 * O port da leitura completa que a chamada faz: a interface de {@code ..application..} que declara o método
-	 * chamado, sem parâmetro e com uma coleção ({@code List}, {@code Set}, {@code Map}, {@code Collection},
+	 * chamado, de um repositório, sem parâmetro e com uma coleção de entidades ({@code List}, {@code Set}, {@code Map}, {@code Collection},
 	 * {@code Stream}) como retorno (ADR-0052, item 6). Vale para o {@code findAll} e para qualquer outro nome.
 	 */
 	private static Optional<JavaClass> fullReadPort(MethodCallTarget target) {
-		if (!target.getRawParameterTypes().isEmpty() || !returnsACollection(target)) {
+		if (!target.getRawParameterTypes().isEmpty() || !returnsACollection(target) || !returnsEntities(target)) {
 			return Optional.empty();
 		}
 		JavaClass owner = target.getOwner();
@@ -228,10 +232,31 @@ class FullReadSensorTest {
 		return candidates.stream()
 			.filter(JavaClass::isInterface)
 			.filter(type -> type.getPackageName().contains(".application"))
+			.filter(type -> type.getSimpleName().endsWith("Repository"))
 			.filter(type -> type.getMethods()
 				.stream()
 				.anyMatch(method -> method.getName().equals(target.getName()) && method.getRawParameterTypes().isEmpty()))
 			.findFirst();
+	}
+
+	/**
+	 * A leitura devolve entidades do domínio ({@code List<Account>}), e não um agregado calculado pelo banco
+	 * ({@code GROUP BY}, número por chave) nem o que não vem do banco (o catálogo de versões, as falhas em memória):
+	 * esses (sem {@code id()}) são limitados pelo que agregam (ADR-0052, item 6; #558).
+	 */
+	private static boolean returnsEntities(MethodCallTarget target) {
+		return target.resolveMember()
+			.stream()
+			.anyMatch(method -> method.getReturnType()
+				.getAllInvolvedRawTypes()
+				.stream()
+				.anyMatch(type -> type.getPackageName().contains(".domain") && hasId(type)));
+	}
+
+	/** A entidade tem identidade ({@code id()}); o agregado do banco ({@code Tally}) é só valor. */
+	private static boolean hasId(JavaClass type) {
+		return type.getAllMethods().stream().anyMatch(method -> method.getName().equals("id")
+				&& method.getRawParameterTypes().isEmpty());
 	}
 
 	private static boolean returnsACollection(MethodCallTarget target) {

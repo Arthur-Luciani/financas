@@ -87,6 +87,20 @@ class ScaleSensorTest {
 	}
 
 	@Test
+	void aRouteWithAStatedReasonMayReadMoreRowsButNeverMoreCommands() {
+		Map<String, Measure> few = Map.of("GET /a", new Measure(2, 5), "GET /b", new Measure(2, 5));
+		Map<String, Measure> many = Map.of("GET /a", new Measure(2, 9), "GET /b", new Measure(3, 9));
+		Map<String, Long> budget = Map.of("GET /a", 2L, "GET /b", 3L);
+
+		List<Finding> findings = ScaleSensor.findings(few, many, budget, Map.of("GET /a", "uma página"));
+
+		assertThat(findings).extracting(Finding::where, Finding::what)
+			.containsExactlyInAnyOrder(
+					org.assertj.core.groups.Tuple.tuple("GET /b", "comandos: 2 com pouco histórico, 3 com muito (N+1)"),
+					org.assertj.core.groups.Tuple.tuple("GET /b", "linhas lidas: 5 com pouco histórico, 9 com muito (leitura sem limite)"));
+	}
+
+	@Test
 	void bothMeasuresHaveTheSameRoutes() {
 		assertThatThrownBy(() -> ScaleSensor.findings(Map.of("GET /a", new Measure(1, 1)),
 				Map.of("GET /b", new Measure(1, 1)), Map.of()))

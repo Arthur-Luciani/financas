@@ -52,19 +52,24 @@ public class JdbcSearchRepository implements SearchRepository {
 	@Override
 	public List<Counter> spendingCounters(Scope scope) {
 		Where where = where(scope);
-		// a soma fica no Java, em BigDecimal: o sum() do SQLite sobre TEXT passaria por REAL
+		// uma linha por conta e sinal, não por transação (#558): a soma em centavos inteiros é exata, e o sinal fica
+		// fora dela porque a saída em "A classificar" só entra no gasto se positiva (Spending.counts)
 		return where.params()
 			.apply(jdbc.sql("""
-					SELECT c.account_id, c.amount, a.klass, a.type, a.system_code
+					SELECT c.account_id, a.klass, a.type, a.system_code,
+					    CASE WHEN c.amount LIKE '-%' THEN -1 ELSE 1 END AS sign,
+					    SUM(CAST(ROUND(CAST(c.amount AS REAL) * 100) AS INTEGER)) AS cents
 					FROM entry c JOIN account a ON a.id = c.account_id
 					WHERE c.role = 'COUNTER' AND c.status <> 'REMOVED'
 					    AND (a.klass = 'EXPENSE' OR a.system_code = 'SUSPENSE')
-					    AND c.transaction_id IN (SELECT t.id FROM ledger_transaction t WHERE""" + " " + where.sql() + ")"))
+					    AND c.transaction_id IN (SELECT t.id FROM ledger_transaction t WHERE""" + " " + where.sql() + """
+					)
+					GROUP BY c.account_id, a.klass, a.type, a.system_code, sign"""))
 			.query((rs, i) -> {
 				String system = rs.getString("system_code");
 				return new Counter(new AccountRef(rs.getLong("account_id"), AccountClass.valueOf(rs.getString("klass")),
 						AccountType.valueOf(rs.getString("type")), system == null ? null : SystemAccount.valueOf(system)),
-						new BigDecimal(rs.getString("amount")));
+						BigDecimal.valueOf(rs.getLong("cents"), 2));
 			})
 			.list();
 	}

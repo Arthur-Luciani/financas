@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.Arrays;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -123,7 +124,7 @@ class JdbcAccountRepositoryTest {
 		assertThat(accounts.findSiblings(null, AccountClass.ASSET)).contains(bank, receivable).doesNotContain(card, food);
 		assertThat(accounts.findNameCandidates("Banco")).contains(bank).doesNotContain(food);
 		assertThat(accounts.findNameCandidates("BANCO")).contains(bank);
-		assertThat(accounts.findTracked()).contains(bank, card)
+		assertThat(accounts.findByTypes(Arrays.stream(AccountType.values()).filter(AccountType::isTracked).toList())).contains(bank, card)
 			.doesNotContain(food, receivable, debtor)
 			.noneMatch(account -> account.system() != null);
 		assertThat(accounts.findTopLevelOfType(AccountType.RECEIVABLE)).contains(receivable);

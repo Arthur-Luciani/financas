@@ -806,16 +806,28 @@ quentes ganham orçamento fixo de comandos.
 
 ### Handoff
 
-**Parada** (a etapa não terminou; a branch `feat/558-sensores-em-falha` tem o que foi feito, sem PR).
-
 - **Feito**: `SensorMode` com uma chave por sensor (`FULL_READ`, `PLAN` e `SCALE` em `FAIL`; `REPEATED` em `WARN`, com a
   #565) e o relatório com o modo de cada seção; `GET /api/review` exige o mês (`ReviewUseCase` sem `findAll`; contrato e
-  `schema.d.ts` regenerados); `StandardizePayeeNamesUseCase` lê o cadastro em lotes (`findAfter`); o plano em zero: o
-  `load` do `JdbcTransactionRepository` filtra por `t.id IN (SELECT …)` e lê os lançamentos pelos ids achados, e o
-  `JdbcChangeHistory` troca o `OR :upTo IS NULL` por `id <= :upTo` e o `EXISTS` por `IN`; o `ScaleSensor` com orçamento de
-  comandos por rota (`ScaleFlowTest.BUDGET`, ainda vazio) e a rota sem orçamento como achado; a regra do
-  `FullReadSensorTest` ampliada para todo método de port em `..application..` sem parâmetro que devolve coleção, com
-  fixture e autotestes.
-- **Pendente (a parada)**: a regra ampliada acha 10 chamadas que nenhuma etapa previu, e a escala ainda tem 4 rotas com
-  linhas que crescem (veja a pergunta na issue). Faltam o orçamento fixado com os números medidos, o CI e a seção
-  "Sensores do banco" de `docs/desenvolvimento.md`.
+  `schema.d.ts` regenerados); `StandardizePayeeNamesUseCase` lê o cadastro em lotes (`findAfter`); o plano em zero (o
+  `load` do `JdbcTransactionRepository` filtra por `t.id IN (SELECT …)`, o `JdbcChangeHistory` troca o `OR :upTo IS NULL`
+  por `id <= :upTo`); o `ScaleSensor` com orçamento fixo de comandos por rota (`ScaleFlowTest.BUDGET`, os números
+  medidos nas duas classes de escala, estáveis em duas execuções) e a rota sem orçamento como achado. A regra do
+  `FullReadSensorTest` vale para todo método sem parâmetro de um repositório (`…Repository` em `..application..`) que
+  devolve coleção de entidades (com `id()`); o agregado do banco (`TallyRepository`) e o que não é do banco
+  (`BackgroundPublications`, `ReleaseCatalog`) ficam de fora pela regra, sem lista de exceções. Os dois métodos de
+  conta que sobravam ganharam chave: `findSystemAccounts(codes)` e `findByTypes(types)` (no lugar de `findTracked()`).
+  Escala: `spendingCounters` da busca agrega por conta e sinal no SQL (7→62 linhas, a página de 50, listada em
+  `ROWS_MAY_GROW`); `OpeningBalances.refresh` (o `POST /api/review/{id}` lia todas as transações da conta) soma o saldo
+  e acha o primeiro dia no banco (`balance`, `firstPostedOnExcept`) e traz só as candidatas a abertura
+  (`findOpeningCandidates`), com `OpeningBalance.forAnchor` sobrecarregado para receber a soma (89→67 linhas, 353→67
+  com muito histórico).
+- **Decisões** (a resposta A da parada): a regra de leitura completa é a dos repositórios que devolvem entidades; as
+  rotas `GET /api/payees` (janela fixa de 90 dias), `GET /api/overview` (um agregado por mês) e `GET /api/transactions/search`
+  (uma página) podem ler mais linhas, cada uma com o motivo em `ScaleFlowTest.ROWS_MAY_GROW`; comando a mais continua
+  reprovando.
+- **Tempo e verificação**: `mvn -B install -Dskip.installnodenpm -Dskip.npm` verde (1500 testes, 3 min 14 s no ambiente
+  de nuvem); o `resumo.md` sai só com a seção "Comando repetido" (772 achados, em aviso, da #565). O tempo "antes" de
+  `0db098c` não foi medido nesta sessão (→ anotar no PR final). Trocar um método de port por um que lê tudo reprova: o
+  `FullReadSensorTest` prova com a fixture `WholeListRepository` (→ resolvida aqui).
+- **Pendências**: o comando repetido nas gravações (→ #565, já aberta); `AnchorsUseCase`/`LinkedFacts`/
+  `GetAccountActivityUseCase` seguem lendo as transações de uma conta (limitadas pela chave, a conta; não reprovam).

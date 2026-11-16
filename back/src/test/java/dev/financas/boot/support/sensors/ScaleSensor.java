@@ -64,6 +64,15 @@ public final class ScaleSensor {
 	 */
 	public synchronized List<Finding> measured(History history, Map<String, Measure> byRoute,
 			Map<String, Long> budget) {
+		return measured(history, byRoute, budget, Map.of());
+	}
+
+	/**
+	 * Como {@link #measured(History, Map, Map)}, com as rotas cujas linhas podem crescer com o histórico, cada uma com o
+	 * motivo (a janela fixa de uma tela, o agregado por mês: o que ela devolve é limitado pelo que agrega).
+	 */
+	public synchronized List<Finding> measured(History history, Map<String, Measure> byRoute,
+			Map<String, Long> budget, Map<String, String> rowsMayGrow) {
 		measures.put(history, new LinkedHashMap<>(byRoute));
 		if (measures.size() < History.values().length) {
 			// a seção aparece já, para a medida que não rodar (a classe filtrada, a que reprovou) não passar calada
@@ -74,10 +83,15 @@ public final class ScaleSensor {
 		}
 		Map<String, Measure> few = measures.get(History.FEW);
 		Map<String, Measure> many = measures.get(History.MANY);
-		List<Finding> findings = findings(few, many, budget);
+		List<Finding> findings = findings(few, many, budget, rowsMayGrow);
 		report.detail(NAME, table(few, many, budget));
 		report.report(NAME, findings);
 		return findings;
+	}
+
+	/** Os achados, sem rota que possa ler mais linhas com o histórico. */
+	static List<Finding> findings(Map<String, Measure> few, Map<String, Measure> many, Map<String, Long> budget) {
+		return findings(few, many, budget, Map.of());
 	}
 
 	/**
@@ -85,8 +99,10 @@ public final class ScaleSensor {
 	 * sem orçamento). As duas medidas têm de ter as mesmas rotas.
 	 *
 	 * @param budget os comandos que cada rota pode executar, no máximo
+	 * @param rowsMayGrow as rotas cujas linhas podem crescer com o histórico, com o motivo de cada uma
 	 */
-	static List<Finding> findings(Map<String, Measure> few, Map<String, Measure> many, Map<String, Long> budget) {
+	static List<Finding> findings(Map<String, Measure> few, Map<String, Measure> many, Map<String, Long> budget,
+			Map<String, String> rowsMayGrow) {
 		requireSameRoutes(few, many);
 		List<Finding> findings = new ArrayList<>();
 		few.forEach((route, small) -> {
@@ -105,7 +121,7 @@ public final class ScaleSensor {
 				findings.add(new Finding(NAME, route, "comandos: " + small.commands() + " com pouco histórico, "
 						+ large.commands() + " com muito (N+1)", COMMANDS_FIX));
 			}
-			if (large.rows() > small.rows()) {
+			if (large.rows() > small.rows() && !rowsMayGrow.containsKey(route)) {
 				findings.add(new Finding(NAME, route, "linhas lidas: " + small.rows() + " com pouco histórico, "
 						+ large.rows() + " com muito (leitura sem limite)", ROWS_FIX));
 			}

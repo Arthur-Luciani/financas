@@ -2,7 +2,7 @@ package dev.financas.boot.support.sensors.fixture;
 
 import java.util.List;
 
-import dev.financas.boot.support.sensors.fixture.application.WholeListPort;
+import dev.financas.boot.support.sensors.fixture.application.WholeListRepository;
 import dev.financas.classification.application.payee.PayeeRepository;
 import dev.financas.classification.domain.payee.Payee;
 
@@ -11,9 +11,9 @@ public class FullReadFixture {
 
 	private final PayeeRepository payees;
 
-	private final WholeListPort port;
+	private final WholeListRepository port;
 
-	public FullReadFixture(PayeeRepository payees, WholeListPort port) {
+	public FullReadFixture(PayeeRepository payees, WholeListRepository port) {
 		this.payees = payees;
 		this.port = port;
 	}
@@ -28,9 +28,9 @@ public class FullReadFixture {
 		return port.names().size() + port.byName().size() + (int) port.lazily().count();
 	}
 
-	/** O que não é leitura completa: o filtrado e o que devolve um valor só. */
+	/** O que não é leitura completa: o filtrado, o que devolve um valor só e o agregado. */
 	public int limited(String name) {
-		return port.named(name).size() + port.first().length();
+		return port.named(name).size() + port.first().name().length() + port.totals().size();
 	}
 
 }

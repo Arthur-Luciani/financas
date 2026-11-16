@@ -67,7 +67,23 @@ class ScaleFlowTest extends FlowTest {
 	 * O orçamento de comandos de cada rota quente (#558): o que ela executa hoje, com as linhas iguais com muito histórico.
 	 * Uma consulta a mais reprova mesmo sem crescer; quem tira uma consulta baixa o número aqui.
 	 */
-	static final Map<String, Long> BUDGET = Map.ofEntries();
+	static final Map<String, Long> BUDGET = Map.ofEntries(Map.entry("GET /api/transactions/{id}", 2L),
+			Map.entry("GET /api/transactions/{id}/resolution", 10L), Map.entry("GET /api/rules/suggestions", 15L),
+			Map.entry("GET /api/review", 13L), Map.entry("GET /api/month/{period}", 8L),
+			Map.entry("GET /api/transactions", 2L), Map.entry("GET /api/transactions/search", 6L),
+			Map.entry("GET /api/payees", 19L), Map.entry("GET /api/rules", 4L),
+			Map.entry("GET /api/join-suggestions", 2L), Map.entry("GET /api/overview", 5L),
+			Map.entry("POST /api/review/{id}", 57L));
+
+	/**
+	 * As rotas cujas linhas lidas crescem com o histórico, cada uma com o motivo (ADR-0052, item 6): o que devolvem é
+	 * limitado pelo que o motivo diz, e não por ler a tabela. As outras rotas leem as mesmas linhas com muito histórico.
+	 */
+	static final Map<String, String> ROWS_MAY_GROW = Map.of(
+			"GET /api/transactions/search", "uma página (50) do favorecido: com pouco histórico a página não enche",
+			"GET /api/payees", "a janela fixa de 90 dias da tela: com muito histórico fora do período pedido, mais "
+					+ "favorecidos têm movimento nela",
+			"GET /api/overview", "um agregado por mês com pendente: um mês a mais, uma linha a mais");
 
 	private static final FakePluggy PLUGGY = new FakePluggy();
 
@@ -156,7 +172,7 @@ class ScaleFlowTest extends FlowTest {
 			seen.forEach(WorkUnit::finished);
 		}
 
-		List<Finding> findings = ScaleSensor.instance().measured(history(), measures, BUDGET);
+		List<Finding> findings = ScaleSensor.instance().measured(history(), measures, BUDGET, ROWS_MAY_GROW);
 		SensorReport.failIfNeeded(SensorMode.SCALE, findings);
 	}
 

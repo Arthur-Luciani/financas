@@ -106,6 +106,12 @@ public interface TransactionRepository {
 	/** As transações que são o saldo de abertura da conta: nenhuma ou uma (o recálculo acerta o resto). */
 	List<Transaction> findOpeningBalances(long accountId);
 
+	/**
+	 * As transações da conta que têm um lançamento em "Saldo inicial": as candidatas a saldo de abertura (a forma
+	 * exata fica com {@code OpeningBalance.isOpening}), poucas por conta.
+	 */
+	List<Transaction> findOpeningCandidates(long accountId);
+
 	/** Grava a transação como o saldo de abertura da conta: a nova, ou a atual mudada no lugar. */
 	Transaction saveOpeningBalance(long accountId, Transaction opening);
 
@@ -126,6 +132,9 @@ public interface TransactionRepository {
 
 	/** O primeiro dia com lançamento não removido na conta (como {@code Coverage.startOfData}); vazio se não há. */
 	Optional<LocalDate> firstPostedOn(long accountId);
+
+	/** Como {@link #firstPostedOn(long)}, sem os lançamentos das transações {@code excluded}. */
+	Optional<LocalDate> firstPostedOnExcept(long accountId, Collection<Long> excluded);
 
 	/** O último dia com lançamento (de qualquer status) na conta até {@code upTo}, inclusive; vazio se não há. */
 	Optional<LocalDate> lastPostedOn(long accountId, LocalDate upTo);

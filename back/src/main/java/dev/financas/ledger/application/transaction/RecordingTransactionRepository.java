@@ -121,6 +121,16 @@ public class RecordingTransactionRepository implements TransactionRepository {
 	}
 
 	@Override
+	public List<Transaction> findOpeningCandidates(long accountId) {
+		return delegate.findOpeningCandidates(accountId);
+	}
+
+	@Override
+	public Optional<LocalDate> firstPostedOnExcept(long accountId, Collection<Long> excluded) {
+		return delegate.firstPostedOnExcept(accountId, excluded);
+	}
+
+	@Override
 	public List<Transaction> findOpeningBalances(long accountId) {
 		return delegate.findOpeningBalances(accountId);
 	}
