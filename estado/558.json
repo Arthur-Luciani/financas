@@ -8,7 +8,7 @@
   "entrega": "entrega/558-leituras-do-banco",
   "pr": null,
   "painel": 6878151063,
-  "sessao": "https://claude.ai/code/cse_015EoPZshWg2tMgh73A6zYkC",
+  "sessao": "https://claude.ai/code/cse_015EoPZsiQ1SBUqXSqCUTmwY",
   "pergunta": {
     "branch": "feat/558-sensores-em-falha",
     "feito": "Branch enviada: chave por sensor, plano em zero (load e histórico), Revisar exige o mês, Padronizar nomes em lotes, orçamento de comandos no ScaleSensor (números ainda por fixar), regra ampliada com fixture e autotestes. Falta o orçamento, o CI e a doc.",
