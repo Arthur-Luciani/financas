@@ -6,7 +6,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
     "gifenc": "1.0.3",
-    "playwright": "1.65.0",
+    "playwright": "1.65.1",
     "pngjs": "7.0.0"
   }
 }
