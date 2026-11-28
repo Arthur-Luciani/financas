@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.18.0](https://github.com/Arthur-Luciani/financas/compare/v1.17.0...v1.18.0) (2026-11-14)
+
+
+### Features
+
+* O Piloto ensina antes de decidir: simulator, discovery e debrief ([#537](https://github.com/Arthur-Luciani/financas/issues/537)) ([#548](https://github.com/Arthur-Luciani/financas/issues/548)) ([9f443e4](https://github.com/Arthur-Luciani/financas/commit/9f443e425216c3bf5f05278d69bb97573be47733))
+* **piloto:** /piloto iniciar traz de volta a issue reaberta em concluida ([#527](https://github.com/Arthur-Luciani/financas/issues/527)) ([51d412f](https://github.com/Arthur-Luciani/financas/commit/51d412f0798f02b5701aa9073bfba0d0639e7c7f)), closes [#521](https://github.com/Arthur-Luciani/financas/issues/521)
+
+
+### Bug Fixes
+
+* busca do pedido esperando a fonte ganha "Buscar agora" e o "Tentar de novo" a reenvia ([#555](https://github.com/Arthur-Luciani/financas/issues/555)) ([c14b0ff](https://github.com/Arthur-Luciani/financas/commit/c14b0ffe7d710ba228583a170e77b054a4bda3cd)), closes [#550](https://github.com/Arthur-Luciani/financas/issues/550)
+* **favorecidos:** favorecido novo não ganha apelido automático ([#509](https://github.com/Arthur-Luciani/financas/issues/509)) ([982b79e](https://github.com/Arthur-Luciani/financas/commit/982b79e0980663fb53265f631eaa7ad0bca305b6))
+
 ## [1.17.0](https://github.com/Arthur-Luciani/financas/compare/v1.16.1...v1.17.0) (2026-11-09)
 
 
