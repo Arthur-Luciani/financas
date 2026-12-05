@@ -163,6 +163,12 @@ class DemoFlowTest extends DemoFlowBase {
 
 	@Test
 	@Order(6)
+	void theAnnotatedOneOfLastMonthStaysUncategorizedAndExtraordinary() {
+		theNoteStaysUncategorizedAndExtraordinary("2026-09");
+	}
+
+	@Test
+	@Order(6)
 	void theBakeryMovedByHandHasNoBaseForARuleSoItDoesNotAskForOne() {
 		JsonNode bakery = list(get("/api/payees?limit=200")).stream()
 			.filter(payee -> payee.get("name").asString().contains("Trigo Bom"))

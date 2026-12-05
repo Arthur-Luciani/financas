@@ -9,6 +9,9 @@ import java.time.YearMonth;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -104,12 +107,20 @@ public class SeedDemoUseCase {
 	/**
 	 * Decisões à mão, depois do cadastro, cada uma na sua alteração: um extraordinário com anotação e um nome, em
 	 * saídas do mês anterior que o cadastro deixou em "A classificar". Assim a alteração {@code DEMO} continua
-	 * desfazível (desfazer confere que ninguém mexeu depois no que ele mudou, nem usou uma categoria dele).
+	 * desfazível (desfazer confere que ninguém mexeu depois no que ele mudou, nem usou uma categoria dele). As duas
+	 * saídas ficam fora das idas à padaria e à cafeteria que vão para uma categoria à mão logo depois: senão, conforme a
+	 * data, a anotada sai de "Sem categoria" (#589).
 	 */
 	private void decisions(DemoLife life) {
+		List<Transaction> bakery = bakeryVisits(life.today());
+		List<Transaction> cafeteria = cafeteriaVisits(life.today());
+		Set<Long> byHand = Stream.concat(bakery.stream(), cafeteria.stream())
+			.map(Transaction::id)
+			.collect(Collectors.toSet());
 		List<Transaction> queue = review.queue(YearMonth.from(life.today()).minusMonths(1))
 			.stream()
 			.map(ReviewUseCase.Item::transaction)
+			.filter(tx -> !byHand.contains(tx.id()))
 			.toList();
 		if (queue.size() >= 2) {
 			edit.execute(queue.get(0).id(), null, "Dividido com a Bia", true);
@@ -117,8 +128,8 @@ public class SeedDemoUseCase {
 		}
 		long snacks = createAccount.execute(category("Lanches")).value().id();
 		long coffee = createAccount.execute(category("Café")).value().id();
-		bakeryByHand(life, snacks, coffee);
-		cafeteriaByHand(life, snacks, coffee);
+		bakeryByHand(bakery, snacks, coffee);
+		cafeteriaByHand(cafeteria, snacks, coffee);
 	}
 
 	/**
@@ -126,15 +137,7 @@ public class SeedDemoUseCase {
 	 * criou (desfazer a alteração confere que nenhuma categoria dela foi usada depois). A padaria tem o sinal de "pedir
 	 * regra" (ADR-0039), mas 2 em Lanches e 1 em Café não são base para regra nenhuma: o Cofre não sugere (ADR-0040).
 	 */
-	private void bakeryByHand(DemoLife life, long snacks, long coffee) {
-		LocalDate today = life.today();
-		List<Transaction> visits = search
-			.search(today.minusDays(60), today, TransactionFilter.query(DemoCatalog.BAKERY))
-			.search()
-			.transactions()
-			.stream()
-			.filter(tx -> !tx.isPending())
-			.toList();
+	private void bakeryByHand(List<Transaction> visits, long snacks, long coffee) {
 		long[] targets = { snacks, snacks, coffee };
 		for (int i = 0; i < targets.length && i < visits.size(); i++) {
 			correct.correct(new CorrectTransactionUseCase.Command(visits.get(i).id(),
@@ -147,8 +150,27 @@ public class SeedDemoUseCase {
 	 * cafés para "Café". Duas categorias fazem a cafeteria "pedir regra", e os 3 cafés dão base à regra proposta para
 	 * o café que ficou na fila (ADR-0039, item 3; ADR-0040).
 	 */
-	private void cafeteriaByHand(DemoLife life, long snacks, long coffee) {
-		LocalDate today = life.today();
+	private void cafeteriaByHand(List<Transaction> visits, long snacks, long coffee) {
+		for (Transaction visit : visits) {
+			boolean snack = visit.facts().getFirst().amount().abs().compareTo(BigDecimal.TEN) > 0;
+			correct.correct(new CorrectTransactionUseCase.Command(visit.id(), CorrectTransactionUseCase.Scope.ONLY_THIS,
+					snack ? snacks : coffee, null, null, null, null, null, null));
+		}
+	}
+
+	/** As idas à padaria que vão para uma categoria à mão: as 3 primeiras já lançadas dos últimos 60 dias. */
+	private List<Transaction> bakeryVisits(LocalDate today) {
+		return search.search(today.minusDays(60), today, TransactionFilter.query(DemoCatalog.BAKERY))
+			.search()
+			.transactions()
+			.stream()
+			.filter(tx -> !tx.isPending())
+			.limit(3)
+			.toList();
+	}
+
+	/** As idas à cafeteria dos últimos 60 dias que vão para uma categoria à mão: todas menos a mais nova. */
+	private List<Transaction> cafeteriaVisits(LocalDate today) {
 		List<Transaction> visits = search
 			.search(today.minusDays(60), today, TransactionFilter.query(DemoCatalog.bankName(DemoCatalog.CAFETERIA)))
 			.search()
@@ -156,11 +178,7 @@ public class SeedDemoUseCase {
 			.stream()
 			.sorted(Comparator.comparing(Transaction::date))
 			.toList();
-		for (Transaction visit : visits.subList(0, Math.max(0, visits.size() - 1))) {
-			boolean snack = visit.facts().getFirst().amount().abs().compareTo(BigDecimal.TEN) > 0;
-			correct.correct(new CorrectTransactionUseCase.Command(visit.id(), CorrectTransactionUseCase.Scope.ONLY_THIS,
-					snack ? snacks : coffee, null, null, null, null, null, null));
-		}
+		return visits.subList(0, Math.max(0, visits.size() - 1));
 	}
 
 	private static CreateAccountUseCase.Command category(String name) {
