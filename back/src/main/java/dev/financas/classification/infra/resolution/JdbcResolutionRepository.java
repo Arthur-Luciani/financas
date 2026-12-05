@@ -2,9 +2,15 @@ package dev.financas.classification.infra.resolution;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -13,6 +19,7 @@ import dev.financas.classification.application.resolution.ResolutionRepository;
 import dev.financas.classification.domain.classifier.NameSource;
 import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.payee.PayeeNameSource;
+import dev.financas.classification.infra.Chunks;
 
 /** A resolução gravada, uma linha por transação; some junto com ela (FK em cascata). */
 @Repository
@@ -33,12 +40,55 @@ public class JdbcResolutionRepository implements ResolutionRepository {
 	}
 
 	@Override
-	public Map<Long, Resolution> findAll() {
-		Map<Long, Resolution> all = new LinkedHashMap<>();
-		jdbc.sql("SELECT * FROM transaction_resolution ORDER BY transaction_id")
-			.query((rs, i) -> all.put(rs.getLong("transaction_id"), map(rs)))
+	public List<Long> transactionsOfDocument(String cnpj, Collection<Long> payeeIds) {
+		// a expressão é a do índice da V25; os favorecidos vão pela resolução gravada (o índice da V22)
+		Set<Long> found = new TreeSet<>(jdbc.sql("""
+				SELECT e.transaction_id FROM entry e WHERE e.role = 'FACT' AND e.counterparty_document IS NOT NULL
+				    AND replace(replace(replace(replace(e.counterparty_document, '.', ''), '/', ''), '-', ''), ' ', '')
+				        = :cnpj""")
+			.param("cnpj", cnpj)
+			.query(Long.class)
+			.list());
+		for (List<Long> chunk : Chunks.of(new LinkedHashSet<>(payeeIds))) {
+			found.addAll(jdbc.sql("SELECT transaction_id FROM transaction_resolution WHERE payee_id IN (:ids)")
+				.param("ids", chunk)
+				.query(Long.class)
+				.list());
+		}
+		return List.copyOf(found);
+	}
+
+	@Override
+	public Map<Long, RuleUse> ruleUses() {
+		// parte das regras (cadastro) para as resoluções que as citam, pelos índices da V23; o UNION conta a
+		// transação uma vez por regra, mesmo que ela a siga por mais de uma coluna
+		Map<Long, RuleUse> uses = new LinkedHashMap<>();
+		jdbc.sql("""
+				SELECT f.rule_id, count(*) AS n, max(t.date) AS last FROM (
+				    SELECT ru.id AS rule_id, r.transaction_id FROM rule ru
+				        CROSS JOIN transaction_resolution r ON r.account_rule_id = ru.id
+				    UNION SELECT ru.id, r.transaction_id FROM rule ru
+				        CROSS JOIN transaction_resolution r ON r.name_rule_id = ru.id
+				    UNION SELECT ru.id, r.transaction_id FROM rule ru
+				        CROSS JOIN transaction_resolution r ON r.extraordinary_rule_id = ru.id
+				) f CROSS JOIN ledger_transaction t ON t.id = f.transaction_id
+				GROUP BY f.rule_id ORDER BY f.rule_id""")
+			.query((rs, i) -> uses.put(rs.getLong("rule_id"),
+					new RuleUse(rs.getInt("n"), LocalDate.parse(rs.getString("last")))))
 			.list();
-		return all;
+		return uses;
+	}
+
+	@Override
+	public Map<Long, Resolution> findByTransactions(Collection<Long> transactionIds) {
+		Map<Long, Resolution> found = new LinkedHashMap<>();
+		for (List<Long> chunk : Chunks.of(new LinkedHashSet<>(transactionIds))) {
+			jdbc.sql("SELECT * FROM transaction_resolution WHERE transaction_id IN (:ids)")
+				.param("ids", chunk)
+				.query((rs, i) -> found.put(rs.getLong("transaction_id"), map(rs)))
+				.list();
+		}
+		return found;
 	}
 
 	@Override

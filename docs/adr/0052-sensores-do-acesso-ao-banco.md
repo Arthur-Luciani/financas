@@ -48,7 +48,7 @@ Architectures* (Ford, Parsons, Kua, Sadalage): uma avaliação objetiva de uma c
 
 | Sensor | Onde | Pega | Fundamento |
 |---|---|---|---|
-| **Leitura completa** (estático) | ArchUnit, sobre o código de produção | chamada a `findAll` de um port da `application`, a `PayeeRepository.payees()` e a `CompanyNames.load`/`byCnpj`/`activityClasses` fora da lista de exceções | *fitness function* estrutural; o mesmo formato do `onlyKnownClassesReadTheMachine` |
+| **Leitura completa** (estático) | ArchUnit, sobre o código de produção | chamada a um método sem parâmetro de um repositório da `application` que devolve coleção de entidades do domínio (o `findAll` ou outro nome), sem lista de exceções | *fitness function* estrutural; o mesmo formato do `onlyKnownClassesReadTheMachine` |
 | **Comando repetido** | o observador JDBC, por unidade de trabalho | o mesmo SQL mais de uma vez na unidade: com parâmetros diferentes é o N+1; com os mesmos, a releitura | jOOQ `repeatedStatements` |
 | **Plano** | o observador JDBC, `EXPLAIN QUERY PLAN` de cada SQL distinto | `SCAN` numa tabela que cresce com o histórico (sem filtro, ou com filtro sem índice, inclusive em subconsulta correlacionada) | SQLite EQP; Winand |
 | **Comandos por rota** | um fluxo de escala | a rota quente que executa mais comandos com mais histórico fora do período pedido | Mihalcea (contar comandos no teste), Django `assertNumQueries` |

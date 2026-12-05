@@ -318,7 +318,7 @@ class SuggestionFlowTest extends ClassificationFlowTest {
 
 	/** O motivo de a lista de favorecidos apontar este nome; nulo se não aponta. */
 	private JsonNode payeeHint(String name) {
-		JsonNode entry = list(api().get("/api/payees").ok()).stream()
+		JsonNode entry = list(api().get("/api/payees?limit=200").ok()).stream()
 			.filter(p -> p.get("name").asString().equals(name))
 			.findFirst()
 			.orElseThrow();

@@ -1,5 +1,6 @@
 package dev.financas.ledger.application.account;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.stereotype.Component;
@@ -34,22 +35,34 @@ public class UpdateAccountUseCase {
 			Account account = accounts.findExisting(id);
 			String original = account.name();
 			if (name != null) {
-				new ChartOfAccounts(accounts.findAll()).ensureNameAvailable(name, id);
+				new ChartOfAccounts(accounts.findNameCandidates(Account.normalizeName(name))).ensureNameAvailable(name, id);
 				account = accounts.save(account.rename(name));
 				if (!account.name().equals(original)) {
 					recorder.describe("Renomear: " + original + " → " + account.name());
 				}
 			}
 			if (Boolean.TRUE.equals(archived) && !account.archived()) {
-				List<Account> changed = new ChartOfAccounts(accounts.findAll()).archive(id);
+				List<Account> changed = new ChartOfAccounts(withChildren(account)).archive(id);
 				changed.forEach(accounts::save);
 				recorder.describe("Arquivar: " + account.name());
 			}
 			else if (Boolean.FALSE.equals(archived) && account.archived()) {
-				accounts.save(new ChartOfAccounts(accounts.findAll()).restore(id));
+				accounts.save(new ChartOfAccounts(withParent(account)).restore(id));
 				recorder.describe("Restaurar: " + account.name());
 			}
 			return accounts.findExisting(id);
 		});
+	}
+
+	/** A conta e as filhas dela: o que arquivar usa do plano. */
+	private List<Account> withChildren(Account account) {
+		List<Account> slice = new ArrayList<>(accounts.findChildren(account.id()));
+		slice.add(account);
+		return slice;
+	}
+
+	/** A conta e a mãe dela: o que restaurar usa do plano. */
+	private List<Account> withParent(Account account) {
+		return account.isTopLevel() ? List.of(account) : List.of(account, accounts.findExisting(account.parentId()));
 	}
 }

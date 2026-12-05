@@ -3,7 +3,9 @@ package dev.financas.insights.infra.recurring;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -25,9 +27,16 @@ public class JdbcRecurringDismissalRepository implements RecurringDismissalRepos
 	}
 
 	@Override
-	public Set<String> findAll() {
-		return new LinkedHashSet<>(
-				jdbc.sql("SELECT group_key FROM recurring_dismissed ORDER BY group_key").query(String.class).list());
+	public Set<String> findAmong(Collection<String> groupKeys) {
+		List<String> keys = List.copyOf(new LinkedHashSet<>(groupKeys));
+		Set<String> found = new LinkedHashSet<>();
+		for (int from = 0; from < keys.size(); from += 400) {
+			found.addAll(jdbc.sql("SELECT group_key FROM recurring_dismissed WHERE group_key IN (:keys)")
+				.param("keys", keys.subList(from, Math.min(keys.size(), from + 400)))
+				.query(String.class)
+				.list());
+		}
+		return found;
 	}
 
 	@Override

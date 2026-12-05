@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +17,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import dev.financas.boot.support.TestDatabase;
+import dev.financas.classification.application.resolution.ResolutionRepository;
 import dev.financas.classification.application.suggestion.DismissalRepository.Kind;
 import dev.financas.classification.domain.classifier.NameSource;
 import dev.financas.classification.domain.classifier.Resolution;
@@ -37,6 +40,7 @@ import dev.financas.ledger.domain.transaction.Channel;
 import dev.financas.ledger.domain.transaction.CounterpartyAccount;
 import dev.financas.ledger.domain.transaction.Entry;
 import dev.financas.ledger.domain.transaction.EntryStatus;
+import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 import dev.financas.ledger.domain.transaction.Transaction;
 import dev.financas.ledger.infra.account.JdbcAccountRepository;
 import dev.financas.ledger.infra.transaction.JdbcTransactionRepository;
@@ -160,6 +164,32 @@ class ClassificationPersistenceTest {
 	}
 
 	@Test
+	void theTransactionsOfADocumentComeByTheStoredPayeeAndByTheReportedDocumentWithoutTheMask() {
+		JdbcTransactionRepository transactions = new JdbcTransactionRepository(jdbc);
+		Account suspense = accounts.findSystem(SystemAccount.SUSPENSE);
+		LocalDate day = LocalDate.of(2026, 8, 5);
+		Function<String, Transaction> withDocument = document -> transactions
+			.save(Transaction.pending(day, Entry.fact(checking, new BigDecimal("-10.00"), day, EntryStatus.POSTED,
+					Channel.PIX, "PIX", document == null ? null : new ReportedCounterparty("Primor", document, null, null)),
+					suspense));
+		Transaction digits = withDocument.apply("12345678000190");
+		Transaction masked = withDocument.apply("12.345.678/0001-90");
+		Transaction other = withDocument.apply("98765432000110");
+		Transaction ofThePayee = withDocument.apply(null);
+		Transaction ofAnotherPayee = withDocument.apply(null);
+		resolutions.save(ofThePayee.id(), new Resolution(7L, "Primor", PayeeNameSource.REPORTED, "Primor",
+				NameSource.REPORTED, null, null, null));
+		resolutions.save(ofAnotherPayee.id(), new Resolution(8L, "Aurora", PayeeNameSource.REPORTED, "Aurora",
+				NameSource.REPORTED, null, null, null));
+
+		assertThat(resolutions.transactionsOfDocument("12345678000190", List.of(7L)))
+			.containsExactly(digits.id(), masked.id(), ofThePayee.id())
+			.doesNotContain(other.id(), ofAnotherPayee.id());
+		assertThat(resolutions.transactionsOfDocument("12345678000190", List.of())).containsExactly(digits.id(),
+				masked.id());
+	}
+
+	@Test
 	void theResolutionIsReplacedAndLeavesWithTheTransaction() {
 		JdbcTransactionRepository transactions = new JdbcTransactionRepository(jdbc);
 		Account suspense = accounts.findSystem(SystemAccount.SUSPENSE);
@@ -173,9 +203,42 @@ class ClassificationPersistenceTest {
 		resolutions.save(tx.id(), second);
 
 		assertThat(resolutions.find(tx.id())).contains(second);
-		assertThat(resolutions.findAll()).containsEntry(tx.id(), second).hasSize(1);
+		assertThat(resolutions.findByTransactions(List.of(tx.id()))).containsEntry(tx.id(), second).hasSize(1);
+		assertThat(jdbc.sql("SELECT count(*) FROM transaction_resolution WHERE transaction_id = :id")
+			.param("id", tx.id())
+			.query(Integer.class)
+			.single()).isEqualTo(1);
 		transactions.delete(tx.id());
 		assertThat(resolutions.find(tx.id())).isEmpty();
+	}
+
+	@Test
+	void theUseOfEachRuleIsCountedOncePerTransactionWithTheLatestDate() {
+		JdbcTransactionRepository transactions = new JdbcTransactionRepository(jdbc);
+		Account suspense = accounts.findSystem(SystemAccount.SUSPENSE);
+		Rule naming = rules.save(new Rule(null, 1, true, Rule.Conditions.builder().direction(Direction.OUT).build(),
+				new Rule.Actions("Dia 5", null, false)));
+		Rule account = rules.save(new Rule(null, 1, true, Rule.Conditions.builder().direction(Direction.IN).build(),
+				new Rule.Actions(null, market.id(), true)));
+		Rule unused = rules.save(new Rule(null, 1, true, Rule.Conditions.builder().days(5, 5).build(),
+				new Rule.Actions("Nunca", null, false)));
+		long[] ids = new long[3];
+		LocalDate[] days = { LocalDate.of(2026, 8, 5), LocalDate.of(2026, 9, 1), LocalDate.of(2026, 7, 1) };
+		for (int i = 0; i < ids.length; i++) {
+			Entry fact = Entry.fact(checking, new BigDecimal("-10.00"), days[i], EntryStatus.POSTED, Channel.PIX, "PIX",
+					null);
+			ids[i] = transactions.save(Transaction.pending(days[i], fact, suspense)).id();
+		}
+		// a mesma regra em duas colunas conta uma vez; a regra que sumiu do cadastro não aparece
+		resolutions.save(ids[0], new Resolution(null, null, null, "Dia 5", NameSource.RULE, naming.id(), naming.id(), null));
+		resolutions.save(ids[1], new Resolution(null, null, null, "PIX", NameSource.REPORTED, null, account.id(),
+				account.id()));
+		resolutions.save(ids[2], new Resolution(null, null, null, "Dia 5", NameSource.RULE, naming.id(), 999L, null));
+
+		assertThat(resolutions.ruleUses()).containsOnlyKeys(naming.id(), account.id())
+			.containsEntry(naming.id(), new ResolutionRepository.RuleUse(2, LocalDate.of(2026, 8, 5)))
+			.containsEntry(account.id(), new ResolutionRepository.RuleUse(1, LocalDate.of(2026, 9, 1)))
+			.doesNotContainKey(unused.id());
 	}
 
 	@Test

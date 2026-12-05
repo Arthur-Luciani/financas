@@ -55,7 +55,7 @@ class CategoryGuessesTest {
 	private static List<Guess> guesses(Transaction tx, Classifier classifier, Transaction... others) {
 		List<Transaction> all = new ArrayList<>(List.of(others));
 		all.add(tx);
-		return CategoryGuesses.of(classifier, all).forTransaction(tx);
+		return CategoryGuesses.of(classifier, CategoryGuesses.tallies(all)).forTransaction(tx);
 	}
 
 	@Test
@@ -208,6 +208,34 @@ class CategoryGuessesTest {
 			.containsExactly(plano.restaurantes.id());
 	}
 
+	@Test
+	void osGruposContamPorContraparteDirecaoEContaNaOrdemDaPrimeira() {
+		Transaction maisNova = manual("-12.00", "PADARIA", plano.restaurantes, 20);
+		Transaction maisVelha = manual("-10.00", "PADARIA", plano.restaurantes, 5);
+		Transaction outraConta = manual("-11.00", "PADARIA", plano.hobbies, 10);
+		Transaction entrada = manual("10.00", "PADARIA", plano.restaurantes, 3);
+		Transaction pendente = pix(plano.corrente, "-9.00", "PADARIA");
+
+		List<CategoryGuesses.Tally> grupos = CategoryGuesses.tallies(List.of(maisNova, maisVelha, outraConta, entrada, pendente));
+
+		assertThat(grupos).extracting(CategoryGuesses.Tally::accountId, CategoryGuesses.Tally::count,
+				CategoryGuesses.Tally::latest)
+			.containsExactly(tuple(plano.restaurantes.id(), 1, DIA.withDayOfMonth(3)),
+					tuple(plano.restaurantes.id(), 2, DIA.withDayOfMonth(20)),
+					tuple(plano.hobbies.id(), 1, DIA.withDayOfMonth(10)));
+		assertThat(grupos.get(1).counterparty()).isEqualTo(maisVelha.facts().getFirst().counterparty());
+	}
+
+	@Test
+	void osGruposDeixamDeForaAPendenteEADeDuasContrapartidas() {
+		Transaction pendente = pix(plano.corrente, "-9.00", "PADARIA");
+		Transaction dividida = pix(plano.corrente, "-20.00", "PADARIA")
+			.split(List.of(new Allocation(plano.restaurantes, new BigDecimal("12.00")),
+					new Allocation(plano.hobbies, new BigDecimal("8.00"))), ClassificationSource.MANUAL);
+
+		assertThat(CategoryGuesses.tallies(List.of(pendente, dividida))).isEmpty();
+	}
+
 	private static Payee ramo(long id, String nome, String cnpj) {
 		return new Payee(id, Set.of(PayeeIdentifier.name(nome), PayeeIdentifier.document(cnpj)), nome);
 	}
@@ -215,7 +243,7 @@ class CategoryGuessesTest {
 	private List<Guess> ramo(Transaction tx, Classifier classifier, Map<String, String> classes, Transaction... others) {
 		List<Transaction> all = new ArrayList<>(List.of(others));
 		all.add(tx);
-		return CategoryGuesses.of(classifier, all, classes).forTransaction(tx);
+		return CategoryGuesses.of(classifier, CategoryGuesses.tallies(all), classes).forTransaction(tx);
 	}
 
 	private static final Map<String, String> CLASSES = Map.of("11111111000101", "56112", "22222222000102", "56112",

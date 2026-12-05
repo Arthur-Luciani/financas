@@ -1,6 +1,6 @@
 import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Subscription, forkJoin } from 'rxjs';
+import { Subscription, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { AccountStore } from '../ledger/account-store';
 import { ClassificationApi } from '../api/classification-api';
@@ -215,7 +215,6 @@ export class TransactionDrawer {
   }
 
   constructor() {
-    this.accounts.ensureLoaded();
     if (typeof window.matchMedia === 'function') {
       const query = window.matchMedia('(max-width: 760px)');
       this.phone.set(query.matches);
@@ -238,24 +237,33 @@ export class TransactionDrawer {
       const load = forkJoin({
         transaction: this.ledger.transaction(id),
         resolution: this.classification.resolution(id),
-        rules: this.classification.rules(),
-      }).subscribe({
-        next: ({ transaction, resolution, rules: list }) => {
-          const rule = list.find((r) => r.rule.id === resolution.followedRuleId)?.rule ?? null;
-          const s: Subject = { transaction, resolution, rule };
-          this.subject.set(s);
-          this.draft.set(rules.startDraft(s));
-          if (normalize(payee.reportedName(s)) && !rules.fixedReason(s) && transaction.source !== 'RULE') {
-            subs.add(
-              this.classification
-                .ruleSuggestions(id)
-                .subscribe((found) => this.suggestions.set(found.filter((x) => x.kind !== 'NEEDS_RULE'))),
-            );
-          }
-          subs.add(this.loadRecords(s));
-        },
-        error: (e) => this.error.set(apiMessage(e)),
-      });
+      })
+        .pipe(
+          // a regra que ela seguiu, pelo id: a lista das regras é paginada
+          switchMap((loaded) =>
+            (loaded.resolution.followedRuleId === null
+              ? of(null)
+              : this.classification.rule(loaded.resolution.followedRuleId).pipe(catchError(() => of(null)))
+            ).pipe(map((followed) => ({ ...loaded, followed }))),
+          ),
+        )
+        .subscribe({
+          next: ({ transaction, resolution, followed }) => {
+            const rule = followed?.rule ?? null;
+            const s: Subject = { transaction, resolution, rule };
+            this.subject.set(s);
+            this.draft.set(rules.startDraft(s));
+            if (normalize(payee.reportedName(s)) && !rules.fixedReason(s) && transaction.source !== 'RULE') {
+              subs.add(
+                this.classification
+                  .ruleSuggestions(id)
+                  .subscribe((found) => this.suggestions.set(found.filter((x) => x.kind !== 'NEEDS_RULE'))),
+              );
+            }
+            subs.add(this.loadRecords(s));
+          },
+          error: (e) => this.error.set(apiMessage(e)),
+        });
       subs.add(load);
       subs.add(
         this.classification.orderResult(id).subscribe({

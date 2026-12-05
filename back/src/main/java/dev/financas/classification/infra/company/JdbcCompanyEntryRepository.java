@@ -1,6 +1,10 @@
 package dev.financas.classification.infra.company;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -11,10 +15,13 @@ import org.springframework.stereotype.Repository;
 import dev.financas.classification.application.company.CompanyEntryRepository;
 import dev.financas.classification.domain.company.Company;
 import dev.financas.classification.domain.company.CompanyEntry;
+import dev.financas.classification.infra.Chunks;
 
 /** As consultas de CNPJ guardadas na tabela {@code company}. */
 @Repository
 public class JdbcCompanyEntryRepository implements CompanyEntryRepository {
+
+	private static final String SELECT = "SELECT cnpj, found, trade_name, legal_name, cnae, cnae_description, consulted_at FROM company";
 
 	private final JdbcClient jdbc;
 
@@ -42,17 +49,29 @@ public class JdbcCompanyEntryRepository implements CompanyEntryRepository {
 
 	@Override
 	public List<CompanyEntry> findAll() {
-		return jdbc.sql("SELECT cnpj, found, trade_name, legal_name, cnae, cnae_description, consulted_at FROM company ORDER BY cnpj")
-			.query((rs, i) -> {
-				String cnpj = rs.getString("cnpj");
-				Instant at = Instant.parse(rs.getString("consulted_at"));
-				if (rs.getInt("found") == 0) {
-					return CompanyEntry.notFound(cnpj, at);
-				}
-				return CompanyEntry.found(new Company(cnpj, rs.getString("trade_name"), rs.getString("legal_name"),
-						rs.getString("cnae"), rs.getString("cnae_description")), at);
-			})
-			.list();
+		return jdbc.sql(SELECT + " ORDER BY cnpj").query((rs, i) -> map(rs)).list();
+	}
+
+	@Override
+	public List<CompanyEntry> findByCnpjs(Collection<String> cnpjs) {
+		List<CompanyEntry> found = new ArrayList<>();
+		for (List<String> chunk : Chunks.of(cnpjs)) {
+			found.addAll(jdbc.sql(SELECT + " WHERE cnpj IN (:cnpjs) ORDER BY cnpj")
+				.param("cnpjs", chunk)
+				.query((rs, i) -> map(rs))
+				.list());
+		}
+		return found;
+	}
+
+	private static CompanyEntry map(ResultSet rs) throws SQLException {
+		String cnpj = rs.getString("cnpj");
+		Instant at = Instant.parse(rs.getString("consulted_at"));
+		if (rs.getInt("found") == 0) {
+			return CompanyEntry.notFound(cnpj, at);
+		}
+		return CompanyEntry.found(new Company(cnpj, rs.getString("trade_name"), rs.getString("legal_name"),
+				rs.getString("cnae"), rs.getString("cnae_description")), at);
 	}
 
 	@Override

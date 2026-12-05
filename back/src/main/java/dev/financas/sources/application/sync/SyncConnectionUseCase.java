@@ -35,6 +35,9 @@ import dev.financas.sources.domain.snapshot.SyncWindow;
 @Component
 public class SyncConnectionUseCase {
 
+	/** Quantas conexões por leitura ao sincronizar todas. */
+	private static final int SYNC_BATCH = 50;
+
 	private static final Logger log = LoggerFactory.getLogger(SyncConnectionUseCase.class);
 
 	private final ConnectionRepository connections;
@@ -87,13 +90,20 @@ public class SyncConnectionUseCase {
 		}
 		try {
 			List<SyncResult> results = new ArrayList<>();
-			for (Connection connection : connections.findAll()) {
-				try {
-					results.add(syncLocked(connection, force));
+			// em lotes pela chave: nenhuma lista sem limite (#558, etapa 6)
+			long after = 0;
+			List<Connection> batch = connections.findBatch(after, SYNC_BATCH);
+			while (!batch.isEmpty()) {
+				for (Connection connection : batch) {
+					try {
+						results.add(syncLocked(connection, force));
+					}
+					catch (RuntimeException e) {
+						log.warn("Sincronização da conexão {} falhou: {}", connection.id(), e.getMessage());
+					}
+					after = connection.id();
 				}
-				catch (RuntimeException e) {
-					log.warn("Sincronização da conexão {} falhou: {}", connection.id(), e.getMessage());
-				}
+				batch = connections.findBatch(after, SYNC_BATCH);
 			}
 			return results;
 		}

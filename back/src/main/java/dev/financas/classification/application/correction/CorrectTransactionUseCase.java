@@ -2,15 +2,19 @@ package dev.financas.classification.application.correction;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.financas.classification.application.Also;
 import dev.financas.classification.application.Labels;
 import dev.financas.classification.application.Outcome;
 import dev.financas.classification.application.Outcomes;
@@ -173,9 +177,42 @@ public class CorrectTransactionUseCase {
 
 	/** O que salvar faria (só nos escopos que mexem no cadastro), sem gravar nada. */
 	public PreviewReport preview(Command command) {
+		return preview(command, Reclassifier.BATCH);
+	}
+
+	/**
+	 * A prévia passando pelo histórico em lotes de {@code batch} (#558, etapa 5): cada lote com o classificador das
+	 * transações dele e da origem, e a mudança simulada sobre ele; o relatório é o mesmo para qualquer tamanho.
+	 */
+	public PreviewReport preview(Command command, int batch) {
 		Transaction tx = transactions.findExisting(command.transactionId());
-		Classifier now = reclassifier.classifier();
+		if (command.scope() == Scope.ONLY_THIS) {
+			throw new IllegalArgumentException("A prévia é de uma mudança no cadastro");
+		}
+		Also cited = cited(command);
 		Account suspense = accounts.findSystem(SystemAccount.SUSPENSE);
+		PreviewReport.Combined combined = new PreviewReport.Combined(null);
+		Reclassifier.inBatches(transactions::findBatch, batch, lot -> {
+			List<Transaction> classified = new ArrayList<>(lot);
+			if (lot.stream().noneMatch(other -> other.id().equals(tx.id()))) {
+				classified.add(tx);
+			}
+			Classifier now = reclassifier.classifierFor(classified, cited);
+			Simulation simulated = simulate(command, tx, now, suspense);
+			combined.add(RulePreview.of(lot, now, simulated.after(), simulated.draft(), tx.id(), simulated.forced()), now,
+					simulated.after());
+		});
+		return combined.report();
+	}
+
+	/**
+	 * A mudança simulada sobre o cadastro de agora (o classificador de um lote, que sempre tem a origem): o cadastro
+	 * depois, a regra criada ou editada (nula se só o favorecido muda) e o que acontece com a origem antes de reaplicar.
+	 */
+	private record Simulation(Classifier after, @Nullable Rule draft, UnaryOperator<Transaction> forced) {
+	}
+
+	private Simulation simulate(Command command, Transaction tx, Classifier now, Account suspense) {
 		return switch (command.scope()) {
 			case ONLY_THIS -> throw new IllegalArgumentException("A prévia é de uma mudança no cadastro");
 			case PAYEE -> {
@@ -201,9 +238,8 @@ public class CorrectTransactionUseCase {
 					rulesAfter.removeIf(rule -> rule.id() == replaced);
 					rulesAfter.add(draft);
 				}
-				Classifier after = now.withPayees(now.payees().with(asked)).withRules(rulesAfter);
-				yield PreviewReport.of(RulePreview.of(transactions.findAll(), now, after, draft, tx.id(),
-						following(command.title() != null, suspense)), now, after);
+				yield new Simulation(now.withPayees(now.payees().with(asked)).withRules(rulesAfter), draft,
+						following(command.title() != null, suspense));
 			}
 			case RULE -> {
 				Optional<Payee> payee = now.payees().resolve(counterparty(tx));
@@ -235,9 +271,7 @@ public class CorrectTransactionUseCase {
 					after.removeIf(r -> r.id() == replaced);
 					after.add(draft);
 				}
-				Classifier with = now.withRules(after);
-				yield PreviewReport.of(RulePreview.of(transactions.findAll(), now, with, draft, tx.id(),
-						following(rule.then().title() != null, suspense)), now, with);
+				yield new Simulation(now.withRules(after), draft, following(rule.then().title() != null, suspense));
 			}
 		};
 	}
@@ -247,7 +281,17 @@ public class CorrectTransactionUseCase {
 	private Outcome apply(Command command, boolean review) {
 		Transaction tx = transactions.findExisting(command.transactionId());
 		transactions.requireNotOpeningBalance(tx.id());
-		Classifier classifier = reclassifier.classifier();
+		// a transação e as que ela leva junto (só "Sempre para" e regra levam): o classificador é delas (#558)
+		Map<Long, Transaction> adopted = new LinkedHashMap<>();
+		for (long id : command.scope() == Scope.ONLY_THIS ? Set.<Long>of() : command.adopt()) {
+			if (id != tx.id()) {
+				adopted.put(id, transactions.findExisting(id));
+			}
+		}
+		List<Transaction> demand = new ArrayList<>(adopted.values());
+		demand.add(tx);
+		Also cited = cited(command);
+		Classifier classifier = reclassifier.classifierFor(demand, cited);
 		Account suspense = accounts.findSystem(SystemAccount.SUSPENSE);
 		String name = classifier.resolve(tx).name();
 		switch (command.scope()) {
@@ -257,7 +301,7 @@ public class CorrectTransactionUseCase {
 				if (command.accountId() != null) {
 					Account target = accounts.findExisting(command.accountId());
 					next = next.classify(target, ClassificationSource.MANUAL);
-					rulePayee = receivablePix(tx, target);
+					rulePayee = receivablePix(tx, target, classifier);
 				}
 				if (command.extraordinary() != null && command.extraordinary() != next.extraordinary()) {
 					if (next.isPending() && command.extraordinary()) {
@@ -299,7 +343,7 @@ public class CorrectTransactionUseCase {
 					requireSingleFact(fact);
 					editPayees.alwaysTo(payee, deciding, command.accountId());
 				}
-				Classifier withPayee = reclassifier.classifier();
+				Classifier withPayee = reclassifier.classifierFor(demand, cited);
 				UnaryOperator<Transaction> follow = followed(nickname, suspense, withPayee);
 				Transaction next = follow.apply(tx);
 				if (review && command.title() != null) {
@@ -313,9 +357,8 @@ public class CorrectTransactionUseCase {
 				recorder.describe("Sempre para " + payee.label() + describeAccount(classifier, command.accountId())
 						+ (outOfRoutine ? " · esta fora da rotina" : ""));
 				transactions.save(next);
-				for (long id : command.adopt()) {
-					Transaction classified = transactions.findExisting(id);
-					if (id != tx.id() && withPayee.follows(classified) && !classified.isPending()
+				for (Transaction classified : adopted.values()) {
+					if (withPayee.follows(classified) && !classified.isPending()
 							&& withPayee.payeeOf(classified).map(Payee::id).equals(Optional.of(payee.id()))) {
 						transactions.save(follow.apply(classified));
 					}
@@ -327,7 +370,7 @@ public class CorrectTransactionUseCase {
 				Optional<Rule> followed = classifier.followedRule(tx);
 				Long ensuredId = needsPayee(command) ? editPayees.ensureFor(tx).id() : null;
 				Rule rule = ruleFrom(tx, command, ensuredId, followed.map(Rule::then).orElse(null));
-				classifier = reclassifier.classifier();
+				classifier = reclassifier.classifierFor(demand, cited);
 				Long payeeId = ensuredId != null ? ensuredId
 						: classifier.payeeOf(tx).map(Payee::id).orElse(null);
 				requireMatches(tx, rule, payeeId);
@@ -339,19 +382,18 @@ public class CorrectTransactionUseCase {
 					if (command.aboveRuleId().equals(saved.id())) {
 						throw new IllegalArgumentException("A regra não fica acima dela mesma");
 					}
-					List<Rule> all = rules.findAll();
-					RuleOrder.changed(all, RuleOrder.above(all, saved, command.aboveRuleId())).forEach(rules::save);
+					Rule above = rules.findById(command.aboveRuleId())
+						.orElseThrow(() -> new IllegalArgumentException("A regra " + command.aboveRuleId() + " não existe"));
+					editRules.putAbove(saved, above);
 				}
-				recorder.describe((followed.isPresent() ? "Regra editada: " : "Regra: ")
-						+ Labels.rule(saved, reclassifier.classifier()));
-				Classifier withRule = reclassifier.classifier();
+				Classifier withRule = reclassifier.classifierFor(demand, cited);
+				recorder.describe((followed.isPresent() ? "Regra editada: " : "Regra: ") + Labels.rule(saved, withRule));
 				UnaryOperator<Transaction> follow = followed(saved.then().title() != null, suspense, withRule);
 				transactions.save(follow.apply(tx));
-				for (long id : command.adopt()) {
-					Transaction classified = transactions.findExisting(id);
+				for (Transaction classified : adopted.values()) {
 					Optional<Entry> fact = Classifier.theFact(classified);
 					boolean adoptable = classified.source() == ClassificationSource.MANUAL || withRule.follows(classified);
-					if (id != tx.id() && !classified.isPending() && adoptable && fact.isPresent()
+					if (!classified.isPending() && adoptable && fact.isPresent()
 							&& saved.matches(fact.get(), withRule.payeeOf(classified).map(Payee::id).orElse(null))) {
 						transactions.save(follow.apply(classified));
 					}
@@ -367,7 +409,7 @@ public class CorrectTransactionUseCase {
 	 * identificável, cadastra o favorecido e a regra "favorecido, entrada → conta". Devolve o trecho da descrição do
 	 * alteração (vazia se nada foi cadastrado).
 	 */
-	private String receivablePix(Transaction tx, Account target) {
+	private String receivablePix(Transaction tx, Account target, Classifier classifier) {
 		if (target.type() != AccountType.RECEIVABLE || target.isTopLevel()) {
 			return "";
 		}
@@ -375,7 +417,7 @@ public class CorrectTransactionUseCase {
 		if (fact.isEmpty() || Direction.of(fact.get()) != Direction.IN) {
 			return "";
 		}
-		if (reclassifier.classifier().payees().resolveOrDraft(fact.get().counterparty()).isEmpty()) {
+		if (classifier.payees().resolveOrDraft(fact.get().counterparty()).isEmpty()) {
 			return "";
 		}
 		Payee payee = editPayees.ensureFor(tx);
@@ -466,6 +508,17 @@ public class CorrectTransactionUseCase {
 			.document(d.document())
 			.build();
 		return Rule.of(when, then);
+	}
+
+	/** O que o pedido cita além das transações: a conta escolhida, a regra de cima e o que o rascunho da regra cita. */
+	private static Also cited(Command command) {
+		Also cited = Also.accounts(command.accountId()).and(Also.ruleIds(command.aboveRuleId()));
+		RuleDraft draft = command.rule();
+		if (draft != null) {
+			cited = cited.and(Also.accounts(draft.accountId()))
+				.and(Also.payees(draft.payeeId() == null ? List.of() : List.of(draft.payeeId())));
+		}
+		return cited;
 	}
 
 	private static void requireSingleFact(Optional<Entry> fact) {

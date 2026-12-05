@@ -1,5 +1,5 @@
 import { PayeeEntry, Rule, RuleEntry } from '../api/types';
-import { destinationIds, groupRules, matchesFilter, matchesQuery, payeeTags } from './learned';
+import { destinationIds, payeeTags } from './learned';
 
 function rule(id: number, payeeId: number | null, over: Partial<RuleEntry> = {}): RuleEntry {
   const r: Rule = {
@@ -25,7 +25,7 @@ function rule(id: number, payeeId: number | null, over: Partial<RuleEntry> = {})
     createdAt: null,
     updatedAt: null,
   };
-  return { rule: r, label: `regra ${id}`, followCount: 1, lastMonth: '2026-10', ...over };
+  return { rule: r, label: `regra ${id}`, followCount: 1, lastMonth: '2026-10', position: id, ...over };
 }
 
 function suggestion(
@@ -61,71 +61,13 @@ function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
     updatedAt: null,
     ruleHint: null,
     company: null,
+    rules: [],
     firstDate: '2026-08-01',
     ...over,
   };
 }
 
 const TODAY = new Date(2026, 9, 16);
-
-describe('as regras agrupadas por favorecido', () => {
-  // a ordem global: 1 (geral), 2 (Aurora), 3 (Primor), 4 (geral), 5 (Aurora)
-  const RULES = [rule(1, null), rule(2, 7), rule(3, 8), rule(4, null), rule(5, 7)];
-
-  it('as sem favorecido ficam nas gerais, na ordem em que valem', () => {
-    expect(groupRules(RULES, [7, 8]).general.map((r) => r.rule.id)).toEqual([1, 4]);
-  });
-
-  it('cada favorecido fica com as dele, na ordem em que valem', () => {
-    const groups = groupRules(RULES, [7, 8]);
-    expect(groups.byPayee.get(7)!.map((r) => r.rule.id)).toEqual([2, 5]);
-    expect(groups.byPayee.get(8)!.map((r) => r.rule.id)).toEqual([3]);
-  });
-
-  it('o favorecido sem regra fica com a lista vazia', () => {
-    expect(groupRules(RULES, [7, 8, 9]).byPayee.get(9)).toEqual([]);
-  });
-
-  it('a regra de um favorecido que não está na lista não some: vai para as gerais', () => {
-    expect(groupRules(RULES, [7]).general.map((r) => r.rule.id)).toEqual([1, 3, 4]);
-  });
-});
-
-describe('os filtros', () => {
-  it('Com regra: só quem tem alguma regra', () => {
-    expect(matchesFilter(payee({ name: 'Aurora', ruleIds: [3] }), 'withRule')).toBe(true);
-    expect(matchesFilter(payee({ name: 'Aurora' }), 'withRule')).toBe(false);
-  });
-
-  it('Sem regra: quem não tem nenhuma', () => {
-    expect(matchesFilter(payee({ name: 'Aurora' }), 'noRule')).toBe(true);
-    expect(matchesFilter(payee({ name: 'Aurora', ruleIds: [3] }), 'noRule')).toBe(false);
-  });
-
-  it('Juntar?: só quem tem sugestão de juntar', () => {
-    expect(matchesFilter(payee({ name: 'Aurora', mergeSuggestions: [suggestion(2, 'Aurora V', 'TRUNCATED_NAME')] }), 'merge')).toBe(true);
-    expect(matchesFilter(payee({ name: 'Aurora' }), 'merge')).toBe(false);
-  });
-
-  it('Todos: todos', () => {
-    expect(matchesFilter(payee({ name: 'Aurora' }), 'all')).toBe(true);
-  });
-});
-
-describe('a busca', () => {
-  const aurora = payee({ name: 'Aurora', identifiers: [{ kind: 'NAME', value: 'AURORA VILANOVA', transactionCount: 1 }] });
-
-  it('acha pelo nome, pelo nome do banco e pelas contas das regras, sem diferença de maiúscula', () => {
-    expect(matchesQuery(aurora, 'auro', '')).toBe(true);
-    expect(matchesQuery(aurora, 'vilanova', '')).toBe(true);
-    expect(matchesQuery(aurora, 'restau', 'Restaurantes')).toBe(true);
-    expect(matchesQuery(aurora, 'mercado', 'Restaurantes')).toBe(false);
-  });
-
-  it('sem texto, acha todos', () => {
-    expect(matchesQuery(aurora, '  ', '')).toBe(true);
-  });
-});
 
 describe('as etiquetas da linha', () => {
   const labels = (e: PayeeEntry, rules: RuleEntry[] = []) => payeeTags(e, rules, TODAY).map((t) => t.label);

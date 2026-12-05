@@ -1,13 +1,25 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { account } from '../api/testing';
 import { CategoriesPage } from './categories-page';
 
-const ACCOUNTS = [account({ id: 10, name: 'Mercado' }), account({ id: 11, name: 'Salário', klass: 'INCOME' })];
+const MERCADO = account({ id: 10, name: 'Mercado' });
+const LAZER = account({ id: 12, name: 'Lazer', position: 2 });
+const FUTEBOL = account({ id: 13, name: 'Futebol', parentId: 12 });
+const VELHA = account({ id: 14, name: 'Velha', archived: true });
+const TREE = {
+  rows: [
+    { account: MERCADO, rank: 0, siblings: 2 },
+    { account: LAZER, rank: 1, siblings: 2 },
+    { account: FUTEBOL, rank: 0, siblings: 1 },
+    { account: VELHA, rank: -1, siblings: 0 },
+  ],
+  total: 4,
+};
 
 describe('CategoriesPage: nova categoria', () => {
   let http: HttpTestingController;
@@ -16,7 +28,7 @@ describe('CategoriesPage: nova categoria', () => {
   async function settle(): Promise<void> {
     for (let i = 0; i < 3; i++) {
       for (const req of http.match((r) => r.method === 'GET')) {
-        req.flush(req.request.url === '/api/accounts' ? ACCOUNTS : []);
+        req.flush(req.request.url === '/api/accounts/tree' ? TREE : []);
       }
       await harness.fixture.whenStable();
       harness.detectChanges();
@@ -103,5 +115,63 @@ describe('CategoriesPage: nova categoria', () => {
     harness.detectChanges();
     expect(dialog(el)!.querySelector('.alert-error')!.textContent).toContain('Já existe uma categoria');
     expect(el.querySelectorAll('.alert-error').length).toBe(1);
+  });
+});
+
+describe('CategoriesPage: a página da árvore', () => {
+  it('mostra as mães com as filhas, os atalhos e as arquivadas à parte; subir e descer pelo lugar entre as irmãs', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([{ path: 'categorias', component: CategoriesPage }])],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/categorias', CategoriesPage);
+    for (let i = 0; i < 3; i++) {
+      for (const req of http.match((r) => r.method === 'GET')) {
+        req.flush(req.request.url === '/api/accounts/tree' ? TREE : []);
+      }
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    }
+    const el = harness.routeNativeElement!;
+    const names = [...el.querySelectorAll('.card.list .name')].map((n) => n.textContent!.trim());
+    expect(names).toEqual(['Mercado', 'Lazer', 'Futebol', 'Velha']);
+    expect([...el.querySelectorAll('.card.list .key')].map((k) => k.textContent!.trim())).toEqual(['1', '2']);
+    const ups = [...el.querySelectorAll<HTMLButtonElement>('.item .icon-btn[title="Subir"]')].map((b) => b.disabled);
+    const downs = [...el.querySelectorAll<HTMLButtonElement>('.item .icon-btn[title="Descer"]')].map((b) => b.disabled);
+    expect(ups).toEqual([true, false, true]);
+    expect(downs).toEqual([false, true, true]);
+    expect(el.querySelector('.archived-name')!.textContent).toContain('Velha');
+  });
+
+  it('trocar de página pede a página nova ao servidor, com o deslocamento, e leva a página à URL', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([{ path: 'categorias', component: CategoriesPage }])],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/categorias', CategoriesPage);
+    const muitas = { ...TREE, total: 120 };
+    const responder = async () => {
+      for (let i = 0; i < 3; i++) {
+        for (const req of http.match((r) => r.method === 'GET')) {
+          req.flush(req.request.url === '/api/accounts/tree' ? muitas : []);
+        }
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+      }
+    };
+    await responder();
+    const el = harness.routeNativeElement!;
+    const dois = [...el.querySelectorAll<HTMLButtonElement>('app-pagination button')].find((b) => b.textContent!.trim() === '2')!;
+    dois.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    const pedido = http.expectOne((r) => r.url === '/api/accounts/tree');
+    expect(pedido.request.params.get('offset')).toBe('50');
+    expect(pedido.request.params.get('limit')).toBe('50');
+    expect(TestBed.inject(Router).url).toContain('pagina=2');
+    pedido.flush(muitas);
   });
 });

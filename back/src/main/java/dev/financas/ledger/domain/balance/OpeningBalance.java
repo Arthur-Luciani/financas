@@ -35,22 +35,33 @@ public final class OpeningBalance {
 	 */
 	public static Optional<Transaction> forAnchor(Account account, BalanceAssertion anchor,
 			Collection<Transaction> transactions, Account openingAccount) {
-		openingAccount.requireSystem(SystemAccount.OPENING_BALANCE);
-		if (!Objects.equals(account.id(), anchor.accountId())) {
-			throw new IllegalArgumentException("A âncora é de outra conta");
-		}
-		BigDecimal difference = BalanceCheck.of(anchor, transactions).difference();
-		if (difference.signum() == 0) {
-			return Optional.empty();
-		}
-		LocalDate date = transactions.stream()
+		Optional<LocalDate> first = transactions.stream()
 			.flatMap(tx -> tx.entries().stream())
 			.filter(entry -> entry.account().id() == anchor.accountId())
 			.filter(entry -> entry.status() != EntryStatus.REMOVED)
 			.map(Entry::postedOn)
-			.filter(day -> day.isBefore(anchor.date()))
-			.min(LocalDate::compareTo)
-			.orElse(anchor.date());
+			.min(LocalDate::compareTo);
+		return forAnchor(account, anchor, BalanceCheck.of(anchor, transactions).computed(), first, openingAccount);
+	}
+
+	/**
+	 * Como {@link #forAnchor(Account, BalanceAssertion, Collection, Account)}, com o que os lançamentos dão já somado
+	 * (#558): sem trazer as transações da conta, que crescem com o histórico.
+	 *
+	 * @param computed o saldo efetivado da conta na data da âncora, sem a abertura atual
+	 * @param first    o primeiro dia com lançamento não removido na conta, sem a abertura atual; vazio se não há
+	 */
+	public static Optional<Transaction> forAnchor(Account account, BalanceAssertion anchor, BigDecimal computed,
+			Optional<LocalDate> first, Account openingAccount) {
+		openingAccount.requireSystem(SystemAccount.OPENING_BALANCE);
+		if (!Objects.equals(account.id(), anchor.accountId())) {
+			throw new IllegalArgumentException("A âncora é de outra conta");
+		}
+		BigDecimal difference = new BalanceCheck(anchor, computed).difference();
+		if (difference.signum() == 0) {
+			return Optional.empty();
+		}
+		LocalDate date = first.filter(day -> day.isBefore(anchor.date())).orElse(anchor.date());
 		// a conta acompanhada desde uma data (o início do histórico): o saldo de abertura é o desse dia
 		if (account.openedOn() != null && account.openedOn().isBefore(date)) {
 			date = account.openedOn();

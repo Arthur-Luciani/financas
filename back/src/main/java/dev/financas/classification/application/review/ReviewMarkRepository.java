@@ -16,6 +16,9 @@ public interface ReviewMarkRepository {
 	/** As marcas destas transações (as sem marca ficam de fora). */
 	List<ReviewMark> findByTransactions(Collection<Long> transactionIds);
 
+	/** As marcas da mesma decisão da revisão: as que apontam para a escolhida {@code decidedWith}, ela inclusive. */
+	List<ReviewMark> findByDecision(long decidedWith);
+
 	/** Grava (cria ou troca) a marca da transação. */
 	void save(ReviewMark mark);
 

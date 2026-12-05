@@ -8,25 +8,6 @@ import { TagTone } from '../shared/ui/tag';
  * pelo favorecido de que dependem, sem mudar a ordem em que valem.
  */
 
-export interface RuleGroups {
-  /** as regras sem favorecido (e as de um favorecido fora da lista), na ordem em que valem */
-  general: RuleEntry[];
-  /** as regras de cada favorecido da lista, na ordem em que valem */
-  byPayee: Map<number, RuleEntry[]>;
-}
-
-/** Separa as regras pelo favorecido da condição, mantendo a ordem global dentro de cada grupo. */
-export function groupRules(rules: RuleEntry[], payeeIds: Iterable<number>): RuleGroups {
-  const byPayee = new Map<number, RuleEntry[]>();
-  for (const id of payeeIds) byPayee.set(id, []);
-  const general: RuleEntry[] = [];
-  for (const r of rules) {
-    const group = r.rule.payeeId === null ? undefined : byPayee.get(r.rule.payeeId);
-    (group ?? general).push(r);
-  }
-  return { general, byPayee };
-}
-
 /** As contas para onde as regras dele levam, sem repetir, na ordem em que valem. */
 export function destinationIds(rules: RuleEntry[]): number[] {
   const ids = rules.flatMap((r) => (r.rule.counterAccountId === null ? [] : [r.rule.counterAccountId]));
@@ -46,30 +27,6 @@ export function periodText(first: string | null | undefined, last: string | null
 }
 
 export type LearnedFilter = 'all' | 'withRule' | 'noRule' | 'merge';
-
-export function matchesFilter(e: PayeeEntry, filter: LearnedFilter): boolean {
-  switch (filter) {
-    case 'withRule':
-      return e.ruleIds.length > 0;
-    case 'noRule':
-      return e.ruleIds.length === 0;
-    case 'merge':
-      return e.mergeSuggestions.length > 0;
-    default:
-      return true;
-  }
-}
-
-/** Pelo nome, pelos nomes e documentos com que aparece no banco e pelas contas das regras dele. */
-export function matchesQuery(e: PayeeEntry, query: string, categoryLabel: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  return (
-    e.name.toLowerCase().includes(q) ||
-    e.identifiers.some((i) => i.value.toLowerCase().includes(q)) ||
-    categoryLabel.toLowerCase().includes(q)
-  );
-}
 
 export interface PayeeTag {
   label: string;

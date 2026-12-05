@@ -44,16 +44,16 @@ public class CreateAccountUseCase {
 	@Transactional
 	public Recorded<Account> execute(Command command) {
 		return recorder.recorded(ChangeCause.ACCOUNTS, () -> {
-			ChartOfAccounts chart = new ChartOfAccounts(accounts.findAll());
-			chart.ensureNameAvailable(command.name(), null);
-			Account account = build(command, chart);
+			new ChartOfAccounts(accounts.findNameCandidates(Account.normalizeName(command.name())))
+				.ensureNameAvailable(command.name(), null);
+			Account account = build(command);
 			recorder.describe((account.isCategory() ? "Nova categoria: " : "Nova conta: ") + account.name());
 			return accounts.save(account);
 		});
 	}
 
-	private Account build(Command command, ChartOfAccounts chart) {
-		int position = chart.nextPosition(command.parentId());
+	private Account build(Command command) {
+		int position = accounts.nextPosition(command.parentId());
 		if (command.parentId() != null) {
 			return Account.childOf(accounts.findExisting(command.parentId()), command.name(), position);
 		}

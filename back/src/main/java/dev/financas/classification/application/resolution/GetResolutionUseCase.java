@@ -1,5 +1,7 @@
 package dev.financas.classification.application.resolution;
 
+import java.util.List;
+
 import org.springframework.stereotype.Component;
 
 import dev.financas.classification.application.Reclassifier;
@@ -39,7 +41,7 @@ public class GetResolutionUseCase {
 
 	public View of(long transactionId) {
 		Transaction tx = transactions.findExisting(transactionId);
-		Classifier classifier = reclassifier.classifier();
+		Classifier classifier = reclassifier.classifierFor(List.of(tx));
 		return new View(tx, reclassifier.resolutionOf(tx), classifier.followedRule(tx).map(Rule::id).orElse(null),
 				classifier.groupKeyOf(tx), classifier.decide(tx)
 					.filter(decision -> decision.ruleId() != null)
