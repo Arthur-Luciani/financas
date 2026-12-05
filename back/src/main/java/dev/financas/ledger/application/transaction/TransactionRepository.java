@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
@@ -48,11 +49,26 @@ public interface TransactionRepository {
 	 */
 	List<Transaction> findByPeriod(LocalDate from, LocalDate to, Long accountId);
 
-	/**
-	 * Todas as transações, por data e id. A reaplicação das regras e a prévia passam por todas (o
-	 * volume de um usuário é pequeno).
-	 */
+	/** As transações com esses ids (as que não existem ficam de fora), por data e id. */
+	List<Transaction> findByIds(Collection<Long> ids);
+
+	/** Todas as transações, por data e id. Quem passa por todas lê em lotes ({@link #findBatch}). */
 	List<Transaction> findAll();
+
+	/**
+	 * Um lote de quem passa por todas (#558, etapa 5): as transações de id maior que {@code afterId}, por id, até
+	 * {@code limit}. O próximo lote começa depois do maior id deste (a paginação pela chave, sem {@code OFFSET}).
+	 */
+	List<Transaction> findBatch(long afterId, int limit);
+
+	/** Um lote das pendentes (com lançamento em "A classificar"), como {@link #findBatch}. */
+	List<Transaction> findPendingBatch(long afterId, int limit);
+
+	/**
+	 * As transações com um lançamento de fato na conta, com o valor exato e o dia até {@code upTo} (inclusive), por data
+	 * e id: as candidatas a original de uma devolução.
+	 */
+	List<Transaction> findByFact(long accountId, BigDecimal amount, LocalDate upTo);
 
 	/** A transação que tem o lançamento (de fato ou contrapartida), se houver. */
 	Optional<Transaction> findByEntryId(long entryId);
@@ -90,6 +106,12 @@ public interface TransactionRepository {
 	/** As transações que são o saldo de abertura da conta: nenhuma ou uma (o recálculo acerta o resto). */
 	List<Transaction> findOpeningBalances(long accountId);
 
+	/**
+	 * As transações da conta que têm um lançamento em "Saldo inicial": as candidatas a saldo de abertura (a forma
+	 * exata fica com {@code OpeningBalance.isOpening}), poucas por conta.
+	 */
+	List<Transaction> findOpeningCandidates(long accountId);
+
 	/** Grava a transação como o saldo de abertura da conta: a nova, ou a atual mudada no lugar. */
 	Transaction saveOpeningBalance(long accountId, Transaction opening);
 
@@ -101,4 +123,19 @@ public interface TransactionRepository {
 
 	/** A conta tem lançamento não removido depois de {@code date}? */
 	boolean hasEntriesAfter(long accountId, LocalDate date);
+
+	/**
+	 * O saldo da conta no fim de cada dia, como {@link #balance}, numa consulta só (#558, etapa 3: a conferência das
+	 * âncoras de uma conta).
+	 */
+	Map<LocalDate, BigDecimal> balances(long accountId, Collection<LocalDate> dates, BalanceMode mode);
+
+	/** O primeiro dia com lançamento não removido na conta (como {@code Coverage.startOfData}); vazio se não há. */
+	Optional<LocalDate> firstPostedOn(long accountId);
+
+	/** Como {@link #firstPostedOn(long)}, sem os lançamentos das transações {@code excluded}. */
+	Optional<LocalDate> firstPostedOnExcept(long accountId, Collection<Long> excluded);
+
+	/** O último dia com lançamento (de qualquer status) na conta até {@code upTo}, inclusive; vazio se não há. */
+	Optional<LocalDate> lastPostedOn(long accountId, LocalDate upTo);
 }

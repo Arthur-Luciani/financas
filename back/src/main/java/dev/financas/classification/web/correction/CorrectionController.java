@@ -160,9 +160,9 @@ class CorrectionController {
 		return correct.preview(request.toCommand(id));
 	}
 
-	/** @param month {@code yyyy-MM}; ausente = todos os meses */
+	/** @param month {@code yyyy-MM}; obrigatório: a Revisar nunca lê o Livro inteiro (#558) */
 	@GetMapping("/api/review")
-	ReviewMonth queue(@RequestParam(required = false) YearMonth month) {
+	ReviewMonth queue(@RequestParam YearMonth month) {
 		ReviewUseCase.Month found = review.month(month);
 		List<ReviewItem> pending = found.pending()
 			.stream()

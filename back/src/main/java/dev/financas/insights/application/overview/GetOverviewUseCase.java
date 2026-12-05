@@ -1,8 +1,6 @@
 package dev.financas.insights.application.overview;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
@@ -10,7 +8,7 @@ import dev.financas.insights.application.coverage.CoverageReader;
 import dev.financas.insights.application.coverage.CoverageReader.AccountCoverage;
 import dev.financas.insights.domain.overview.AccountState;
 import dev.financas.insights.domain.overview.Overview;
-import dev.financas.ledger.domain.transaction.Transaction;
+import dev.financas.insights.domain.overview.PendingMonth;
 
 /**
  * Caso de uso: o "A fazer" que a casca do app mostra o tempo todo, com os meses que existem. O estado
@@ -22,19 +20,22 @@ public class GetOverviewUseCase {
 
 	private final CoverageReader coverage;
 
-	public GetOverviewUseCase(CoverageReader coverage) {
+	private final PendingMonthRepository pending;
+
+	public GetOverviewUseCase(CoverageReader coverage, PendingMonthRepository pending) {
 		this.coverage = coverage;
+		this.pending = pending;
 	}
 
 	public Overview overview() {
 		List<AccountCoverage> accounts = coverage.accounts();
 		List<AccountState> states = accounts.stream()
 			.map(account -> new AccountState(account.account(), account.lastAnchor(),
-					!account.transactions().isEmpty()))
+					account.hasTransactions()))
 			.toList();
-		// toda transação tem um fato numa conta acompanhada: as lidas por conta são todas
-		Map<Long, Transaction> all = new LinkedHashMap<>();
-		accounts.forEach(account -> account.transactions().forEach(tx -> all.putIfAbsent(tx.id(), tx)));
-		return Overview.of(coverage.months(accounts), all.values(), states, coverage.today());
+		// as transações das contas acompanhadas (toda transação tem um fato numa delas), agregadas por mês no banco
+		List<PendingMonth> toReview = pending
+			.pendingMonths(accounts.stream().map(account -> account.account().id()).toList());
+		return Overview.of(coverage.months(accounts), toReview, states, coverage.today());
 	}
 }

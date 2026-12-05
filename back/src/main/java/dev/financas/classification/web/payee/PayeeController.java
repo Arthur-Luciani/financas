@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import dev.financas.classification.application.ClassificationAggregates;
@@ -20,6 +21,7 @@ import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.payee.EditPayeesUseCase;
 import dev.financas.classification.application.payee.ListPayeesUseCase;
 import dev.financas.classification.application.payee.StandardizePayeeNamesUseCase;
+import dev.financas.classification.web.rule.RuleEntry;
 import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
@@ -35,6 +37,8 @@ import dev.financas.history.web.ChangeSetView;
 class PayeeController {
 
 	private static final int MAX_SIGNATURE = 300;
+
+	private static final int MAX_LIMIT = 200;
 
 	private final ListPayeesUseCase listPayees;
 
@@ -78,7 +82,14 @@ class PayeeController {
 			List<ListPayeesUseCase.IdentifierCount> identifiers, int transactionCount, BigDecimal total, @Nullable LocalDate firstDate, @Nullable LocalDate lastDate,
 			List<ListPayeesUseCase.MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds,
 			@Nullable Instant createdAt, @Nullable Instant updatedAt, ListPayeesUseCase.@Nullable RuleHint ruleHint,
-			ListPayeesUseCase.@Nullable CompanyCard company) {
+			ListPayeesUseCase.@Nullable CompanyCard company, List<RuleEntry> rules) {
+	}
+
+	/** Uma página de Favorecidos (#558, etapa 7); {@code general} são as primeiras regras sem favorecido. */
+	record PayeePage(List<PayeeEntry> items, int total, int offset, int mergeCount, GeneralRules general) {
+	}
+
+	record GeneralRules(List<RuleEntry> items, int total) {
 	}
 
 	record PayeeChange(PayeeView payee, @Nullable Long changeSetId) {
@@ -103,16 +114,32 @@ class PayeeController {
 	}
 
 	private PayeeChange changed(Recorded<Payee> recorded) {
-		return PayeeChange.of(recorded, editPayees.updatedAt(recorded.value()), companyNames.byCnpj());
+		return PayeeChange.of(recorded, editPayees.updatedAt(recorded.value()),
+				companyNames.of(recorded.value()));
 	}
 
+	/**
+	 * A página pedida. {@code filter}: {@code ALL}, {@code WITH_RULE}, {@code NO_RULE} ou {@code MERGE}; {@code q}
+	 * busca o nome, os identificadores e a conta das regras; {@code focus} pede a página que tem esse favorecido.
+	 */
 	@GetMapping
-	List<PayeeEntry> list() {
-		return listPayees.execute()
+	PayeePage list(@RequestParam(defaultValue = "") String q,
+			@RequestParam(defaultValue = "ALL") ListPayeesUseCase.Filter filter,
+			@RequestParam(defaultValue = "50") int limit, @RequestParam(defaultValue = "0") int offset,
+			@RequestParam(required = false) @Nullable Long focus) {
+		if (limit < 1 || limit > MAX_LIMIT || offset < 0) {
+			throw new IllegalArgumentException("Informe um limite de 1 a " + MAX_LIMIT + " e um deslocamento de 0 em diante");
+		}
+		ListPayeesUseCase.Page page = listPayees.execute(q, filter, limit, offset, focus);
+		return new PayeePage(page.items()
 			.stream()
-			.map(e -> new PayeeEntry(e.id(), e.name(), e.nameSource(), e.nickname(), e.identifiers(), e.transactionCount(), e.total(), e.firstDate(), e.lastDate(), e.mergeSuggestions(), e.ruleIds(),
-					e.factAccountIds(), e.createdAt(), e.updatedAt(), e.ruleHint(), e.company()))
-			.toList();
+			.map(i -> new PayeeEntry(i.entry().id(), i.entry().name(), i.entry().nameSource(), i.entry().nickname(),
+					i.entry().identifiers(), i.entry().transactionCount(), i.entry().total(), i.entry().firstDate(),
+					i.entry().lastDate(), i.entry().mergeSuggestions(), i.entry().ruleIds(), i.entry().factAccountIds(),
+					i.entry().createdAt(), i.entry().updatedAt(), i.entry().ruleHint(), i.entry().company(),
+					i.rules().stream().map(RuleEntry::of).toList()))
+			.toList(), page.total(), page.offset(), page.mergeCount(),
+				new GeneralRules(page.general().items().stream().map(RuleEntry::of).toList(), page.general().total()));
 	}
 
 	record DismissMergeRequest(@Nullable String signature) {

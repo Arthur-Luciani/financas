@@ -3,6 +3,7 @@ package dev.financas.sources.domain.connection;
 import java.util.Collection;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import dev.financas.ledger.domain.account.Account;
@@ -22,9 +23,14 @@ public final class AccountNames {
 
 	public static String suggest(SourceAccount account, Collection<String> taken) {
 		Set<String> used = taken.stream().map(AccountNames::key).collect(Collectors.toSet());
+		return suggest(account, name -> used.contains(key(name)));
+	}
+
+	/** O nome sugerido, perguntando a cada tentativa se ele já é de outra conta (#558, etapa 6). */
+	public static String suggest(SourceAccount account, Predicate<String> isTaken) {
 		String base = firstText(account.institution(), account.name(), FALLBACK);
 		String name = fit(base, "");
-		for (int n = 2; used.contains(key(name)); n++) {
+		for (int n = 2; isTaken.test(name); n++) {
 			name = fit(base, " " + n);
 		}
 		return name;

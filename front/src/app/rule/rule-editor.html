@@ -180,7 +180,7 @@
             (change)="patch({ accountId: $any($event.target).value === '' ? null : +$any($event.target).value })"
           >
             <option value="" [selected]="f.accountId === null">qualquer uma</option>
-            @for (a of accounts.tracked(); track a.id) {
+            @for (a of tracked(); track a.id) {
             <option [value]="'' + a.id" [selected]="f.accountId === a.id">{{ a.name }}</option>
             }
           </select>

@@ -3,10 +3,17 @@ package dev.financas.classification.infra.rule;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -40,6 +47,160 @@ public class JdbcRuleRepository implements RuleRepository {
 	@Override
 	public List<Rule> findAll() {
 		return jdbc.sql("SELECT * FROM rule ORDER BY priority, id").query((rs, i) -> map(rs)).list();
+	}
+
+	@Override
+	public List<Rule> findByIds(Collection<Long> ids) {
+		List<Long> all = List.copyOf(new TreeSet<>(ids));
+		List<Rule> found = new ArrayList<>();
+		for (int from = 0; from < all.size(); from += 400) {
+			found.addAll(jdbc.sql("SELECT * FROM rule WHERE id IN (:ids)")
+				.param("ids", all.subList(from, Math.min(all.size(), from + 400)))
+				.query((rs, i) -> map(rs))
+				.list());
+		}
+		found.sort(Comparator.comparingInt(Rule::priority).thenComparing(Rule::id));
+		return found;
+	}
+
+	@Override
+	public List<Rule> findByPayee(long payeeId) {
+		return jdbc.sql("SELECT * FROM rule WHERE payee_id = :payee ORDER BY priority, id")
+			.param("payee", payeeId)
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	@Override
+	public boolean existsWithPayee(long payeeId) {
+		return jdbc.sql("SELECT EXISTS (SELECT 1 FROM rule WHERE payee_id = :payee)")
+			.param("payee", payeeId)
+			.query(Integer.class)
+			.single() == 1;
+	}
+
+	@Override
+	public List<Rule> findByPriorityBetween(int from, int to) {
+		return jdbc.sql("SELECT * FROM rule WHERE priority BETWEEN :from AND :to ORDER BY priority, id")
+			.param("from", from)
+			.param("to", to)
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	@Override
+	public OptionalInt maxPriority() {
+		return extreme("DESC");
+	}
+
+	@Override
+	public OptionalInt minPriority() {
+		return extreme("ASC");
+	}
+
+	private OptionalInt extreme(String order) {
+		return jdbc.sql("SELECT priority FROM rule ORDER BY priority " + order + " LIMIT 1")
+			.query(Integer.class)
+			.optional()
+			.map(OptionalInt::of)
+			.orElseGet(OptionalInt::empty);
+	}
+
+	/** A especificidade da regra em SQL: uma condição preenchida vale um ({@code Rule.Conditions.specificity}). */
+	private static final String SPECIFICITY = """
+			(payee_id IS NOT NULL) + (counterparty_op IS NOT NULL) + (description_op IS NOT NULL)
+			    + (channels IS NOT NULL) + (direction IS NOT NULL) + (amount_min IS NOT NULL OR amount_max IS NOT NULL)
+			    + (day_min IS NOT NULL OR day_max IS NOT NULL) + (account_id IS NOT NULL) + (document IS NOT NULL)""";
+
+	@Override
+	public List<Rule> findEffective(Boolean enabled, int limit, int offset) {
+		return jdbc.sql("SELECT * FROM rule " + (enabled == null ? "" : "WHERE enabled = " + (enabled ? 1 : 0))
+				+ " ORDER BY (" + SPECIFICITY + ") DESC, priority, id LIMIT :limit OFFSET :offset")
+			.param("limit", limit)
+			.param("offset", offset)
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	@Override
+	public int countEnabled(boolean enabled) {
+		return jdbc.sql("SELECT count(*) FROM rule WHERE enabled = :enabled")
+			.param("enabled", enabled ? 1 : 0)
+			.query(Integer.class)
+			.single();
+	}
+
+	@Override
+	public Map<Long, Integer> positionsOf(Collection<Long> ids) {
+		Map<Long, Integer> positions = new HashMap<>();
+		if (ids.isEmpty()) {
+			return positions;
+		}
+		jdbc.sql("SELECT id, pos FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY (" + SPECIFICITY
+				+ ") DESC, priority, id) AS pos FROM rule) WHERE id IN (:ids)")
+			.param("ids", List.copyOf(ids))
+			.query((rs, i) -> positions.put(rs.getLong("id"), rs.getInt("pos")))
+			.list();
+		return positions;
+	}
+
+	@Override
+	public Optional<Rule> neighbor(Rule rule, int delta, Scope scope) {
+		String inScope = switch (scope) {
+			case ALL -> "";
+			case PAYEE -> " AND payee_id = :payee";
+			case GENERAL -> " AND payee_id IS NULL";
+		};
+		String spec = "(" + SPECIFICITY + ")";
+		StatementSpec query;
+		if (delta < 0) {
+			query = jdbc.sql("SELECT * FROM rule WHERE (" + spec + " > :spec OR (" + spec
+					+ " = :spec AND (priority < :priority OR (priority = :priority AND id < :id))))" + inScope
+					+ " ORDER BY " + spec + " ASC, priority DESC, id DESC LIMIT 1");
+		}
+		else {
+			query = jdbc.sql("SELECT * FROM rule WHERE (" + spec + " < :spec OR (" + spec
+					+ " = :spec AND (priority > :priority OR (priority = :priority AND id > :id))))" + inScope
+					+ " ORDER BY " + spec + " DESC, priority, id LIMIT 1");
+		}
+		query = query.param("spec", rule.when().specificity()).param("priority", rule.priority()).param("id", rule.id());
+		if (scope == Scope.PAYEE) {
+			query = query.param("payee", rule.when().payeeId());
+		}
+		return query.query((rs, i) -> map(rs)).optional();
+	}
+
+	@Override
+	public List<Rule> findByPayees(Collection<Long> payeeIds) {
+		List<Long> all = List.copyOf(new TreeSet<>(payeeIds));
+		List<Rule> found = new ArrayList<>();
+		for (int from = 0; from < all.size(); from += 400) {
+			found.addAll(jdbc.sql("SELECT * FROM rule WHERE payee_id IN (:ids)")
+				.param("ids", all.subList(from, Math.min(all.size(), from + 400)))
+				.query((rs, i) -> map(rs))
+				.list());
+		}
+		found.sort(Comparator.comparingInt(Rule::priority).thenComparing(Rule::id));
+		return found;
+	}
+
+	@Override
+	public List<Rule> findGeneral(int limit) {
+		return jdbc.sql("SELECT * FROM rule WHERE payee_id IS NULL ORDER BY (" + SPECIFICITY
+				+ ") DESC, priority, id LIMIT :limit")
+			.param("limit", limit)
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	@Override
+	public int countGeneral() {
+		return jdbc.sql("SELECT count(*) FROM rule WHERE payee_id IS NULL").query(Integer.class).single();
+	}
+
+	@Override
+	public int count() {
+		return jdbc.sql("SELECT count(*) FROM rule").query(Integer.class).single();
 	}
 
 	@Override
@@ -104,7 +265,7 @@ public class JdbcRuleRepository implements RuleRepository {
 			.param("updatedAt", StampColumns.updatedAt(rule.stamp()));
 	}
 
-	private static Rule map(ResultSet rs) throws SQLException {
+	static Rule map(ResultSet rs) throws SQLException {
 		String channels = rs.getString("channels");
 		String direction = rs.getString("direction");
 		Rule.Conditions when = new Rule.Conditions(longOrNull(rs, "payee_id"),

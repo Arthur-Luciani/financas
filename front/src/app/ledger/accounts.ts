@@ -9,7 +9,10 @@ import { Account, AccountClass } from '../api/types';
 /** Uma conta de topo com as filhas, na ordem da posição. */
 export interface AccountNode {
   account: Account;
+  /** as filhas já carregadas (podem faltar enquanto a mãe está fechada) */
   children: Account[];
+  /** quantas filhas ativas a mãe tem, carregadas ou não */
+  count: number;
 }
 
 /**
@@ -28,7 +31,10 @@ export function accountTree(accounts: Account[]): AccountNode[] {
   const byPosition = [...accounts].sort((a, b) => a.position - b.position);
   return byPosition
     .filter((a) => a.parentId === null)
-    .map((account) => ({ account, children: byPosition.filter((c) => c.parentId === account.id) }));
+    .map((account) => {
+      const children = byPosition.filter((c) => c.parentId === account.id);
+      return { account, children, count: children.length };
+    });
 }
 
 /** "Lazer › Futebol" (ou só "Lazer"); vazio para conta desconhecida. */
@@ -59,18 +65,6 @@ export function categoryOptions(accounts: Account[]): CategoryOptions {
       .filter((a) => (a.klass === 'ASSET' || a.klass === 'LIABILITY') && !(a.type === 'RECEIVABLE' && a.parentId === null))
       .sort((a, b) => a.position - b.position),
   };
-}
-
-/** As contas a receber de cada devedor (as filhas de "A receber", ADR-0048), por nome. */
-export function receivableAccounts(accounts: Account[]): Account[] {
-  return accounts
-    .filter((a) => a.type === 'RECEIVABLE' && a.parentId !== null && !a.archived)
-    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-}
-
-/** As contas acompanhadas (as que têm fatos e saldo na tela Conta): ativos e passivos sem os de sistema e as a receber (ADR-0048, não têm fato). */
-export function trackedAccounts(accounts: Account[]): Account[] {
-  return accounts.filter((a) => (a.klass === 'ASSET' || a.klass === 'LIABILITY') && a.system === null && a.type !== 'RECEIVABLE');
 }
 
 const TYPE_LABELS: Record<Account['type'], string> = {
@@ -115,7 +109,7 @@ export function pickerGroups(options: CategoryOptions, direction: 'IN' | 'OUT', 
   const own: PickerGroup = {
     title: 'Suas contas',
     klass: null,
-    nodes: options.own.filter((a) => !exclude.includes(a.id)).map((account) => ({ account, children: [] })),
+    nodes: options.own.filter((a) => !exclude.includes(a.id)).map((account) => ({ account, children: [], count: 0 })),
     keys: false,
   };
   const [first, second] = direction === 'OUT' ? [expenses, incomes] : [incomes, expenses];

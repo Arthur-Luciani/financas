@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 
 import { ACCOUNTS, A_CLASSIFICAR, LAZER, SALDO_INICIAL, MERCADO, counter, fact, transaction, outcome } from '../api/testing';
+import { flushAccountRequests } from '../ledger/testing';
 import { OrderResult, Resolution, Rule, RuleEntry, RuleSuggestion, Transaction } from '../api/types';
 import { RuleDialogStore } from '../shared/rule-dialog-store';
 import { ToastStore } from '../shared/toast';
@@ -70,13 +71,14 @@ describe('sidebar de correção (tela)', () => {
 
   /** Responde o que a sidebar pede (contas, transação, resolução, regras, histórico). */
   function answerReads(): void {
+    flushAccountRequests(http);
     for (const req of http.match(() => true)) {
       const url = req.request.url;
       if (req.request.method !== 'GET') continue;
       if (url === '/api/accounts') req.flush(ACCOUNTS);
       else if (/^\/api\/transactions\/\d+$/.test(url)) req.flush(transaction({ id: Number(url.split('/').at(-1)), ...opened }));
       else if (url.endsWith('/resolution')) req.flush(resolution);
-      else if (url === '/api/rules') req.flush(rules);
+      else if (/^\/api\/rules\/\d+$/.test(url)) req.flush(rules.find((r) => r.rule.id === Number(url.split('/').at(-1))) ?? null);
       else if (url === '/api/rules/suggestions') req.flush(suggestions);
       else if (url.endsWith('/history')) req.flush([]);
       else if (url.endsWith('/source-records')) req.flush([]);

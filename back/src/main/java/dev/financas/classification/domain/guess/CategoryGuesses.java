@@ -42,7 +42,8 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * </ul>
  *
  * Primeiro as do favorecido, depois as de ramo, depois as de nome parecido, sem repetir conta e só com contas que ainda servem
- * de contrapartida; nenhuma sem base. Monta-se uma vez para a fila inteira ({@link #of}).
+ * de contrapartida; nenhuma sem base. Monta-se uma vez para a fila inteira ({@link #of}), com os grupos já contados
+ * ({@link Tally}): o banco agrega o histórico, e só os grupos chegam aqui.
  *
  * <p>
  * Heurística: o palpite de categoria da revisão (docs/heuristicas.md).
@@ -101,12 +102,12 @@ public final class CategoryGuesses {
 
 		private List<Long> ranked;
 
-		void add(long accountId, LocalDate date, boolean personHere) {
-			counts.merge(accountId, 1, Integer::sum);
+		void add(long accountId, int count, LocalDate date, boolean personHere) {
+			counts.merge(accountId, count, Integer::sum);
 			latest.merge(accountId, date, (a, b) -> a.isAfter(b) ? a : b);
 			// basta uma dizer que é pessoa: não depende da ordem das transações
 			person |= personHere;
-			size++;
+			size += count;
 		}
 
 		/** As contas, a mais usada primeiro; no empate, a da mais recente, depois a de menor id. */
@@ -156,47 +157,92 @@ public final class CategoryGuesses {
 		this.classByCnpj = classByCnpj;
 	}
 
-	/** O índice das já classificadas, de uma varredura só. */
-	public static CategoryGuesses of(Classifier classifier, Collection<Transaction> transactions) {
-		return of(classifier, transactions, Map.of());
+	/**
+	 * Um grupo já contado (#558, etapa 3): as classificadas com um fato só e uma contrapartida, da mesma contraparte
+	 * informada, na mesma direção e na mesma conta. É o que o banco agrega; a identidade (o favorecido) o
+	 * classificador tira da contraparte, que é a mesma em todas as do grupo.
+	 *
+	 * @param counterparty a contraparte informada no fato; nula se ele não informa
+	 * @param accountId    a conta da contrapartida
+	 * @param count        quantas
+	 * @param latest       a data da mais recente
+	 */
+	public record Tally(ReportedCounterparty counterparty, Direction direction, long accountId, int count,
+			LocalDate latest) {
+
+		public Tally {
+			Objects.requireNonNull(direction, "direction must not be null");
+			Objects.requireNonNull(latest, "latest must not be null");
+			if (count < 1) {
+				throw new IllegalArgumentException("O grupo tem pelo menos uma transação");
+			}
+		}
+
+		Tally plus(Tally other) {
+			return new Tally(counterparty, direction, accountId, count + other.count,
+					latest.isAfter(other.latest) ? latest : other.latest);
+		}
 	}
 
 	/**
-	 * O índice das já classificadas, com o ramo dos CNPJs consultados.
+	 * Os grupos das transações, contados em Java: a referência do que o banco agrega. Na ordem da primeira transação
+	 * de cada grupo (pela data e pelo id), que é a ordem em que {@link #of} os quer.
+	 */
+	public static List<Tally> tallies(Collection<Transaction> transactions) {
+		record Key(ReportedCounterparty counterparty, Direction direction, long accountId) {
+		}
+		Map<Key, Tally> found = new LinkedHashMap<>();
+		transactions.stream()
+			.sorted(Comparator.comparing(Transaction::date).thenComparing(Transaction::id))
+			.forEach(tx -> {
+				Optional<Entry> fact = Classifier.theFact(tx);
+				if (tx.isPending() || tx.counters().size() != 1 || fact.isEmpty()) {
+					return;
+				}
+				Tally one = new Tally(fact.get().counterparty(), Direction.of(fact.get()),
+						tx.counters().getFirst().account().id(), 1, tx.date());
+				found.merge(new Key(one.counterparty(), one.direction(), one.accountId()), one, Tally::plus);
+			});
+		return List.copyOf(found.values());
+	}
+
+	/** O índice dos grupos já contados, na ordem da primeira transação de cada um ({@link #tallies}). */
+	public static CategoryGuesses of(Classifier classifier, List<Tally> tallies) {
+		return of(classifier, tallies, Map.of());
+	}
+
+	/**
+	 * O índice dos grupos já contados, com o ramo dos CNPJs consultados.
 	 *
+	 * @param tallies     na ordem da primeira transação de cada um ({@link #tallies}): a primeira de cada favorecido
+	 *                    dá o nome dele
 	 * @param classByCnpj a classe do CNAE principal (5 dígitos) por CNPJ completo; só os consultados
 	 */
-	public static CategoryGuesses of(Classifier classifier, Collection<Transaction> transactions,
-			Map<String, String> classByCnpj) {
+	public static CategoryGuesses of(Classifier classifier, List<Tally> tallies, Map<String, String> classByCnpj) {
 		Map<Identity, Group> groups = new LinkedHashMap<>();
-		for (Transaction tx : transactions) {
-			Optional<Entry> fact = Classifier.theFact(tx);
-			if (tx.isPending() || tx.counters().size() != 1 || fact.isEmpty()) {
-				continue;
-			}
-			String who = classifier.identityOf(tx);
+		for (Tally tally : tallies) {
+			String who = classifier.identityOf(tally.counterparty());
 			if (who == null) {
 				continue;
 			}
-			Group group = groups.computeIfAbsent(new Identity(who, Direction.of(fact.get())),
-					identity -> describe(new Group(), classifier, tx, fact.get().counterparty(), classByCnpj));
-			ReportedCounterparty reported = fact.get().counterparty();
-			group.add(tx.counters().getFirst().account().id(), tx.date(),
-					CounterpartyNames.isPerson(reported.personType()));
+			Group group = groups.computeIfAbsent(new Identity(who, tally.direction()),
+					identity -> describe(new Group(), classifier, tally.counterparty(), classByCnpj));
+			group.add(tally.accountId(), tally.count(), tally.latest(),
+					CounterpartyNames.isPerson(tally.counterparty().personType()));
 		}
 		return new CategoryGuesses(classifier, groups, classByCnpj);
 	}
 
-	private static Group describe(Group group, Classifier classifier, Transaction tx, ReportedCounterparty reported,
+	private static Group describe(Group group, Classifier classifier, ReportedCounterparty reported,
 			Map<String, String> classByCnpj) {
-		Optional<Payee> payee = classifier.payeeOf(tx);
+		Optional<Payee> payee = classifier.payeeOf(reported);
 		if (payee.isPresent()) {
 			payee.get()
 				.identifiers()
 				.stream()
 				.filter(identifier -> identifier.kind() == PayeeIdentifier.Kind.NAME)
 				.forEach(identifier -> group.keys.add(identifier.value()));
-			group.name = DisplayNames.of(classifier.payeeNameOf(tx).map(PayeeNames.Shown::name).orElseGet(() -> payee.get().label()));
+			group.name = DisplayNames.of(classifier.payeeNameOf(reported).map(PayeeNames.Shown::name).orElseGet(() -> payee.get().label()));
 			group.ownAccount = classifier.hasRuleToOwnAccount(payee.get().id());
 			group.activity = activityOf(payee.get(), classByCnpj);
 		}

@@ -92,25 +92,46 @@ public final class RuleSuggestions {
 	/** Também o "pede regra" (ADR-0039), com a janela contada de {@code today}; sem {@code today}, não. */
 	public static List<Suggestion> forTransaction(Transaction tx, Collection<Transaction> all, Classifier classifier,
 			Set<String> dismissed, LocalDate today) {
+		return forTransaction(tx, all, all, classifier, dismissed, today);
+	}
+
+	/**
+	 * Como {@link #forTransaction(Transaction, Collection, Classifier, Set, LocalDate)}, com o que cada sugestão olha
+	 * entregue à parte (#558, etapa 4): a correção repetida, as escolhas à mão da mesma contraparte de qualquer época
+	 * ({@code sameCounterparty}); o "pede regra", as transações da janela ({@code window}, ao menos as da mesma
+	 * identidade). Um superconjunto de cada uma dá o mesmo: as duas filtram o que recebem.
+	 */
+	public static List<Suggestion> forTransaction(Transaction tx, Collection<Transaction> sameCounterparty,
+			Collection<Transaction> window, Classifier classifier, Set<String> dismissed, LocalDate today) {
+		Optional<String> keyOf = keyOf(tx);
+		if (keyOf.isEmpty()) {
+			return List.of();
+		}
 		Optional<Entry> fact = Classifier.theFact(tx);
-		if (fact.isEmpty() || (tx.source() != null && tx.source() != ClassificationSource.MANUAL)) {
-			return List.of();
-		}
-		ReportedCounterparty reported = fact.get().counterparty();
-		String key = reported == null ? null : CounterpartyNames.key(reported.name());
-		if (key == null) {
-			return List.of();
-		}
+		String key = keyOf.get();
 		Optional<Payee> payee = classifier.payeeOf(tx);
 		if (payee.filter(p -> p.id() != null).map(p -> classifier.hasRuleToOwnAccount(p.id())).orElse(false)) {
 			return List.of();
 		}
-		Optional<Suggestion> found = repeated(tx, fact.get(), key, all, classifier, payee)
+		Optional<Suggestion> found = repeated(tx, fact.get(), key, sameCounterparty, classifier, payee)
 			.filter(s -> !dismissed.contains(s.signature()));
 		if (found.isEmpty() && today != null) {
-			found = needsRule(tx, fact.get(), all, classifier, payee, today, dismissed);
+			found = needsRule(tx, fact.get(), window, classifier, payee, today, dismissed);
 		}
 		return found.map(List::of).orElse(List.of());
+	}
+
+	/**
+	 * A chave do nome da contraparte de uma transação que pode ter sugestão: de um fato só, pendente ou classificada à
+	 * mão, com nome informado. Vazio se ela não pode ter nenhuma (quem lê o histórico para ela não precisa ler).
+	 */
+	public static Optional<String> keyOf(Transaction tx) {
+		Optional<Entry> fact = Classifier.theFact(tx);
+		if (fact.isEmpty() || (tx.source() != null && tx.source() != ClassificationSource.MANUAL)) {
+			return Optional.empty();
+		}
+		ReportedCounterparty reported = fact.get().counterparty();
+		return Optional.ofNullable(reported == null ? null : CounterpartyNames.key(reported.name()));
 	}
 
 	/** O favorecido pede regra (ADR-0039) e há base para a regra proposta ({@link #proposalFor}). */

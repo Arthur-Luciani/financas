@@ -11,14 +11,14 @@
     <select class="select category-filter" aria-label="Filtrar por categoria" [value]="categoryFilter()" (change)="onCategory($event)">
       <option value="">Todas as categorias</option>
       <optgroup label="Despesas">
-        @for (n of accounts.options().expenses; track n.account.id) {
+        @for (n of categoryOptions().expenses; track n.account.id) {
         <option [value]="n.account.id">{{ n.account.name }}</option>
         @for (c of n.children; track c.id) {
         <option [value]="c.id">&nbsp;&nbsp;&nbsp;{{ n.account.name }} › {{ c.name }}</option>
         } }
       </optgroup>
       <optgroup label="Receitas">
-        @for (n of accounts.options().incomes; track n.account.id) {
+        @for (n of categoryOptions().incomes; track n.account.id) {
         <option [value]="n.account.id">{{ n.account.name }}</option>
         @for (c of n.children; track c.id) {
         <option [value]="c.id">&nbsp;&nbsp;&nbsp;{{ n.account.name }} › {{ c.name }}</option>
@@ -52,7 +52,7 @@
   <div class="bar">
     <app-chips [options]="filters" [(value)]="filter" />
     @if (!noCoverage() && !loading()) {
-    <div class="muted">{{ found().length }} {{ found().length === 1 ? 'transação' : 'transações' }} · gastos {{ brl(spent()) }}</div>
+    <div class="muted">{{ total() }} {{ total() === 1 ? 'transação' : 'transações' }} · gastos {{ brl(spent()) }}</div>
     }
   </div>
 
@@ -95,6 +95,6 @@
     } }
   </div>
   @if (!loading() && !noCoverage()) {
-  <app-pagination [total]="rows().length" [page]="page()" (pageChange)="goTo($event)" />
+  <app-pagination [total]="pagedTotal()" [page]="page()" (pageChange)="goTo($event)" />
   } }
 </div>

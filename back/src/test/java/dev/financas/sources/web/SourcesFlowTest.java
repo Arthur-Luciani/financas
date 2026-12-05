@@ -172,6 +172,6 @@ public abstract class SourcesFlowTest extends FlowTest {
 	}
 
 	protected static List<JsonNode> list(JsonNode array) {
-		return StreamSupport.stream(array.spliterator(), false).toList();
+		return StreamSupport.stream((array.has("items") ? array.get("items") : array).spliterator(), false).toList();
 	}
 }

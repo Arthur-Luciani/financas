@@ -34,8 +34,21 @@ public class JdbcConnectionRepository implements ConnectionRepository {
 	}
 
 	@Override
-	public List<Connection> findAll() {
-		return jdbc.sql("SELECT * FROM source_connection ORDER BY id").query(this::connection).list();
+	public List<Connection> findPage(int offset, int limit) {
+		return jdbc.sql("SELECT * FROM source_connection ORDER BY id LIMIT :limit OFFSET :offset")
+			.param("limit", limit)
+			.param("offset", offset)
+			.query(this::connection)
+			.list();
+	}
+
+	@Override
+	public List<Connection> findBatch(long afterId, int limit) {
+		return jdbc.sql("SELECT * FROM source_connection WHERE id > :after ORDER BY id LIMIT :limit")
+			.param("after", afterId)
+			.param("limit", limit)
+			.query(this::connection)
+			.list();
 	}
 
 	@Override

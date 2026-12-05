@@ -26,7 +26,7 @@ public class MoveAccountUseCase {
 	public Recorded<Account> execute(long id, ChartOfAccounts.Direction direction) {
 		return recorder.recorded(ChangeCause.ACCOUNTS, () -> {
 			Account account = accounts.findExisting(id);
-			new ChartOfAccounts(accounts.findAll()).move(id, direction).forEach(accounts::save);
+			new ChartOfAccounts(accounts.findSiblings(account.parentId(), account.klass())).move(id, direction).forEach(accounts::save);
 			recorder.describe("Reordenar: " + account.name());
 			return accounts.findExisting(id);
 		});

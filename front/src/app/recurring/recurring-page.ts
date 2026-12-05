@@ -65,7 +65,6 @@ export class RecurringPage {
   protected readonly monthName = monthName;
 
   constructor() {
-    this.accounts.ensureLoaded();
     // ↑/↓ no painel: a lista rola o mínimo para o recorrente aberto continuar à vista
     afterEachStep(this.drawer.reveal, () => revealActive(this.host.nativeElement, '.row', this.drawer.revealDirection));
     effect((onCleanup) => {

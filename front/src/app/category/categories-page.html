@@ -14,35 +14,37 @@
   }
 
   <div class="card list">
-    @for (n of tree(); track n.account.id; let first = $first; let last = $last) {
+    @for (n of tree(); track n.top?.account?.id ?? n.children[0].account.id) {
     <div class="item">
+      @if (n.top; as top) {
       <div class="line">
         <span class="key">{{ n.key ?? '' }}</span>
-        @if (editing() === 'rename-' + n.account.id) {
-        <form class="inline" (submit)="$event.preventDefault(); rename(n.account, name.value)">
-          <input class="input" #name [value]="n.account.name" maxlength="40" (keydown.escape)="cancel()" autofocus />
+        @if (editing() === 'rename-' + top.account.id) {
+        <form class="inline" (submit)="$event.preventDefault(); rename(top.account, name.value)">
+          <input class="input" #name [value]="top.account.name" maxlength="40" (keydown.escape)="cancel()" autofocus />
           <button class="btn btn-small" type="submit" [disabled]="busy()">Salvar</button>
           <button class="link-btn" type="button" (click)="cancel()">Cancelar</button>
         </form>
         } @else {
-        <span class="name">{{ n.account.name }}</span>
-        @if (n.account.system) {
+        <span class="name">{{ top.account.name }}</span>
+        @if (top.account.system) {
         <app-tag>automática</app-tag>
         <app-tip align="start" label="O que é uma categoria automática?">Eu classifico sozinho: as entradas do banco vêm para cá.</app-tip>
         }
         <span class="actions">
-          <button class="icon-btn" title="Subir" [disabled]="first || busy()" (click)="move(n.account, 'UP')">↑</button>
-          <button class="icon-btn" title="Descer" [disabled]="last || busy()" (click)="move(n.account, 'DOWN')">↓</button>
-          @if (!n.account.system) {
-          <button class="link-btn" (click)="startEdit('rename-' + n.account.id)">Renomear</button>
-          <button class="link-btn" (click)="startEdit('sub-' + n.account.id)">+ Subcategoria</button>
-          <button class="link-btn muted danger" [disabled]="busy()" (click)="archive(n.account)">Arquivar</button>
+          <button class="icon-btn" title="Subir" [disabled]="top.rank === 0 || busy()" (click)="move(top.account, 'UP')">↑</button>
+          <button class="icon-btn" title="Descer" [disabled]="top.rank === top.siblings - 1 || busy()" (click)="move(top.account, 'DOWN')">
+            ↓
+          </button>
+          @if (!top.account.system) {
+          <button class="link-btn" (click)="startEdit('rename-' + top.account.id)">Renomear</button>
+          <button class="link-btn" (click)="startEdit('sub-' + top.account.id)">+ Subcategoria</button>
+          <button class="link-btn muted danger" [disabled]="busy()" (click)="archive(top.account)">Arquivar</button>
           }
         </span>
         }
       </div>
-
-      @for (c of n.children; track c.id; let cFirst = $first; let cLast = $last) {
+      } @for (r of n.children; track r.account.id) { @let c = r.account;
       <div class="line sub">
         @if (editing() === 'rename-' + c.id) {
         <form class="inline" (submit)="$event.preventDefault(); rename(c, subName.value)">
@@ -53,30 +55,33 @@
         } @else {
         <span class="name">{{ c.name }}</span>
         <span class="actions">
-          <button class="icon-btn" title="Subir" [disabled]="cFirst || busy()" (click)="move(c, 'UP')">↑</button>
-          <button class="icon-btn" title="Descer" [disabled]="cLast || busy()" (click)="move(c, 'DOWN')">↓</button>
+          <button class="icon-btn" title="Subir" [disabled]="r.rank === 0 || busy()" (click)="move(c, 'UP')">↑</button>
+          <button class="icon-btn" title="Descer" [disabled]="r.rank === r.siblings - 1 || busy()" (click)="move(c, 'DOWN')">↓</button>
           <button class="link-btn" (click)="startEdit('rename-' + c.id)">Renomear</button>
           <button class="link-btn muted danger" [disabled]="busy()" (click)="archive(c)">Arquivar</button>
         </span>
         }
       </div>
-      } @if (editing() === 'sub-' + n.account.id) {
-      <form class="line sub inline" (submit)="$event.preventDefault(); createSub(n.account, newSub.value)">
+      } @if (n.top; as top) { @if (editing() === 'sub-' + top.account.id) {
+      <form class="line sub inline" (submit)="$event.preventDefault(); createSub(top.account, newSub.value)">
         <input
           class="input"
           #newSub
           maxlength="40"
-          [placeholder]="'Nova subcategoria de ' + n.account.name"
+          [placeholder]="'Nova subcategoria de ' + top.account.name"
           (keydown.escape)="cancel()"
           autofocus
         />
         <button class="btn btn-small" type="submit" [disabled]="busy()">Criar</button>
         <button class="link-btn" type="button" (click)="cancel()">Cancelar</button>
       </form>
-      }
+      } }
     </div>
     }
   </div>
+  @if (!loading()) {
+  <app-pagination [total]="total()" [page]="page()" (pageChange)="goTo($event)" />
+  }
   <p class="hint">Uma subcategoria detalha a categoria (Lazer › Futebol) sem contar duas vezes: cada transação fica num lugar só.</p>
 
   @if (archived().length > 0) {

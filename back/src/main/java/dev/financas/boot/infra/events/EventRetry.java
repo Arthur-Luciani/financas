@@ -63,6 +63,11 @@ class EventRetry {
 
 	private Instant pendingAt;
 
+	/**
+	 * O Modulith 2.2 marcou o {@link IncompleteEventPublications} para remoção; o substituto só reenvia as
+	 * publicações em {@code FAILED}, não as que nunca chegaram a ser tratadas, e a troca é a #590.
+	 */
+	@SuppressWarnings("removal")
 	@Autowired
 	EventRetry(SqliteEventPublicationRepository repository, ObjectProvider<IncompleteEventPublications> publications,
 			TaskScheduler taskScheduler, Clock clock) {

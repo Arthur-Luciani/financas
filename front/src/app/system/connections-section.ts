@@ -51,7 +51,6 @@ export class ConnectionsSection {
   protected readonly kindLabel = (kind: Connection['accounts'][number]['kind']) => KIND_LABELS[kind];
 
   constructor() {
-    this.accounts.ensureLoaded();
     this.overview.refresh();
   }
 

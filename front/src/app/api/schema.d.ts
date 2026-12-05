@@ -11,10 +11,26 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["get"];
         put: operations["update"];
         post?: never;
         delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rules/{id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["move"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -59,7 +75,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get"];
+        get: operations["get_1"];
         put: operations["put"];
         post?: never;
         delete?: never;
@@ -75,7 +91,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_1"];
+        get: operations["get_2"];
         put: operations["put_1"];
         post?: never;
         delete?: never;
@@ -605,7 +621,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["move"];
+        post: operations["move_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -651,7 +667,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_2"];
+        get: operations["get_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -875,7 +891,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_3"];
+        get: operations["get_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -987,7 +1003,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_4"];
+        get: operations["get_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1020,6 +1036,86 @@ export interface paths {
             cookie?: never;
         };
         get: operations["activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/options/tops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tops"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/options/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["search_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/options/own": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["own"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/options/children": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["children"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1093,11 +1189,15 @@ export interface components {
             createdAt: string | null;
             updatedAt: string | null;
         };
-        "dev.financas.classification.web.rule.RuleController.OrderRequest": {
-            ids: number[] | null;
+        "dev.financas.classification.web.rule.RuleController.MoveRequest": {
+            delta: number | null;
+            scope: ("ALL" | "PAYEE" | "GENERAL") | null;
         };
         "dev.financas.classification.web.rule.RuleController.ChangeSetOnly": {
             changeSetId: number | null;
+        };
+        "dev.financas.classification.web.rule.RuleController.OrderRequest": {
+            ids: number[] | null;
         };
         "dev.financas.classification.web.payee.PayeeController.UpdateRequest": {
             nickname: string | null;
@@ -1641,17 +1741,35 @@ export interface components {
         };
         "dev.financas.insights.web.search.SearchController.SearchResponse": {
             spent: number;
+            /** Format: int32 */
+            total: number;
             transactions: components["schemas"]["dev.financas.insights.web.search.SearchController.Row"][];
         };
         "dev.financas.boot.application.access.GetAccessUseCase.Access": {
             tailnetUrl: string | null;
         };
-        "dev.financas.classification.web.rule.RuleController.RuleEntry": {
+        "dev.financas.classification.web.rule.RuleController.RuleCounts": {
+            /** Format: int32 */
+            all: number;
+            /** Format: int32 */
+            off: number;
+            /** Format: int32 */
+            idle: number;
+        };
+        "dev.financas.classification.web.rule.RuleController.RulePage": {
+            items: components["schemas"]["dev.financas.classification.web.rule.RuleEntry"][];
+            /** Format: int32 */
+            total: number;
+            counts: components["schemas"]["dev.financas.classification.web.rule.RuleController.RuleCounts"];
+        };
+        "dev.financas.classification.web.rule.RuleEntry": {
             rule: components["schemas"]["dev.financas.classification.web.rule.RuleView"];
             label: string;
             /** Format: int32 */
             followCount: number;
             lastMonth: string | null;
+            /** Format: int32 */
+            position: number;
         };
         "dev.financas.classification.web.rule.RuleController.SuggestionView": {
             signature: string;
@@ -1772,6 +1890,11 @@ export interface components {
             accountId: number | null;
             title: string | null;
         };
+        "dev.financas.classification.web.payee.PayeeController.GeneralRules": {
+            items: components["schemas"]["dev.financas.classification.web.rule.RuleEntry"][];
+            /** Format: int32 */
+            total: number;
+        };
         "dev.financas.classification.web.payee.PayeeController.PayeeEntry": {
             id: number | null;
             name: string;
@@ -1791,6 +1914,17 @@ export interface components {
             updatedAt: string | null;
             ruleHint: components["schemas"]["dev.financas.classification.application.payee.ListPayeesUseCase.RuleHint"] | null;
             company: components["schemas"]["dev.financas.classification.application.payee.ListPayeesUseCase.CompanyCard"] | null;
+            rules: components["schemas"]["dev.financas.classification.web.rule.RuleEntry"][];
+        };
+        "dev.financas.classification.web.payee.PayeeController.PayeePage": {
+            items: components["schemas"]["dev.financas.classification.web.payee.PayeeController.PayeeEntry"][];
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            offset: number;
+            /** Format: int32 */
+            mergeCount: number;
+            general: components["schemas"]["dev.financas.classification.web.payee.PayeeController.GeneralRules"];
         };
         "dev.financas.classification.application.payee.StandardizePayeeNamesUseCase.Proposal": {
             /** Format: int64 */
@@ -1993,6 +2127,31 @@ export interface components {
             months: components["schemas"]["dev.financas.insights.domain.account.MonthBook"][];
             highlights: components["schemas"]["dev.financas.insights.domain.account.Highlight"][];
         };
+        "dev.financas.ledger.web.account.AccountController.TreeRowView": {
+            account: components["schemas"]["dev.financas.ledger.web.account.AccountView"];
+            /** Format: int32 */
+            rank: number;
+            /** Format: int32 */
+            siblings: number;
+        };
+        "dev.financas.ledger.web.account.AccountController.TreeView": {
+            rows: components["schemas"]["dev.financas.ledger.web.account.AccountController.TreeRowView"][];
+            /** Format: int32 */
+            total: number;
+        };
+        "dev.financas.ledger.web.account.AccountController.OptionView": {
+            account: components["schemas"]["dev.financas.ledger.web.account.AccountView"];
+            /** Format: int32 */
+            children: number;
+        };
+        "dev.financas.ledger.web.account.AccountController.HitView": {
+            account: components["schemas"]["dev.financas.ledger.web.account.AccountView"];
+            parent: components["schemas"]["dev.financas.ledger.web.account.AccountView"] | null;
+        };
+        "dev.financas.ledger.web.account.AccountController.SearchView": {
+            hits: components["schemas"]["dev.financas.ledger.web.account.AccountController.HitView"][];
+            exact: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -2002,6 +2161,28 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.classification.web.rule.RuleEntry"];
+                };
+            };
+        };
+    };
     update: {
         parameters: {
             query?: never;
@@ -2038,6 +2219,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.classification.web.rule.RuleController.ChangeSetOnly"];
+                };
+            };
+        };
+    };
+    move: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dev.financas.classification.web.rule.RuleController.MoveRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -2100,7 +2307,7 @@ export interface operations {
             };
         };
     };
-    get: {
+    get_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2144,7 +2351,7 @@ export interface operations {
             };
         };
     };
-    get_1: {
+    get_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -2480,7 +2687,12 @@ export interface operations {
     };
     list_1: {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string;
+                filter?: "ALL" | "ON" | "OFF" | "IDLE";
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2493,7 +2705,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["dev.financas.classification.web.rule.RuleController.RuleEntry"][];
+                    "*/*": components["schemas"]["dev.financas.classification.web.rule.RuleController.RulePage"];
                 };
             };
         };
@@ -2692,7 +2904,13 @@ export interface operations {
     };
     list_2: {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string;
+                filter?: "ALL" | "WITH_RULE" | "NO_RULE" | "MERGE";
+                limit?: number;
+                offset?: number;
+                focus?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2705,7 +2923,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["dev.financas.classification.web.payee.PayeeController.PayeeEntry"][];
+                    "*/*": components["schemas"]["dev.financas.classification.web.payee.PayeeController.PayeePage"];
                 };
             };
         };
@@ -2938,7 +3156,10 @@ export interface operations {
     };
     list_3: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3046,7 +3267,14 @@ export interface operations {
         parameters: {
             query?: {
                 klass?: "ASSET" | "LIABILITY" | "EXPENSE" | "INCOME" | "EQUITY";
+                type?: "CHECKING" | "SAVINGS" | "PAYMENT" | "INVESTMENT" | "CASH" | "OWN_UNTRACKED" | "RECEIVABLE" | "CREDIT_CARD" | "LOAN" | "CATEGORY" | "SYSTEM";
+                ids?: number[];
+                parentId?: number;
+                tracked?: boolean;
+                children?: boolean;
                 includeArchived?: boolean;
+                offset?: number;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -3089,7 +3317,7 @@ export interface operations {
             };
         };
     };
-    move: {
+    move_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -3189,7 +3417,7 @@ export interface operations {
             };
         };
     };
-    get_2: {
+    get_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -3341,6 +3569,8 @@ export interface operations {
                 extraordinary?: boolean;
                 pending?: boolean;
                 payeeId?: number;
+                offset?: number;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -3425,8 +3655,8 @@ export interface operations {
     };
     queue: {
         parameters: {
-            query?: {
-                month?: string;
+            query: {
+                month: string;
             };
             header?: never;
             path?: never;
@@ -3529,7 +3759,7 @@ export interface operations {
             };
         };
     };
-    get_3: {
+    get_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -3681,7 +3911,7 @@ export interface operations {
             };
         };
     };
-    get_4: {
+    get_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -3744,6 +3974,117 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["dev.financas.insights.web.account.AccountActivityController.ActivityResponse"];
+                };
+            };
+        };
+    };
+    tree: {
+        parameters: {
+            query: {
+                klass: "ASSET" | "LIABILITY" | "EXPENSE" | "INCOME" | "EQUITY";
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.ledger.web.account.AccountController.TreeView"];
+                };
+            };
+        };
+    };
+    tops: {
+        parameters: {
+            query: {
+                klass: "ASSET" | "LIABILITY" | "EXPENSE" | "INCOME" | "EQUITY";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.ledger.web.account.AccountController.OptionView"][];
+                };
+            };
+        };
+    };
+    search_2: {
+        parameters: {
+            query: {
+                q: string;
+                direction?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.ledger.web.account.AccountController.SearchView"];
+                };
+            };
+        };
+    };
+    own: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.ledger.web.account.AccountView"][];
+                };
+            };
+        };
+    };
+    children: {
+        parameters: {
+            query: {
+                parent: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.ledger.web.account.AccountView"][];
                 };
             };
         };

@@ -32,7 +32,7 @@
     } }
   </div>
   } @if (!loading()) {
-  <div class="total">{{ rows().length }} {{ rows().length === 1 ? 'favorecido' : 'favorecidos' }}</div>
+  <div class="total">{{ total() }} {{ total() === 1 ? 'favorecido' : 'favorecidos' }}</div>
   }
 
   <div class="card list">
@@ -44,13 +44,13 @@
     <button class="list-row row" [class.active]="openKey() === generalKey" (click)="toggleGeneral()">
       <span class="who">
         <span class="name">Regras gerais</span>
-        <app-tag>{{ groups().general.length }} {{ groups().general.length === 1 ? 'regra' : 'regras' }}</app-tag>
+        <app-tag>{{ general().total }} {{ general().total === 1 ? 'regra' : 'regras' }}</app-tag>
       </span>
       <span class="cat ellipsis hide-narrow">Sem favorecido</span>
       <span class="count-tx hide-medium"></span>
       <span class="cell-value"></span>
     </button>
-    } @for (e of pageRows(); track keyOf(e)) {
+    } @for (e of entries(); track keyOf(e)) {
     <button class="list-row row" [class.active]="openKey() === keyOf(e)" [attr.id]="anchorOf(e) || null" (click)="toggle(e)">
       <span class="who">
         <span class="name">{{ e.name }}</span>
@@ -67,7 +67,7 @@
     } } }
   </div>
   @if (!loading()) {
-  <app-pagination [total]="rows().length" [page]="page()" (pageChange)="goTo($event)" />
+  <app-pagination [total]="total()" [page]="page()" (pageChange)="goTo($event)" />
   } @if (openKey() === generalKey) {
   <app-side-panel class="payee-panel" label="Regras gerais" heading="Regras gerais" (closed)="close()">
     @if (position(); as at) {
@@ -83,8 +83,19 @@
     <div class="rules">
       <span class="hint">Valem para qualquer favorecido: um nome que contém, uma descrição, um valor.</span>
       <div class="rules-box">
-        <app-rule-list [rules]="groups().general" [order]="order()" (saved)="ruleSaved($event)" (edit)="editRule($event)" />
+        <app-rule-list
+          [rules]="general().items"
+          scope="GENERAL"
+          [more]="general().total > general().items.length"
+          (saved)="ruleSaved($event)"
+          (edit)="editRule($event)"
+        />
       </div>
+      @if (general().total > general().items.length) {
+      <span class="hint"
+        >Mostro as {{ general().items.length }} primeiras; as outras estão em <a routerLink="/aprendido/regras">Todas as regras</a>.</span
+      >
+      }
       <button class="link-btn add-rule" (click)="newRule(null)">+ Nova regra</button>
     </div>
   </app-side-panel>
@@ -197,7 +208,7 @@
       </div>
       @let own = view(e).rules;
       <div class="rules-box" [class.empty]="own.length === 0">
-        <app-rule-list [rules]="own" [order]="order()" (saved)="ruleSaved($event)" (edit)="editRule($event)" />
+        <app-rule-list [rules]="own" scope="PAYEE" (saved)="ruleSaved($event)" (edit)="editRule($event)" />
       </div>
       @if (own.length === 0) {
       <div class="hint">Nenhuma regra com este favorecido.</div>

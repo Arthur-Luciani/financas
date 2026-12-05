@@ -90,6 +90,46 @@ class RuleSuggestionsTest {
 	}
 
 	@Test
+	void manualChoicesOfAnyTimeSustainTheRepeatedSuggestion() {
+		// três de março sustentam a sugestão em novembro: a "repetida" não tem janela
+		LocalDate novembro = LocalDate.of(2026, 11, 14);
+		LocalDate marco = LocalDate.of(2026, 3, 10);
+		List<Transaction> deMarco = List.of(
+				pix(plano.corrente, "-40.00", "Primor Supermerca", marco).classify(plano.restaurantes,
+						ClassificationSource.MANUAL),
+				pix(plano.corrente, "-60.00", "Primor Supermerca", marco.plusDays(1)).classify(plano.restaurantes,
+						ClassificationSource.MANUAL),
+				pix(plano.corrente, "-70.00", "Primor Supermerca", marco.plusDays(2)).classify(plano.restaurantes,
+						ClassificationSource.MANUAL));
+		Transaction pending = pix(plano.corrente, "-30.00", "Primor Supermerca", novembro);
+
+		// as escolhas à mão da contraparte entram à parte da janela, que não as alcança
+		List<Suggestion> found = RuleSuggestions.forTransaction(pending, deMarco, List.of(pending), classifier(),
+				Set.of(), novembro);
+
+		assertThat(found).singleElement().satisfies(s -> {
+			assertThat(s.kind()).isEqualTo(Kind.REPEATED);
+			assertThat(s.sameCount()).isEqualTo(3);
+		});
+		assertThat(RuleSuggestions.forTransaction(pending, com(deMarco, pending), classifier(), Set.of(), novembro))
+			.isEqualTo(found);
+	}
+
+	@Test
+	void needsRuleOnlyLooksAtTheWindowGivenApart() {
+		Transaction pending = pendenteHoje("-15.00");
+		List<Transaction> all = com(historico(), pending);
+
+		// a "pede regra" lê só a janela; as escolhas à mão da contraparte não a sustentam sozinhas
+		assertThat(RuleSuggestions.forTransaction(pending, List.of(), all, classifier(), Set.of(), HOJE))
+			.isEqualTo(RuleSuggestions.forTransaction(pending, all, classifier(), Set.of(), HOJE))
+			.singleElement()
+			.satisfies(s -> assertThat(s.kind()).isEqualTo(Kind.NEEDS_RULE));
+		assertThat(RuleSuggestions.forTransaction(pending, all, List.of(pending), classifier(), Set.of(), HOJE))
+			.isEmpty();
+	}
+
+	@Test
 	void twoManualChoicesAreNotEnough() {
 		Transaction pending = pix(plano.corrente, "-30.00", "Primor");
 		List<Transaction> all = List.of(manual("-40.00", "Primor", plano.restaurantes),
