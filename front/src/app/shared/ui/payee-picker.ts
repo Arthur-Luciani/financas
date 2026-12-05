@@ -125,7 +125,7 @@ export class PayeePicker {
           rows.push(heading('h-top', 'Mais usados'), ...top.items.map((p) => row(p, 't')));
         }
         if (top.total > top.items.length) {
-          rows.push(heading('h-more', `Digite para buscar entre os ${top.total} favorecidos`, true));
+          rows.push(heading('h-more', `Digite para buscar entre os ${top.total} favorecidos cadastrados`, true));
         }
       }
     }

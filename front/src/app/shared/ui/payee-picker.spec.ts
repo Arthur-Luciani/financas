@@ -98,7 +98,7 @@ describe('app-payee-picker', () => {
     expect(document.activeElement).toBe(search());
     expect(headings()).toEqual(['Mais usados']);
     expect(labels()).toEqual(['Mercado', 'Aurora', 'Ótica', 'Padaria', 'Banca', 'Extra 1', 'Extra 2', 'Extra 3', 'Extra 4', 'Extra 5']);
-    expect(notes()).toEqual(['Digite para buscar entre os 12 favorecidos']);
+    expect(notes()).toEqual(['Digite para buscar entre os 12 favorecidos cadastrados']);
     expect(el.querySelector('.options .row .row-hint')!.textContent).toBe('30 transações');
   });
 
@@ -241,7 +241,7 @@ describe('app-payee-picker', () => {
     await open();
     expect(headings()).toEqual([]);
     expect(labels()).toEqual([]);
-    expect(notes()).toEqual(['Digite para buscar entre os 12 favorecidos']);
+    expect(notes()).toEqual(['Digite para buscar entre os 12 favorecidos cadastrados']);
   });
 
   it('com todos entre os mais usados, não há dica; sem nenhum cadastrado, "Nenhum favorecido."', async () => {
