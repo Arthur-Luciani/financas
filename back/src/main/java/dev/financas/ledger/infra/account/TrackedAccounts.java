@@ -2,7 +2,6 @@ package dev.financas.ledger.infra.account;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.stereotype.Component;
@@ -57,7 +56,7 @@ public class TrackedAccounts implements TrackedAggregate<Account> {
 	@Override
 	public void restore(List<Account> states, List<Long> removedIds) {
 		for (Account state : states) {
-			new ChartOfAccounts(accounts.findAll()).ensureNameAvailable(state.name(), state.id());
+			new ChartOfAccounts(accounts.findNameCandidates(state.name())).ensureNameAvailable(state.name(), state.id());
 			accounts.save(state);
 		}
 		for (long id : removedIds) {
@@ -69,7 +68,7 @@ public class TrackedAccounts implements TrackedAggregate<Account> {
 				throw new IllegalStateException(
 						"\"" + account.name() + "\" já tem âncoras de saldo e não pode ser apagada");
 			}
-			if (accounts.findAll().stream().anyMatch(other -> Objects.equals(other.parentId(), id))) {
+			if (accounts.hasChildren(id)) {
 				throw new IllegalStateException("\"" + account.name() + "\" tem subcontas e não pode ser apagada");
 			}
 			accounts.delete(id);

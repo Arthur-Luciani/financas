@@ -6,6 +6,31 @@
   },
   "paths" : {
     "/api/rules/{id}" : {
+      "get" : {
+        "tags" : [ "rule-controller" ],
+        "operationId" : "get",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleEntry"
+                }
+              }
+            }
+          }
+        }
+      },
       "put" : {
         "tags" : [ "rule-controller" ],
         "operationId" : "update",
@@ -53,6 +78,43 @@
             "format" : "int64"
           }
         } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleController.ChangeSetOnly"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rules/{id}/move" : {
+      "put" : {
+        "tags" : [ "rule-controller" ],
+        "operationId" : "move",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleController.MoveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -135,7 +197,7 @@
     "/api/orders/settings" : {
       "get" : {
         "tags" : [ "order-settings-controller" ],
-        "operationId" : "get",
+        "operationId" : "get_1",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -179,7 +241,7 @@
     "/api/connections/settings" : {
       "get" : {
         "tags" : [ "connection-settings-controller" ],
-        "operationId" : "get_1",
+        "operationId" : "get_2",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -607,16 +669,49 @@
       "get" : {
         "tags" : [ "rule-controller" ],
         "operationId" : "list_1",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "name" : "filter",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "ALL",
+            "enum" : [ "ALL", "ON", "OFF", "IDLE" ]
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "OK",
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleController.RuleEntry"
-                  }
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleController.RulePage"
                 }
               }
             }
@@ -856,16 +951,57 @@
       "get" : {
         "tags" : [ "payee-controller" ],
         "operationId" : "list_2",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "name" : "filter",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "ALL",
+            "enum" : [ "ALL", "WITH_RULE", "NO_RULE", "MERGE" ]
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "focus",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "OK",
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/dev.financas.classification.web.payee.PayeeController.PayeeEntry"
-                  }
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.payee.PayeeController.PayeePage"
                 }
               }
             }
@@ -1136,6 +1272,25 @@
       "get" : {
         "tags" : [ "connection-controller" ],
         "operationId" : "list_3",
+        "parameters" : [ {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 200
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -1255,12 +1410,73 @@
             "enum" : [ "ASSET", "LIABILITY", "EXPENSE", "INCOME", "EQUITY" ]
           }
         }, {
+          "name" : "type",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "CHECKING", "SAVINGS", "PAYMENT", "INVESTMENT", "CASH", "OWN_UNTRACKED", "RECEIVABLE", "CREDIT_CARD", "LOAN", "CATEGORY", "SYSTEM" ]
+          }
+        }, {
+          "name" : "ids",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        }, {
+          "name" : "parentId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "tracked",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "children",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
           "name" : "includeArchived",
           "in" : "query",
           "required" : false,
           "schema" : {
             "type" : "boolean",
             "default" : false
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 200
           }
         } ],
         "responses" : {
@@ -1309,7 +1525,7 @@
     "/api/accounts/{id}/move" : {
       "post" : {
         "tags" : [ "account-controller" ],
-        "operationId" : "move",
+        "operationId" : "move_1",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -1445,7 +1661,7 @@
     "/api/transactions/{id}" : {
       "get" : {
         "tags" : [ "transaction-controller" ],
-        "operationId" : "get_2",
+        "operationId" : "get_3",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -1698,6 +1914,24 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
         } ],
         "responses" : {
           "200" : {
@@ -1798,7 +2032,7 @@
         "parameters" : [ {
           "name" : "month",
           "in" : "query",
-          "required" : false,
+          "required" : true,
           "schema" : {
             "type" : "string"
           }
@@ -1912,7 +2146,7 @@
     "/api/orders/{transactionId}" : {
       "get" : {
         "tags" : [ "order-controller" ],
-        "operationId" : "get_3",
+        "operationId" : "get_4",
         "parameters" : [ {
           "name" : "transactionId",
           "in" : "path",
@@ -2106,7 +2340,7 @@
     "/api/background" : {
       "get" : {
         "tags" : [ "background-controller" ],
-        "operationId" : "get_4",
+        "operationId" : "get_5",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -2185,6 +2419,169 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/dev.financas.insights.web.account.AccountActivityController.ActivityResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/tree" : {
+      "get" : {
+        "tags" : [ "account-controller" ],
+        "operationId" : "tree",
+        "parameters" : [ {
+          "name" : "klass",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ASSET", "LIABILITY", "EXPENSE", "INCOME", "EQUITY" ]
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountController.TreeView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/options/tops" : {
+      "get" : {
+        "tags" : [ "account-controller" ],
+        "operationId" : "tops",
+        "parameters" : [ {
+          "name" : "klass",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ASSET", "LIABILITY", "EXPENSE", "INCOME", "EQUITY" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountController.OptionView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/options/search" : {
+      "get" : {
+        "tags" : [ "account-controller" ],
+        "operationId" : "search_2",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "direction",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "OUT"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountController.SearchView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/options/own" : {
+      "get" : {
+        "tags" : [ "account-controller" ],
+        "operationId" : "own",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/options/children" : {
+      "get" : {
+        "tags" : [ "account-controller" ],
+        "operationId" : "children",
+        "parameters" : [ {
+          "name" : "parent",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountView"
+                  }
                 }
               }
             }
@@ -2568,6 +2965,42 @@
         },
         "required" : [ "accountId", "amountMax", "amountMin", "channels", "counterAccountId", "counterpartyOp", "counterpartyText", "createdAt", "dayMax", "dayMin", "descriptionOp", "descriptionText", "direction", "document", "enabled", "extraordinary", "id", "payeeId", "priority", "title", "updatedAt" ]
       },
+      "dev.financas.classification.web.rule.RuleController.MoveRequest" : {
+        "type" : "object",
+        "properties" : {
+          "delta" : {
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int32"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "scope" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "enum" : [ "ALL", "PAYEE", "GENERAL" ]
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "delta", "scope" ]
+      },
+      "dev.financas.classification.web.rule.RuleController.ChangeSetOnly" : {
+        "type" : "object",
+        "properties" : {
+          "changeSetId" : {
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "changeSetId" ]
+      },
       "dev.financas.classification.web.rule.RuleController.OrderRequest" : {
         "type" : "object",
         "properties" : {
@@ -2584,20 +3017,6 @@
           }
         },
         "required" : [ "ids" ]
-      },
-      "dev.financas.classification.web.rule.RuleController.ChangeSetOnly" : {
-        "type" : "object",
-        "properties" : {
-          "changeSetId" : {
-            "oneOf" : [ {
-              "type" : "integer",
-              "format" : "int64"
-            }, {
-              "type" : "null"
-            } ]
-          }
-        },
-        "required" : [ "changeSetId" ]
       },
       "dev.financas.classification.web.payee.PayeeController.UpdateRequest" : {
         "type" : "object",
@@ -4904,6 +5323,10 @@
           "spent" : {
             "type" : "number"
           },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "transactions" : {
             "type" : "array",
             "items" : {
@@ -4911,7 +5334,7 @@
             }
           }
         },
-        "required" : [ "spent", "transactions" ]
+        "required" : [ "spent", "total", "transactions" ]
       },
       "dev.financas.boot.application.access.GetAccessUseCase.Access" : {
         "type" : "object",
@@ -4926,7 +5349,44 @@
         },
         "required" : [ "tailnetUrl" ]
       },
-      "dev.financas.classification.web.rule.RuleController.RuleEntry" : {
+      "dev.financas.classification.web.rule.RuleController.RuleCounts" : {
+        "type" : "object",
+        "properties" : {
+          "all" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "off" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "idle" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "all", "idle", "off" ]
+      },
+      "dev.financas.classification.web.rule.RuleController.RulePage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleEntry"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "counts" : {
+            "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleController.RuleCounts"
+          }
+        },
+        "required" : [ "counts", "items", "total" ]
+      },
+      "dev.financas.classification.web.rule.RuleEntry" : {
         "type" : "object",
         "properties" : {
           "rule" : {
@@ -4945,9 +5405,13 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "position" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         },
-        "required" : [ "followCount", "label", "lastMonth", "rule" ]
+        "required" : [ "followCount", "label", "lastMonth", "position", "rule" ]
       },
       "dev.financas.classification.web.rule.RuleController.SuggestionView" : {
         "type" : "object",
@@ -5393,6 +5857,22 @@
         },
         "required" : [ "accountId", "amountMax", "amountMin", "direction", "signal", "signature", "text", "title" ]
       },
+      "dev.financas.classification.web.payee.PayeeController.GeneralRules" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleEntry"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "total" ]
+      },
       "dev.financas.classification.web.payee.PayeeController.PayeeEntry" : {
         "type" : "object",
         "properties" : {
@@ -5496,9 +5976,42 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "rules" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleEntry"
+            }
           }
         },
-        "required" : [ "company", "createdAt", "factAccountIds", "firstDate", "id", "identifiers", "lastDate", "mergeSuggestions", "name", "nameSource", "nickname", "ruleHint", "ruleIds", "total", "transactionCount", "updatedAt" ]
+        "required" : [ "company", "createdAt", "factAccountIds", "firstDate", "id", "identifiers", "lastDate", "mergeSuggestions", "name", "nameSource", "nickname", "ruleHint", "ruleIds", "rules", "total", "transactionCount", "updatedAt" ]
+      },
+      "dev.financas.classification.web.payee.PayeeController.PayeePage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.classification.web.payee.PayeeController.PayeeEntry"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "mergeCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "general" : {
+            "$ref" : "#/components/schemas/dev.financas.classification.web.payee.PayeeController.GeneralRules"
+          }
+        },
+        "required" : [ "general", "items", "mergeCount", "offset", "total" ]
       },
       "dev.financas.classification.application.payee.StandardizePayeeNamesUseCase.Proposal" : {
         "type" : "object",
@@ -6147,6 +6660,83 @@
           }
         },
         "required" : [ "accountId", "balance", "balanceWithPending", "coverage", "days", "highlights", "lastAnchor", "months" ]
+      },
+      "dev.financas.ledger.web.account.AccountController.TreeRowView" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountView"
+          },
+          "rank" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "siblings" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "account", "rank", "siblings" ]
+      },
+      "dev.financas.ledger.web.account.AccountController.TreeView" : {
+        "type" : "object",
+        "properties" : {
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountController.TreeRowView"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "rows", "total" ]
+      },
+      "dev.financas.ledger.web.account.AccountController.OptionView" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountView"
+          },
+          "children" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "account", "children" ]
+      },
+      "dev.financas.ledger.web.account.AccountController.HitView" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountView"
+          },
+          "parent" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountView"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "account", "parent" ]
+      },
+      "dev.financas.ledger.web.account.AccountController.SearchView" : {
+        "type" : "object",
+        "properties" : {
+          "hits" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountController.HitView"
+            }
+          },
+          "exact" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "exact", "hits" ]
       }
     }
   }

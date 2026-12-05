@@ -81,11 +81,10 @@ public final class SensorReport {
 		text.append("# Sensores do banco: ")
 			.append(count == 0 ? "nenhum achado" : count == 1 ? "1 achado" : count + " achados")
 			.append("\n\n")
-			.append("Modo: ")
-			.append(SensorMode.CURRENT == SensorMode.WARN ? "aviso (não reprova)" : "falha (reprova)")
-			.append(". Os sensores e a chave estão no ADR-0052 e em `docs/desenvolvimento.md`, \"Sensores do banco\".\n");
+			.append("Os sensores e a chave de cada um estão no ADR-0052 e em `docs/desenvolvimento.md`, \"Sensores do banco\".\n");
 		for (Map.Entry<String, Set<Finding>> section : bySensor.entrySet()) {
 			text.append("\n## ").append(section.getKey()).append(" (").append(section.getValue().size()).append(")\n\n");
+			text.append("Modo: ").append(modeOf(section.getKey())).append(".\n\n");
 			if (section.getValue().isEmpty()) {
 				text.append("Nenhum achado.\n");
 			}
@@ -108,6 +107,16 @@ public final class SensorReport {
 			throw new AssertionError(findings.size() + " achado(s) dos sensores do banco:\n"
 					+ findings.stream().map(finding -> "- [" + finding.sensor() + "] " + finding.line())
 						.collect(Collectors.joining("\n")));
+		}
+	}
+
+	/** A chave do sensor; o de nome que a chave não conhece (autoteste) aparece como aviso. */
+	private static String modeOf(String sensor) {
+		try {
+			return SensorMode.of(sensor).label();
+		}
+		catch (IllegalArgumentException unknown) {
+			return SensorMode.WARN.label();
 		}
 	}
 

@@ -3,7 +3,7 @@
 // classificadas que mudariam, e só as marcadas mudam junto (ADR-0038).
 import assert from 'node:assert/strict';
 
-import { abrir, api, jornadas, mesFechado, texto } from './suporte.mjs';
+import { abrir, api, jornadas, mesFechado, texto, buscarCategoria } from './suporte.mjs';
 
 const jornada = jornadas();
 
@@ -91,7 +91,7 @@ jornada('a linha Regra da sidebar abre o diálogo, que lista à parte as já cla
     (r) => /\/api\/transactions\/\d+\/correction\/preview$/.test(r.url()) && JSON.parse(r.request().postData()).accountId === nova.id,
   );
   await dialogo.locator('app-category-picker .field').click();
-  await dialogo.getByLabel('Buscar ou criar categoria').fill(nova.name);
+  await buscarCategoria(page, dialogo.getByLabel('Buscar ou criar categoria'), nova.name);
   await page.keyboard.press('Enter');
   const { classified, changes } = await (await previa).json();
 

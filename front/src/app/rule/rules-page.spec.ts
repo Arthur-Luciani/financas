@@ -1,14 +1,19 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
-import { account } from '../api/testing';
-import { Preview, Rule, RuleEntry } from '../api/types';
+import { account, payeePage } from '../api/testing';
+import { Preview, Rule, RuleEntry, RulePage } from '../api/types';
 import { RuleDialogStore } from '../shared/rule-dialog-store';
 import { isIdle } from '../shared/rule-form';
 import { RulesPage } from './rules-page';
+
+/** A página do servidor: os itens, o total e as contagens dos filtros. */
+function page(items: RuleEntry[], total = items.length, counts = { all: total, off: 0, idle: 0 }): RulePage {
+  return { items, total, counts };
+}
 
 const ACCOUNTS = [account({ id: 2, name: 'Restaurantes' })];
 
@@ -44,13 +49,21 @@ const ENTRIES: RuleEntry[] = [
     label: 'nome contém AURORA · saída → Aurora · Restaurantes',
     followCount: 3,
     lastMonth: '2026-08',
+    position: 1,
   },
-  { rule: rule(2, 'Primor', false), label: 'nome contém PRIMOR · saída → Primor · Restaurantes', followCount: 0, lastMonth: null },
+  {
+    rule: rule(2, 'Primor', false),
+    label: 'nome contém PRIMOR · saída → Primor · Restaurantes',
+    followCount: 0,
+    lastMonth: null,
+    position: 2,
+  },
   {
     rule: { ...rule(3, 'Aula Bateria'), counterpartyOp: null, counterpartyText: null, descriptionOp: 'IS', descriptionText: 'PIX ENVIADO' },
     label: 'descrição é PIX ENVIADO · saída → Aula Bateria · Restaurantes',
     followCount: 4,
     lastMonth: '2026-07',
+    position: 3,
   },
 ];
 
@@ -65,6 +78,7 @@ describe('regras em várias páginas', () => {
     label: `nome contém REGRA ${i + 1} · saída → Regra ${i + 1} · Restaurantes`,
     followCount: 1,
     lastMonth: '2026-10',
+    position: i + 1,
   }));
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
@@ -73,8 +87,10 @@ describe('regras em várias páginas', () => {
     await harness.navigateByUrl(url, RulesPage);
     for (let i = 0; i < 3; i++) {
       for (const req of http.match(() => true)) {
-        if (req.request.url === '/api/rules') req.flush(MANY);
-        else if (req.request.url === '/api/accounts') req.flush(ACCOUNTS);
+        if (req.request.url === '/api/rules') {
+          const offset = Number(req.request.params.get('offset'));
+          req.flush(page(MANY.slice(offset, offset + 50), MANY.length));
+        } else if (req.request.url === '/api/accounts') req.flush(ACCOUNTS);
         else req.flush([]);
       }
       await harness.fixture.whenStable();
@@ -104,6 +120,32 @@ describe('regras em várias páginas', () => {
     expect(el.textContent).toContain('REGRA 101');
   });
 
+  it('trocar de página pede a página nova ao servidor', async () => {
+    const el = await open('/aprendido/regras');
+    [...el.querySelectorAll<HTMLButtonElement>('app-pagination button')].find((b) => b.textContent!.trim() === '3')!.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const req = http.expectOne((r) => r.url === '/api/rules' && r.params.get('offset') === '100');
+    expect(req.request.params.get('limit')).toBe('50');
+    req.flush(page(MANY.slice(100, 150), MANY.length));
+  });
+
+  it('buscar pede ao servidor e volta para a primeira página', async () => {
+    const el = await open('/aprendido/regras?pagina=2');
+    const input = el.querySelector<HTMLInputElement>('app-search-field input')!;
+    input.value = 'Regra 1';
+    input.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+    // a busca espera a pessoa parar de digitar
+    await new Promise((done) => setTimeout(done, 400));
+    harness.detectChanges();
+    const req = http.match((r) => r.url === '/api/rules' && r.params.get('q') === 'Regra 1').at(-1)!;
+    expect(req.request.params.get('offset')).toBe('0');
+    req.flush(page(MANY.slice(0, 3), 3));
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).not.toContain('pagina');
+  });
+
   it('subir e descer valem para o grupo inteiro: só a primeira e a última de todas ficam paradas', async () => {
     const second = await open('/aprendido/regras?pagina=2');
     expect(second.querySelector<HTMLButtonElement>('.icon-btn[title="Subir"]')!.disabled).toBe(false);
@@ -119,6 +161,7 @@ describe('regra sem uso', () => {
     label: '',
     followCount: lastMonth ? 1 : 0,
     lastMonth,
+    position: 1,
   });
 
   it('é a ligada que ninguém seguiu no mês atual nem nos dois anteriores', () => {
@@ -150,8 +193,11 @@ describe('tela Regras', () => {
   function answer(): void {
     for (const req of http.match(() => true)) {
       const url = req.request.url;
-      if (req.request.method === 'GET' && url === '/api/rules') req.flush(ENTRIES);
-      else if (req.request.method === 'GET' && url === '/api/payees') req.flush([]);
+      if (req.request.method === 'GET' && url === '/api/rules') {
+        // o servidor filtra: o "Sem uso" devolve só a terceira
+        const idle = req.request.params.get('filter') === 'IDLE';
+        req.flush(idle ? page([ENTRIES[2]], 1, { all: 3, off: 1, idle: 1 }) : page(ENTRIES, 3, { all: 3, off: 1, idle: 1 }));
+      } else if (req.request.method === 'GET' && url === '/api/payees') req.flush(payeePage());
       else if (req.request.method === 'GET' && url === '/api/accounts') req.flush(ACCOUNTS);
       else if (req.request.method === 'POST' && url === '/api/rules/preview') req.flush(preview);
     }
@@ -195,15 +241,20 @@ describe('tela Regras', () => {
     expect(chip.textContent).toContain('1');
     chip.click();
     fixture.detectChanges();
+    // o filtro é do servidor: a tela pede a página com ele
+    await fixture.whenStable();
+    answer();
+    await fixture.whenStable();
+    fixture.detectChanges();
     const filtered = [...el.querySelectorAll('.list-item')];
     expect(filtered.length).toBe(1);
     expect(filtered[0].textContent).toContain('PIX ENVIADO');
   });
 
-  it('desce a primeira regra mandando a nova ordem', async () => {
+  it('desce a primeira regra pedindo ao servidor a troca com a vizinha, sem mandar a ordem inteira', async () => {
     el.querySelector<HTMLButtonElement>('button[title="Descer"]')!.click();
-    const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/order');
-    expect(req.request.body).toEqual({ ids: [2, 1, 3] });
+    const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/1/move');
+    expect(req.request.body).toEqual({ delta: 1, scope: 'ALL' });
     req.flush({ changeSetId: 5 });
   });
 
@@ -216,7 +267,7 @@ describe('tela Regras', () => {
     expect(request?.entry?.rule.id).toBe(1);
     // gravada ou desfeita no diálogo, a lista recarrega
     request?.reload?.();
-    http.expectOne((r) => r.method === 'GET' && r.url === '/api/rules').flush(ENTRIES);
+    http.expectOne((r) => r.method === 'GET' && r.url === '/api/rules').flush(page(ENTRIES));
   });
 
   it('"+ Nova regra" abre o diálogo com a regra vazia', async () => {

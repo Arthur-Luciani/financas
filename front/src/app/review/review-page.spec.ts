@@ -4,6 +4,7 @@ import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@a
 import { provideRouter } from '@angular/router';
 
 import { ACCOUNTS, CINEMA, FUTEBOL, LAZER, MERCADO, account, counter, fact, outcome, transaction } from '../api/testing';
+import { flushAccountRequests } from '../ledger/testing';
 import { Account, ReviewItem, ReviewMonth, ReviewedItem, RuleSuggestion } from '../api/types';
 import { RuleDialogStore } from '../shared/rule-dialog-store';
 import { ReviewPage } from './review-page';
@@ -44,6 +45,7 @@ describe('revisão (tela)', () => {
 
   /** Responde as leituras da tela (contas, fila, sugestões, visão geral). */
   function answerReads(): void {
+    flushAccountRequests(http, accounts);
     for (const req of http.match((r) => r.method === 'GET')) {
       const url = req.request.url;
       if (url === '/api/accounts') req.flush(accounts);
@@ -71,6 +73,8 @@ describe('revisão (tela)', () => {
     search().focus();
     search().value = text;
     search().dispatchEvent(new Event('input'));
+    // a busca é do servidor e espera o digitar parar
+    await new Promise((r) => setTimeout(r, 160));
     await render();
   }
 
@@ -780,5 +784,77 @@ describe('revisão (tela)', () => {
     expect(block('A revisar')[0].getAttribute('aria-current')).toBe('true');
     expect(text(block('A revisar')[0])).toContain('Pessoa Exemplo');
     expect(el.querySelector('.reviewed-card')).toBeNull();
+  });
+
+  describe('com mais pendentes que uma página', () => {
+    function many(ids: number[]): ReviewItem[] {
+      return ids.map((id) => ({
+        ...item(id),
+        name: `Pendente ${id}`,
+        nameSource: 'MANUAL',
+        guesses: [{ accountId: FUTEBOL.id, basis: 'PAYEE' as const, count: 1, total: 1, examples: [] }],
+      }));
+    }
+    const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+    function pages(): string[] {
+      const section = [...el.querySelectorAll('.month-block')].find((b) => b.querySelector('h2')?.textContent?.startsWith('A revisar'));
+      return [...(section?.querySelectorAll('app-pagination button') ?? [])].map((b) => b.textContent!.trim());
+    }
+
+    beforeEach(async () => {
+      month = { pending: many(range(1, 60)), reviewed: [] };
+      fixture = TestBed.createComponent(ReviewPage);
+      fixture.componentRef.setInput('period', '2026-08');
+      el = fixture.nativeElement;
+      await render();
+    });
+
+    it('"A revisar" mostra 50 por vez, com a paginação no fim, e a contagem é da fila inteira', () => {
+      expect(block('A revisar')).toHaveLength(50);
+      expect(pages()).toEqual(['‹', '1', '2', '›']);
+      expect(text(el.querySelector('#to-review-title'))).toBe('A revisar · 60');
+      expect(text(el.querySelector('.progress-text'))).toContain('0 de 60');
+    });
+
+    it('a página 2 mostra o resto, na mesma ordem, sem mudar a pendente aberta', async () => {
+      [...el.querySelectorAll<HTMLButtonElement>('app-pagination button')].find((b) => b.textContent!.trim() === '2')!.click();
+      await render();
+      expect(block('A revisar').map((r) => text(r.querySelector('.row-desc')))).toEqual(range(51, 60).map((id) => `Pendente ${id}`));
+      expect(el.querySelector<HTMLInputElement>('.current .name-input')!.value).toBe('Pendente 1');
+    });
+
+    it('decidir a última pendente da página leva à próxima, e a lista vai junto', async () => {
+      block('A revisar')[49].click();
+      await render();
+      expect(el.querySelector<HTMLInputElement>('.current .name-input')!.value).toBe('Pendente 50');
+      key('Enter');
+      http
+        .expectOne((r) => r.method === 'POST' && r.url === '/api/review/50')
+        .flush({
+          transaction: transaction({ id: 50, pending: false }),
+          resolution: { name: 'Pendente 50' },
+          leftTheQueue: [],
+          changeSetId: 7,
+          outcome: outcome({ accountId: FUTEBOL.id }),
+        });
+      month = { pending: many([...range(1, 49), ...range(51, 60)]), reviewed: [] };
+      await render();
+
+      expect(el.querySelector<HTMLInputElement>('.current .name-input')!.value).toBe('Pendente 51');
+      const active = block('A revisar').find((r) => r.getAttribute('aria-current') === 'true');
+      expect(text(active?.querySelector('.row-desc') ?? null)).toBe('Pendente 51');
+    });
+
+    it('a pendente aberta na página 2 traz a lista para a página dela', async () => {
+      key('s');
+      for (let i = 0; i < 54; i++) {
+        key('s');
+      }
+      await render();
+      expect(el.querySelector<HTMLInputElement>('.current .name-input')!.value).toBe('Pendente 56');
+      expect(block('A revisar')).toHaveLength(10);
+      expect(block('A revisar').find((r) => r.getAttribute('aria-current') === 'true')).toBeDefined();
+    });
   });
 });

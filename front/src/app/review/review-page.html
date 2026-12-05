@@ -203,7 +203,7 @@
     <section class="month-block" aria-labelledby="to-review-title">
       <h2 class="section-title block-title" id="to-review-title">A revisar · {{ queue().length }}</h2>
       <div class="card list">
-        @for (u of queue(); track u.transaction.id) {
+        @for (u of queueRows(); track u.transaction.id) {
         <button
           class="list-row row"
           [class.active]="u.transaction.id === current()?.transaction?.id"
@@ -220,6 +220,7 @@
         <div class="hint none">Nada a revisar ✓</div>
         }
       </div>
+      <app-pagination [total]="queue().length" [page]="queuePage()" (pageChange)="listPage.set($event)" />
     </section>
     @if (reviewed().length > 0) {
     <section class="month-block" aria-labelledby="reviewed-title">

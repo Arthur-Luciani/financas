@@ -30,18 +30,22 @@ class ScaleSensorTest {
 
 	private static final YearMonth ASKED = YearMonth.of(2026, 9);
 
+	/** O orçamento da fixture: o que cada rota faz com pouco histórico. */
+	private static final Map<String, Long> BUDGET = Map.of(FixtureController.WHOLE_TABLE, 1L,
+			FixtureController.ONE_PER_ITEM, 4L, FixtureController.BY_PERIOD, 1L);
+
 	@Test
 	void theRoutesThatGrowWithTheHistoryAreFindings(@TempDir Path folder) throws IOException {
 		SensorReport report = new SensorReport(folder.resolve("resumo.md"));
 		ScaleSensor sensor = new ScaleSensor(report);
 
-		assertThat(sensor.measured(History.FEW, measure(database(folder, "pouco", 1)))).as("falta a outra medida")
+		assertThat(sensor.measured(History.FEW, measure(database(folder, "pouco", 1)), BUDGET)).as("falta a outra medida")
 			.isEmpty();
 		assertThat(Files.readString(folder.resolve("resumo.md"), StandardCharsets.UTF_8))
 			.as("a seção diz que só uma medida rodou")
 			.contains("## Escala (0)")
 			.contains("Só rodou a medida com pouco histórico");
-		List<Finding> findings = sensor.measured(History.MANY, measure(database(folder, "muito", 12)));
+		List<Finding> findings = sensor.measured(History.MANY, measure(database(folder, "muito", 12)), BUDGET);
 
 		assertThat(findings).extracting(Finding::where)
 			.as("a rota que filtra pelo período não cresce")
@@ -59,16 +63,47 @@ class ScaleSensorTest {
 
 		String text = Files.readString(folder.resolve("resumo.md"), StandardCharsets.UTF_8);
 		assertThat(text).contains("## Escala (3)")
-			.contains("| Rota | Comandos (pouco) | Comandos (muito) | Linhas (pouco) | Linhas (muito) |")
-			.contains("| `" + FixtureController.BY_PERIOD + "` | 1 | 1 | 3 | 3 |")
-			.contains("| `" + FixtureController.WHOLE_TABLE + "` | 1 | 1 | 3 | **36** |")
+			.contains("| Rota | Comandos (pouco) | Comandos (muito) | Linhas (pouco) | Linhas (muito) | Orçamento |")
+			.contains("| `" + FixtureController.BY_PERIOD + "` | 1 | 1 | 3 | 3 | 1 |")
+			.contains("| `" + FixtureController.WHOLE_TABLE + "` | 1 | 1 | 3 | **36** | 1 |")
 			.doesNotContain("Só rodou");
+	}
+
+	@Test
+	void aRouteOverItsBudgetOrWithoutOneIsAFindingEvenIfItDoesNotGrow() {
+		Map<String, Measure> same = Map.of("GET /a", new Measure(3, 5), "GET /b", new Measure(2, 5),
+				"GET /c", new Measure(1, 5));
+
+		List<Finding> findings = ScaleSensor.findings(same, same, Map.of("GET /a", 2L, "GET /b", 2L));
+
+		assertThat(findings).extracting(Finding::where, Finding::what)
+			.containsExactlyInAnyOrder(
+					org.assertj.core.groups.Tuple.tuple("GET /a", "comandos: 3, acima do orçamento de 2"),
+					org.assertj.core.groups.Tuple.tuple("GET /c", "sem orçamento de comandos (executou 1)"));
+		assertThatThrownBy(() -> SensorReport.failIfNeeded(SensorMode.FAIL, findings)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("[Escala] GET /a: comandos: 3, acima do orçamento de 2")
+			.hasMessageContaining(ScaleSensor.BUDGET_FIX);
+		assertThat(ScaleSensor.findings(same, same, Map.of("GET /a", 3L, "GET /b", 2L, "GET /c", 1L))).isEmpty();
+	}
+
+	@Test
+	void aRouteWithAStatedReasonMayReadMoreRowsButNeverMoreCommands() {
+		Map<String, Measure> few = Map.of("GET /a", new Measure(2, 5), "GET /b", new Measure(2, 5));
+		Map<String, Measure> many = Map.of("GET /a", new Measure(2, 9), "GET /b", new Measure(3, 9));
+		Map<String, Long> budget = Map.of("GET /a", 2L, "GET /b", 3L);
+
+		List<Finding> findings = ScaleSensor.findings(few, many, budget, Map.of("GET /a", "uma página"));
+
+		assertThat(findings).extracting(Finding::where, Finding::what)
+			.containsExactlyInAnyOrder(
+					org.assertj.core.groups.Tuple.tuple("GET /b", "comandos: 2 com pouco histórico, 3 com muito (N+1)"),
+					org.assertj.core.groups.Tuple.tuple("GET /b", "linhas lidas: 5 com pouco histórico, 9 com muito (leitura sem limite)"));
 	}
 
 	@Test
 	void bothMeasuresHaveTheSameRoutes() {
 		assertThatThrownBy(() -> ScaleSensor.findings(Map.of("GET /a", new Measure(1, 1)),
-				Map.of("GET /b", new Measure(1, 1))))
+				Map.of("GET /b", new Measure(1, 1)), Map.of()))
 			.isInstanceOf(IllegalArgumentException.class)
 			.hasMessageContaining("rotas diferentes");
 	}

@@ -1,20 +1,28 @@
 package dev.financas.classification.application;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
 import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.payee.PayeeRepository;
 import dev.financas.classification.application.resolution.ResolutionRepository;
+import dev.financas.classification.application.rule.CandidateRuleRepository;
 import dev.financas.classification.application.rule.RuleRepository;
+import dev.financas.classification.domain.classifier.Candidates;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.classifier.RefundPair;
 import dev.financas.classification.domain.classifier.RefundPairs;
@@ -22,9 +30,13 @@ import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.payee.Payees;
+import dev.financas.classification.domain.rule.Rule;
 import dev.financas.ledger.application.account.AccountRepository;
 import dev.financas.ledger.application.transaction.TransactionRepository;
+import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.account.SystemAccount;
+import dev.financas.ledger.domain.transaction.Channel;
+import dev.financas.ledger.domain.transaction.Entry;
 import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 import dev.financas.ledger.domain.transaction.Transaction;
 
@@ -36,6 +48,12 @@ import dev.financas.ledger.domain.transaction.Transaction;
 @Component
 public class Reclassifier {
 
+	/**
+	 * Quantas transações por lote em quem passa por todas (#558, etapa 5): o tamanho fixo que deixa a memória
+	 * constante; o resultado não depende dele.
+	 */
+	public static final int BATCH = 500;
+
 	private final TransactionRepository transactions;
 
 	private final AccountRepository accounts;
@@ -46,49 +64,126 @@ public class Reclassifier {
 
 	private final ResolutionRepository resolutions;
 
+	private final CandidateRuleRepository candidateRules;
+
 	private final CompanyNames companyNames;
 
 	public Reclassifier(TransactionRepository transactions, AccountRepository accounts, PayeeRepository payees,
-			RuleRepository rules, ResolutionRepository resolutions, CompanyNames companyNames) {
+			RuleRepository rules, CandidateRuleRepository candidateRules, ResolutionRepository resolutions,
+			CompanyNames companyNames) {
 		this.transactions = transactions;
 		this.accounts = accounts;
 		this.payees = payees;
 		this.rules = rules;
+		this.candidateRules = candidateRules;
 		this.resolutions = resolutions;
 		this.companyNames = companyNames;
 	}
 
-	/** O retrato do cadastro agora. */
-	public Classifier classifier() {
-		return Classifier.of(payees.payees(), rules.findAll(), accounts.findAll(), companyNames.byCnpj());
+	/**
+	 * O classificador destas transações (ADR-0052, item 6): montado só com as candidatas delas ({@link Candidates}),
+	 * decide para cada uma o mesmo que o cadastro inteiro. Uma montagem por operação, passada adiante.
+	 */
+	public Classifier classifierFor(Collection<Transaction> txs) {
+		return classifierFor(txs, Also.NOTHING);
+	}
+
+	/** O classificador destas transações e do que a operação cita além delas. */
+	public Classifier classifierFor(Collection<Transaction> txs, Also also) {
+		return classifierFor(txs, also, List.of());
+	}
+
+	/**
+	 * O classificador destas transações, do que a operação cita além delas e das contrapartes informadas de um
+	 * agregado (#558, etapa 3): o favorecido e o nome mostrado de cada uma saem como os de uma transação dela.
+	 */
+	public Classifier classifierFor(Collection<Transaction> txs, Also also, Collection<ReportedCounterparty> reported) {
+		Set<PayeeIdentifier> identifiers = new LinkedHashSet<>(Candidates.identifiers(txs));
+		reported.forEach(counterparty -> identifiers.addAll(PayeeIdentifier.of(counterparty)));
+		Map<Long, Payee> found = new LinkedHashMap<>();
+		payees.findOwners(identifiers).forEach(payee -> found.put(payee.id(), payee));
+		Set<Long> cited = new LinkedHashSet<>(also.payeeIds());
+		cited.removeAll(found.keySet());
+		if (!cited.isEmpty()) {
+			payees.findByIds(cited).forEach(payee -> found.put(payee.id(), payee));
+		}
+		List<Rule> candidates = new ArrayList<>(candidateRules.findCandidates(Candidates.subjects(txs), found.keySet()));
+		Set<Long> ruleIds = candidates.stream().map(Rule::id).collect(Collectors.toSet());
+		for (long id : also.ruleIds()) {
+			if (!ruleIds.contains(id)) {
+				rules.findById(id).ifPresent(candidates::add);
+			}
+		}
+		Map<Long, Account> chosen = new LinkedHashMap<>();
+		accounts.findSystemAccounts(EnumSet.allOf(SystemAccount.class)).forEach(account -> chosen.put(account.id(), account));
+		Set<Long> accountIds = new LinkedHashSet<>(Candidates.accountIds(candidates, txs));
+		accountIds.addAll(also.accountIds());
+		accountIds.removeAll(chosen.keySet());
+		if (!accountIds.isEmpty()) {
+			accounts.findByIds(accountIds).forEach(account -> chosen.put(account.id(), account));
+		}
+		Set<String> cnpjs = Candidates.cnpjs(found.values(), txs);
+		cnpjs.addAll(Candidates.documents(reported));
+		return Classifier.of(new Payees(found.values()), candidates, chosen.values(),
+				cnpjs.isEmpty() ? Map.of() : companyNames.byCnpj(cnpjs));
 	}
 
 	/**
 	 * Reaplica o cadastro depois de uma mudança nele (ADR-0033, item 3): só as pendentes seguem; as já
-	 * classificadas ficam, mesmo as que vieram do cadastro.
+	 * classificadas ficam, mesmo as que vieram do cadastro. Lê só as pendentes, em lotes (#558, etapa 5).
 	 *
 	 * @return os ids das transações que mudaram
 	 */
 	public Set<Long> reapply() {
-		Classifier classifier = classifier();
-		return save(transactions.findAll(), classifier::reapply);
+		return reapply(BATCH);
+	}
+
+	public Set<Long> reapply(int batch) {
+		Set<Long> changed = new HashSet<>();
+		inBatches(transactions::findPendingBatch, batch, lot -> changed.addAll(save(lot, classifierFor(lot)::reapply)));
+		return changed;
 	}
 
 	/**
 	 * Reaplica o cadastro em todas as transações que o seguem (pendentes, {@code RULE} e {@code AUTO}); a
 	 * que perde o motivo volta a pendente. Só para o cadastro que nasce inteiro depois das transações (a
-	 * demonstração, a migração do app antigo).
+	 * demonstração, a migração do app antigo). Em lotes.
 	 *
 	 * @return os ids das transações que mudaram
 	 */
 	public Set<Long> reapplyAll() {
-		Classifier classifier = classifier();
-		return save(transactions.findAll(), classifier::apply);
+		return reapplyAll(BATCH);
 	}
 
-	/** Os favorecidos de agora. */
-	public Payees payees() {
-		return payees.payees();
+	public Set<Long> reapplyAll(int batch) {
+		Set<Long> changed = new HashSet<>();
+		inBatches(transactions::findBatch, batch, lot -> changed.addAll(save(lot, classifierFor(lot)::apply)));
+		return changed;
+	}
+
+	/** Um lote: as transações de id maior que o primeiro argumento, por id, até o segundo. */
+	@FunctionalInterface
+	public interface Batches {
+		List<Transaction> after(long afterId, int limit);
+	}
+
+	/**
+	 * Passa por todas as transações que {@code batches} dá, um lote de até {@code batch} por vez (#558, etapa 5): a
+	 * memória fica a de um lote, e o seguinte começa depois do maior id do anterior.
+	 */
+	public static void inBatches(Batches batches, int batch, Consumer<List<Transaction>> work) {
+		if (batch < 1) {
+			throw new IllegalArgumentException("O lote tem ao menos uma transação");
+		}
+		long after = Long.MIN_VALUE;
+		while (true) {
+			List<Transaction> lot = batches.after(after, batch);
+			if (lot.isEmpty()) {
+				return;
+			}
+			work.accept(lot);
+			after = lot.getLast().id();
+		}
 	}
 
 	private Set<Long> save(List<Transaction> txs, UnaryOperator<Transaction> classify) {
@@ -107,7 +202,8 @@ public class Reclassifier {
 
 	/**
 	 * Classifica as transações que acabaram de chegar: a devolução marcada junta com a saída que ela
-	 * anula; as demais pendentes passam pelo cadastro.
+	 * anula; as demais pendentes passam pelo cadastro. A saída de cada devolução é procurada só entre as de mesmo
+	 * valor na mesma conta ({@link TransactionRepository#findByFact}).
 	 *
 	 * @return os ids das transações que mudaram (as absorvidas não estão mais lá)
 	 */
@@ -115,12 +211,21 @@ public class Reclassifier {
 		if (arrivedIds.isEmpty()) {
 			return Set.of();
 		}
-		Classifier classifier = classifier();
-		List<Transaction> all = transactions.findAll();
-		List<Transaction> arrived = all.stream().filter(tx -> arrivedIds.contains(tx.id())).toList();
+		List<Transaction> arrived = transactions.findByIds(arrivedIds);
+		Map<Long, Transaction> candidates = new LinkedHashMap<>();
+		arrived.forEach(tx -> candidates.put(tx.id(), tx));
+		for (Transaction tx : arrived) {
+			Optional<Entry> back = Classifier.theFact(tx)
+				.filter(fact -> fact.channel() == Channel.REVERSAL && fact.amount().signum() > 0);
+			if (back.isPresent() && tx.isPending()) {
+				transactions.findByFact(back.get().account().id(), back.get().amount().negate(), back.get().postedOn())
+					.forEach(original -> candidates.putIfAbsent(original.id(), original));
+			}
+		}
+		Classifier classifier = classifierFor(candidates.values());
 		Set<Long> changed = new HashSet<>();
 		Set<Long> joined = new HashSet<>();
-		for (RefundPair pair : RefundPairs.find(arrived, all, classifier)) {
+		for (RefundPair pair : RefundPairs.find(arrived, candidates.values(), classifier)) {
 			Transaction reversal = pair.joined(accounts.findSystem(SystemAccount.SUSPENSE));
 			transactions.saveAll(List.of(reversal), List.of(pair.original().id()));
 			changed.add(reversal.id());
@@ -131,41 +236,67 @@ public class Reclassifier {
 		return changed;
 	}
 
-	/** Grava a resolução das transações, se mudou (todas, com {@code ids} nulo). */
+	/** Grava a resolução das transações, se mudou (todas, com {@code ids} nulo), em lotes. */
 	public void refreshResolutions(Collection<Long> ids) {
-		if (ids != null && ids.isEmpty()) {
-			return;
-		}
-		Classifier classifier = classifier();
+		refreshResolutions(ids, BATCH);
+	}
+
+	public void refreshResolutions(Collection<Long> ids, int batch) {
 		if (ids == null) {
-			Map<Long, Resolution> stored = resolutions.findAll();
-			for (Transaction tx : transactions.findAll()) {
-				save(tx, classifier.resolve(tx), stored.get(tx.id()));
-			}
+			inBatches(transactions::findBatch, batch, this::refresh);
 			return;
 		}
-		for (long id : ids) {
-			transactions.findById(id).ifPresent(tx -> save(tx, classifier.resolve(tx), resolutions.find(id).orElse(null)));
+		for (List<Long> chunk : chunks(ids, batch)) {
+			refresh(transactions.findByIds(chunk));
 		}
 	}
 
 	/**
 	 * Refaz a resolução das transações cujo favorecido tem o CNPJ ou cuja contraparte informa esse documento: a
-	 * resposta da consulta passou a dar nome a elas (ADR-0046, item 3).
+	 * resposta da consulta passou a dar nome a elas (ADR-0046, item 3). O banco acha as candidatas
+	 * ({@link ResolutionRepository#transactionsOfDocument}); o classificador decide.
 	 */
 	public void refreshResolutionsOfCnpj(String cnpj) {
-		Classifier classifier = classifier();
 		PayeeIdentifier document = PayeeIdentifier.document(cnpj);
-		List<Long> ids = transactions.findAll()
-			.stream()
-			.filter(tx -> !tx.facts().isEmpty())
-			.filter(tx -> classifier.payeeOf(tx).map(p -> p.identifiers().contains(document)).orElse(false)
-					|| document.value().equals(PayeeIdentifier.normalizedDocument(
-							tx.facts().getFirst().counterparty() == null ? null
-									: tx.facts().getFirst().counterparty().document())))
-			.map(Transaction::id)
-			.toList();
-		refreshResolutions(ids);
+		List<Long> owners = payees.findOwners(List.of(document)).stream().map(Payee::id).toList();
+		for (List<Long> chunk : chunks(resolutions.transactionsOfDocument(document.value(), owners), BATCH)) {
+			List<Transaction> lot = transactions.findByIds(chunk);
+			Classifier classifier = classifierFor(lot);
+			refresh(lot.stream()
+				.filter(tx -> !tx.facts().isEmpty())
+				.filter(tx -> classifier.payeeOf(tx).map(p -> p.identifiers().contains(document)).orElse(false)
+						|| document.value().equals(PayeeIdentifier.normalizedDocument(
+								tx.facts().getFirst().counterparty() == null ? null
+										: tx.facts().getFirst().counterparty().document())))
+				.toList(), classifier);
+		}
+	}
+
+	private void refresh(List<Transaction> lot) {
+		refresh(lot, lot.isEmpty() ? null : classifierFor(lot));
+	}
+
+	/** Grava a resolução de cada uma, se mudou: as gravadas lidas pelos ids do lote. */
+	private void refresh(List<Transaction> lot, Classifier classifier) {
+		if (lot.isEmpty()) {
+			return;
+		}
+		Map<Long, Resolution> stored = resolutions.findByTransactions(lot.stream().map(Transaction::id).toList());
+		for (Transaction tx : lot) {
+			save(tx, classifier.resolve(tx), stored.get(tx.id()));
+		}
+	}
+
+	private static List<List<Long>> chunks(Collection<Long> ids, int size) {
+		if (size < 1) {
+			throw new IllegalArgumentException("O lote tem ao menos uma transação");
+		}
+		List<Long> all = List.copyOf(new LinkedHashSet<>(ids));
+		List<List<Long>> chunks = new ArrayList<>();
+		for (int from = 0; from < all.size(); from += size) {
+			chunks.add(all.subList(from, Math.min(all.size(), from + size)));
+		}
+		return chunks;
 	}
 
 	private void save(Transaction tx, Resolution resolution, Resolution stored) {
@@ -174,18 +305,18 @@ public class Reclassifier {
 		}
 	}
 
-	/** A resolução gravada de cada transação (lidas de uma vez); calculada na hora se ainda não há. */
+	/** A resolução gravada de cada transação (lidas pelos ids delas); calculada na hora se ainda não há. */
 	public Map<Long, Resolution> resolutionsOf(Collection<Transaction> txs) {
-		Map<Long, Resolution> stored = resolutions.findAll();
-		Classifier classifier = null;
+		if (txs.isEmpty()) {
+			return new HashMap<>();
+		}
+		Map<Long, Resolution> stored = resolutions.findByTransactions(txs.stream().map(Transaction::id).toList());
+		List<Transaction> missing = txs.stream().filter(tx -> !stored.containsKey(tx.id())).toList();
+		Classifier classifier = missing.isEmpty() ? null : classifierFor(missing);
 		Map<Long, Resolution> result = new HashMap<>();
 		for (Transaction tx : txs) {
 			Resolution resolution = stored.get(tx.id());
-			if (resolution == null) {
-				classifier = classifier == null ? classifier() : classifier;
-				resolution = classifier.resolve(tx);
-			}
-			result.put(tx.id(), resolution);
+			result.put(tx.id(), resolution != null ? resolution : classifier.resolve(tx));
 		}
 		return result;
 	}
@@ -193,7 +324,7 @@ public class Reclassifier {
 	/** A resolução gravada da transação; calculada na hora se ainda não há. */
 	public Resolution resolutionOf(Transaction tx) {
 		Optional<Resolution> stored = resolutions.find(tx.id());
-		return stored.orElseGet(() -> classifier().resolve(tx));
+		return stored.orElseGet(() -> classifierFor(List.of(tx)).resolve(tx));
 	}
 
 }

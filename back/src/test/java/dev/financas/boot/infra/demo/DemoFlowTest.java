@@ -3,19 +3,42 @@ package dev.financas.boot.infra.demo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import tools.jackson.databind.JsonNode;
 
 import dev.financas.boot.domain.demo.DemoLife;
 import dev.financas.boot.domain.demo.DemoLife.Phase;
+import dev.financas.classification.application.Reclassifier;
+import dev.financas.classification.application.suggestion.DismissalRepository;
+import dev.financas.classification.domain.classifier.Classifier;
+import dev.financas.classification.domain.suggestion.JoinSuggestions;
+import dev.financas.classification.domain.suggestion.RuleSuggestions;
+import dev.financas.ledger.application.transaction.TransactionRepository;
+import dev.financas.ledger.domain.transaction.Transaction;
 
 /** O que a demonstração mostra depois de semeada, e o "Sincronizar agora" (ADR-0024, item 3). */
 class DemoFlowTest extends DemoFlowBase {
+
+	@Autowired
+	private TransactionRepository transactions;
+
+	@Autowired
+	private Reclassifier reclassifier;
+
+	@Autowired
+	private DismissalRepository dismissals;
+
+	@Autowired
+	private Clock clock;
 
 	@Test
 	@Order(1)
@@ -114,8 +137,8 @@ class DemoFlowTest extends DemoFlowBase {
 		List<String> causes = list(get("/api/history").get("changeSets")).stream().map(changeSet -> changeSet.get("cause").asString()).toList();
 		assertThat(causes).contains("SYNC", "DEMO", "TRANSACTION");
 		assertThat(changeSetOf("DEMO").get("summary").asString()).isEqualTo("Dados da demonstração");
-		assertThat(get("/api/rules")).hasSizeGreaterThanOrEqualTo(5);
-		assertThat(get("/api/payees")).hasSizeGreaterThan(20);
+		assertThat(get("/api/rules").get("total").asInt()).isGreaterThanOrEqualTo(5);
+		assertThat(get("/api/payees?limit=200").get("total").asInt()).isGreaterThan(20);
 	}
 
 	@Test
@@ -141,7 +164,7 @@ class DemoFlowTest extends DemoFlowBase {
 	@Test
 	@Order(6)
 	void theBakeryMovedByHandHasNoBaseForARuleSoItDoesNotAskForOne() {
-		JsonNode bakery = list(get("/api/payees")).stream()
+		JsonNode bakery = list(get("/api/payees?limit=200")).stream()
 			.filter(payee -> payee.get("name").asString().contains("Trigo Bom"))
 			.findFirst()
 			.orElseThrow();
@@ -152,8 +175,9 @@ class DemoFlowTest extends DemoFlowBase {
 	@Test
 	@Order(6)
 	void theReviewProposesARuleForTheCafeteriaVisitLeftInTheQueue() {
-		JsonNode visit = get("/api/review").get("pending")
-			.valueStream()
+		YearMonth now = YearMonth.from(LocalDate.now(clock));
+		JsonNode visit = java.util.stream.Stream.of(now, now.minusMonths(1), now.minusMonths(2))
+			.flatMap(month -> get("/api/review?month=" + month).get("pending").valueStream())
 			.filter(item -> item.get("transaction").toString().contains("GRAO DOURADO"))
 			.findFirst()
 			.orElseThrow();
@@ -166,6 +190,37 @@ class DemoFlowTest extends DemoFlowBase {
 		assertThat(suggestion.get("command").get("accountId").isNull()).as("os 3 cafés dão a categoria").isFalse();
 		assertThat(suggestion.get("command").get("rule").get("amountMin").decimalValue()).isEqualByComparingTo("8.50");
 		assertThat(suggestion.get("command").get("rule").get("amountMax").decimalValue()).isEqualByComparingTo("9.00");
+	}
+
+	@Test
+	@Order(6)
+	void theSuggestionsOfEachTransactionAndTheJoinsAreTheOnesOfTheWholeHistory() {
+		// a referência: o domínio sobre o histórico inteiro e todos os descartes, como era antes da #558, etapa 4
+		List<Transaction> all = transactions.findAll();
+		Classifier classifier = reclassifier.classifierFor(all);
+		LocalDate today = LocalDate.now(clock);
+		Set<String> dismissedRules = dismissals.findAll(DismissalRepository.Kind.RULE);
+		int withSuggestion = 0;
+		for (Transaction tx : all) {
+			List<String> expected = RuleSuggestions.forTransaction(tx, all, classifier, dismissedRules, today)
+				.stream()
+				.map(s -> s.kind() + " " + s.signature())
+				.toList();
+			List<String> found = list(get("/api/rules/suggestions?transactionId={id}", tx.id())).stream()
+				.map(s -> s.get("kind").asString() + " " + s.get("signature").asString())
+				.toList();
+			assertThat(found).as("as sugestões da transação %d", tx.id()).isEqualTo(expected);
+			withSuggestion += found.isEmpty() ? 0 : 1;
+		}
+		assertThat(withSuggestion).as("a demonstração tem sugestões de regra").isPositive();
+
+		List<String> joins = JoinSuggestions
+			.find(all, classifier, dismissals.findAll(DismissalRepository.Kind.JOIN))
+			.stream()
+			.map(JoinSuggestions.JoinSuggestion::signature)
+			.toList();
+		assertThat(list(get("/api/join-suggestions")).stream().map(j -> j.get("signature").asString()).toList())
+			.isEqualTo(joins);
 	}
 
 	@Test

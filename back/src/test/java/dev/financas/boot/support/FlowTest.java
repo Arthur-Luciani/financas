@@ -8,7 +8,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.io.TempDir;
@@ -147,7 +146,8 @@ public abstract class FlowTest {
 			.toList();
 		SensorReport.instance().report(RepeatedStatementSensor.NAME, repeated);
 		SensorReport.instance().report(QueryPlanSensor.NAME, plans);
-		SensorReport.failIfNeeded(SensorMode.CURRENT, Stream.concat(repeated.stream(), plans.stream()).toList());
+		SensorReport.failIfNeeded(SensorMode.REPEATED, repeated);
+		SensorReport.failIfNeeded(SensorMode.PLAN, plans);
 	}
 
 	/** O arquivo do banco desta classe de teste. */

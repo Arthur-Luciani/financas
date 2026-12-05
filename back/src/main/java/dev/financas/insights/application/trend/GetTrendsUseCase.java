@@ -64,7 +64,7 @@ public class GetTrendsUseCase {
 			String payee = resolution.payeeName() != null ? resolution.payeeName() : resolution.name();
 			payees.put(id, new PayeeKey(resolution.payeeId(), payee));
 		});
-		List<Account> chart = accounts.findAll();
+		List<Account> chart = accounts.findByIds(MonthSummary.accountIds(txs));
 		Map<YearMonth, List<Transaction>> byMonth = new HashMap<>();
 		txs.forEach(tx -> byMonth.computeIfAbsent(YearMonth.from(tx.date()), month -> new ArrayList<>()).add(tx));
 		Map<YearMonth, MonthSummary> summaries = new HashMap<>();

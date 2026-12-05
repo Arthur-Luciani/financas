@@ -62,7 +62,7 @@ class SourcesPersistenceTest {
 		assertThat(saved.id()).isNotNull();
 		assertThat(saved).isEqualTo(connection.withId(saved.id()));
 		assertThat(connections.findByExternalId(SourceKind.PLUGGY, "item-1")).contains(saved);
-		assertThat(connections.findAll()).containsExactly(saved);
+		assertThat(connections.findPage(0, 10)).containsExactly(saved);
 	}
 
 	@Test

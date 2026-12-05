@@ -5,6 +5,7 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
@@ -61,12 +62,12 @@ public class GetRecurringUseCase {
 		YearMonth reference = period != null ? period : covered.last().orElse(YearMonth.from(coverage.today()));
 		List<YearMonth> window = RecurringOverview.window(reference, covered);
 		if (window.isEmpty()) {
-			return RecurringOverview.of(reference, window, List.of(), dismissals.findAll(), Money.ZERO);
+			return RecurringOverview.of(reference, window, List.of(), Set.of(), Money.ZERO);
 		}
 		List<Transaction> txs = transactions.findByPeriod(window.getFirst().atDay(1), window.getLast().atEndOfMonth(),
 				null);
 		Map<Long, String> nameOf = names.of(txs);
-		Classifier classifier = reclassifier.classifier();
+		Classifier classifier = reclassifier.classifierFor(txs);
 		List<RecurringCandidate> candidates = new ArrayList<>();
 		for (Transaction tx : txs) {
 			RecurringCandidate.of(tx, classifier.groupKeyOf(tx), MonthSummary.nameOf(tx, nameOf))
@@ -74,8 +75,9 @@ public class GetRecurringUseCase {
 		}
 		List<Transaction> inReference = txs.stream().filter(tx -> YearMonth.from(tx.date()).equals(reference)).toList();
 		BigDecimal dailySpent = covered.hasData(reference)
-				? MonthSummary.of(reference, inReference, accounts.findAll(), nameOf).spent().dayToDay() : Money.ZERO;
-		return RecurringOverview.of(reference, window, candidates, dismissals.findAll(), dailySpent);
+				? MonthSummary.of(reference, inReference, accounts.findByIds(MonthSummary.accountIds(inReference)), nameOf).spent().dayToDay() : Money.ZERO;
+		return RecurringOverview.of(reference, window, candidates,
+				dismissals.findAmong(candidates.stream().map(RecurringCandidate::groupKey).toList()), dailySpent);
 	}
 
 	/** "Não é recorrente": o grupo sai da lista (e volta com {@link #restore}). */

@@ -1,12 +1,14 @@
 package dev.financas.history.application;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
+import dev.financas.history.domain.AggregateChange;
 import dev.financas.history.domain.AggregateKey;
 import dev.financas.history.domain.ChangeCause;
 import dev.financas.history.domain.OpenChangeSet;
@@ -92,6 +94,15 @@ public class ChangeRecorder {
 	/** O id da alteração gravada pela última ação desta thread; nulo se ela não mudou nada. */
 	public Long lastChangeSetId() {
 		return lastChangeSetId.get();
+	}
+
+	/**
+	 * As mudanças anotadas até agora na alteração aberta desta thread (o primeiro antes e o último depois de cada
+	 * agregado); nenhuma fora de uma alteração.
+	 */
+	public List<AggregateChange> openChanges() {
+		OpenChangeSet open = current.get();
+		return open == null ? List.of() : open.changes();
 	}
 
 	/** O texto da alteração aberta para a tela; a última descrição vale. */

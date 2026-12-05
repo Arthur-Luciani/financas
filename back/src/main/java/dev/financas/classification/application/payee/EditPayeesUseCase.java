@@ -9,8 +9,9 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.financas.classification.application.tally.CounterpartyTally;
+import dev.financas.classification.application.tally.TallyRepository;
 import dev.financas.classification.application.rule.RuleRepository;
-import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
@@ -47,13 +48,16 @@ public class EditPayeesUseCase {
 
 	private final ChangeRecorder recorder;
 
+	private final TallyRepository tallies;
+
 	public EditPayeesUseCase(PayeeRepository payees, RuleRepository rules, AccountRepository accounts,
-			TransactionRepository transactions, ChangeRecorder recorder) {
+			TransactionRepository transactions, ChangeRecorder recorder, TallyRepository tallies) {
 		this.payees = payees;
 		this.rules = rules;
 		this.accounts = accounts;
 		this.transactions = transactions;
 		this.recorder = recorder;
+		this.tallies = tallies;
 	}
 
 	/**
@@ -74,7 +78,7 @@ public class EditPayeesUseCase {
 	public Recorded<Payee> createForName(String name) {
 		return recorder.recorded(ChangeCause.PAYEES, () -> {
 			PayeeIdentifier identifier = PayeeIdentifier.name(name);
-			Payee payee = payees.payees()
+			Payee payee = payees.owning(List.of(identifier))
 				.owner(identifier)
 				.orElseGet(() -> payees.save(Payee.createFor(identifier)));
 			recorder.describe("Favorecido: " + payee.label());
@@ -111,7 +115,7 @@ public class EditPayeesUseCase {
 
 	/** Quando o que o favorecido decide mudou pela última vez: ele mesmo ou a regra dele; nulo se nunca. */
 	public Instant updatedAt(Payee payee) {
-		return later(payee, PayeeRules.lastChange(rules.findAll(), payee.id()).orElse(null));
+		return later(payee, PayeeRules.lastChange(rules.findByPayee(payee.id()), payee.id()).orElse(null));
 	}
 
 	/** O mais recente entre a mudança do favorecido e a de {@code ruleChange}. */
@@ -131,7 +135,7 @@ public class EditPayeesUseCase {
 	public Rule alwaysTo(Payee payee, Optional<Rule> deciding, long accountId) {
 		requireServes(payee, accounts.findExisting(accountId));
 		if (deciding.isEmpty()) {
-			return rules.save(PayeeRules.rule(payee.id(), null, accountId).withPriority(nextPriority(rules.findAll())));
+			return rules.save(PayeeRules.rule(payee.id(), null, accountId).withPriority(nextPriority()));
 		}
 		Rule rule = deciding.get();
 		return rule.then().counterAccountId() == accountId ? rule
@@ -144,19 +148,18 @@ public class EditPayeesUseCase {
 	 */
 	public void alwaysIn(Payee payee, long accountId) {
 		requireServes(payee, accounts.findExisting(accountId));
-		List<Rule> all = rules.findAll();
-		boolean has = PayeeRules.of(all, payee.id())
+		boolean has = PayeeRules.of(rules.findByPayee(payee.id()), payee.id())
 			.stream()
 			.anyMatch(rule -> rule.when().direction() == Direction.IN
 					&& Objects.equals(rule.then().counterAccountId(), accountId));
 		if (!has) {
-			rules.save(PayeeRules.rule(payee.id(), Direction.IN, accountId).withPriority(nextPriority(all)));
+			rules.save(PayeeRules.rule(payee.id(), Direction.IN, accountId).withPriority(nextPriority()));
 		}
 	}
 
 	/** Abaixo de todas as regras (a nova entra no fim do desempate manual). */
-	private static int nextPriority(Collection<Rule> all) {
-		return all.stream().mapToInt(Rule::priority).max().orElse(0) + 1;
+	private int nextPriority() {
+		return rules.maxPriority().orElse(0) + 1;
 	}
 
 	/**
@@ -170,18 +173,18 @@ public class EditPayeesUseCase {
 		if (account.archived()) {
 			throw new IllegalStateException("\"" + account.name() + "\" está arquivada");
 		}
-		if (!account.isCategory() && factAccountIds(transactionsOf(payee)).contains(account.id())) {
+		if (!account.isCategory() && factAccountIdsOf(payee).contains(account.id())) {
 			throw new IllegalArgumentException("\"" + account.name() + "\" é a conta das transações de " + payee.label()
 					+ ": uma regra do favorecido para ela seria uma transferência para ela mesma");
 		}
 	}
 
 	private void requireRulesServe(Payee payee) {
-		List<Rule> mine = PayeeRules.of(rules.findAll(), payee.id());
+		List<Rule> mine = PayeeRules.of(rules.findByPayee(payee.id()), payee.id());
 		if (mine.isEmpty()) {
 			return;
 		}
-		List<Long> facts = factAccountIds(transactionsOf(payee));
+		List<Long> facts = factAccountIdsOf(payee);
 		for (Rule rule : mine) {
 			Account account = accounts.findExisting(rule.then().counterAccountId());
 			if (!account.isCategory() && facts.contains(account.id())) {
@@ -193,26 +196,19 @@ public class EditPayeesUseCase {
 
 	/**
 	 * As contas onde estão os fatos das transações do favorecido (as de um fato só, que são as que a
-	 * conta de um favorecido classifica): nenhuma delas serve de destino dele.
+	 * conta de um favorecido classifica): nenhuma delas serve de destino dele. Cadastrado ou ainda um rascunho (pelos
+	 * identificadores), pelos grupos da contraparte agregados no banco (#558, etapa 3): o favorecido de cada grupo sai
+	 * da contraparte dele, a mesma em todas as transações do grupo.
 	 */
-	static List<Long> factAccountIds(Collection<Transaction> ofThePayee) {
-		return ofThePayee.stream()
-			.flatMap(tx -> Classifier.theFact(tx).stream())
-			.map(fact -> fact.account().id())
-			.distinct()
-			.sorted()
-			.toList();
-	}
-
-	/** As transações do favorecido, cadastrado ou ainda um rascunho (pelos identificadores). */
-	private List<Transaction> transactionsOf(Payee payee) {
-		Payees all = payees.payees();
-		return transactions.findAll()
+	private List<Long> factAccountIdsOf(Payee payee) {
+		List<CounterpartyTally> groups = tallies.byCounterparty();
+		Payees all = payees.owning(groups.stream().flatMap(tally -> PayeeIdentifier.of(tally.counterparty()).stream()).toList());
+		return CounterpartyTally.factAccountIds(groups
 			.stream()
-			.filter(tx -> all.resolveOrDraft(tx.facts().getFirst().counterparty())
+			.filter(tally -> all.resolveOrDraft(tally.counterparty())
 				.filter(p -> p.identifiers().equals(payee.identifiers()))
 				.isPresent())
-			.toList();
+			.toList());
 	}
 
 	/** Junta o outro favorecido neste: os identificadores e as regras dele passam para este (a regra do favorecido
@@ -226,11 +222,8 @@ public class EditPayeesUseCase {
 			Payee payee = payees.findExisting(id);
 			Payee other = payees.findExisting(otherId);
 			recorder.describe("Juntar " + other.label() + " em " + payee.label());
-			List<Rule> kept = PayeeRules.of(rules.findAll(), id);
-			for (Rule rule : rules.findAll()) {
-				if (!Objects.equals(rule.when().payeeId(), otherId)) {
-					continue;
-				}
+			List<Rule> kept = PayeeRules.of(rules.findByPayee(id), id);
+			for (Rule rule : rules.findByPayee(otherId)) {
 				// a regra do favorecido do absorvido sai se o que fica já tem uma que cobre a mesma direção
 				if (PayeeRules.isOf(rule, otherId) && covers(kept, rule.when().direction())) {
 					rules.delete(rule.id());
@@ -255,7 +248,7 @@ public class EditPayeesUseCase {
 		return recorder.recorded(ChangeCause.PAYEES, () -> {
 			Payee payee = payees.findExisting(id);
 			PayeeIdentifier identifier = PayeeIdentifier.name(name);
-			payees.payees().requireAvailable(identifier, id);
+			payees.owning(List.of(identifier)).requireAvailable(identifier, id);
 			recorder.describe("Juntar " + identifier.value() + " em " + payee.label());
 			return save(payee.withIdentifier(identifier));
 		});
@@ -280,7 +273,7 @@ public class EditPayeesUseCase {
 	 */
 	public Payee ensureFor(Transaction tx) {
 		ReportedCounterparty reported = tx.facts().getFirst().counterparty();
-		Payee payee = payees.payees()
+		Payee payee = payees.owning(PayeeIdentifier.of(reported))
 			.resolveOrDraft(reported)
 			.orElseThrow(() -> new IllegalArgumentException("Esta transação não tem contraparte para virar favorecido"));
 		return payee.id() != null ? payee : payees.save(payee);

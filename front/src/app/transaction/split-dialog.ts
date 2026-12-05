@@ -3,8 +3,8 @@ import { Component, computed, effect, untracked, inject, input, output, signal }
 import { AccountStore } from '../ledger/account-store';
 import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
-import { SplitBillResult, Transaction } from '../api/types';
-import { receivableAccounts } from '../ledger/accounts';
+import { LedgerApi } from '../api/ledger-api';
+import { Account, SplitBillResult, Transaction } from '../api/types';
 import { SplitLine, shares } from '../ledger/split';
 import { counters, facts } from '../ledger/transactions';
 import { comboKey } from '../shared/combobox';
@@ -46,6 +46,7 @@ let nextLine = 1;
 export class SplitDialog {
   private readonly classification = inject(ClassificationApi);
   protected readonly accounts = inject(AccountStore);
+  private readonly ledger = inject(LedgerApi);
 
   readonly transaction = input.required<Transaction>();
   readonly phone = input(false);
@@ -72,7 +73,7 @@ export class SplitDialog {
   );
 
   /** As contas a receber que já existem, para a lista de nomes. */
-  private readonly known = computed(() => receivableAccounts(this.accounts.all()));
+  private readonly known = signal<Account[]>([]);
 
   /** O que falta (positivo) ou sobra (negativo) para fechar; hoje só sobra, pois a parte do usuário é o resto. */
   protected readonly gap = computed(() => Math.min(this.result().mine, 0));
@@ -106,17 +107,23 @@ export class SplitDialog {
   protected readonly canSave = computed(() => !this.problem() && !this.saving());
 
   constructor() {
-    this.accounts.ensureLoaded();
     this.classification.payees().subscribe({
       next: (list) => this.payees.set(payeeOptionsOf(list)),
       error: () => this.payees.set([]),
     });
-    // as contas dão o nome do devedor ao reabrir uma dividida: começa quando o cadastro chega, uma vez
+    this.ledger.receivableAccounts().subscribe({
+      next: (list) => this.known.set([...list].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))),
+      error: () => this.known.set([]),
+    });
+    // as contas dão o nome do devedor ao reabrir uma dividida: começa quando elas chegam, uma vez
     let started = false;
     effect(() => {
-      if (!started && this.accounts.all().length > 0) {
+      if (!started) {
         started = true;
-        untracked(() => this.start());
+        const owed = counters(this.transaction())
+          .filter((e) => e.accountType === 'RECEIVABLE')
+          .map((e) => e.accountId);
+        untracked(() => this.accounts.load(owed).subscribe(() => this.start()));
       }
     });
   }

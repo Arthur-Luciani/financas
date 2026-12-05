@@ -119,7 +119,8 @@ abstract class DemoFlowBase {
 	}
 
 	static List<JsonNode> list(JsonNode array) {
-		return StreamSupport.stream(array.spliterator(), false).toList();
+		// as listas de Favorecidos e Regras vêm em página: os itens (#558, etapa 7)
+		return StreamSupport.stream((array.has("items") ? array.get("items") : array).spliterator(), false).toList();
 	}
 
 	JsonNode get(String uri, Object... variables) {

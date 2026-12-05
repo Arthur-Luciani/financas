@@ -273,7 +273,7 @@
       As regras em ordem, cada uma lida como frase (QUANDO … ENTÃO …), com quantas transações a seguem; subir, descer, ligar e desligar.
       Clicar na frase pede o diálogo de regra, que quem hospeda a lista abre.
     </p>
-    <div class="card list"><app-rule-list [rules]="demoRules" [order]="demoRuleOrder" [reorderable]="false" /></div>
+    <div class="card list"><app-rule-list [rules]="demoRules" scope="ALL" [total]="2" [reorderable]="false" /></div>
   </section>
 
   <section>
