@@ -7,7 +7,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.1.2</version>
+		<version>4.2.0</version>
 		<relativePath/>
 	</parent>
 
@@ -23,17 +23,17 @@
 		<skipTests>false</skipTests>
 		<java.version>25</java.version>
 		<sqlite-jdbc.version>3.54.1.0</sqlite-jdbc.version>
-		<flyway.version>13.12.1</flyway.version>
+		<flyway.version>13.13.0</flyway.version>
 		<frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
 		<jqwik.version>1.10.2</jqwik.version>
 		<archunit.version>1.5.1</archunit.version>
-		<springdoc.version>3.2.0</springdoc.version>
-		<errorprone.version>2.52.0</errorprone.version>
+		<springdoc.version>3.2.1</springdoc.version>
+		<errorprone.version>2.53.0</errorprone.version>
 		<pitest.version>1.30.2</pitest.version>
 		<pitest-junit5.version>1.2.3</pitest-junit5.version>
 		<angus.version>2.0.5</angus.version>
 		<jsoup.version>1.24.1</jsoup.version>
-		<modulith.version>2.1.2</modulith.version>
+		<modulith.version>2.2.0</modulith.version>
 		<!-- grupos de teste que o mvn install não roda: o de conexão de verdade (brasilapi.yml o liga) -->
 		<teste.grupos.excluidos>externo</teste.grupos.excluidos>
 		<frontend.dir>${project.basedir}/../front</frontend.dir>
