@@ -69,13 +69,7 @@
             <option value="STARTS_WITH" [selected]="f.payeeOp === 'STARTS_WITH'">nome começa com</option>
           </select>
           @if (f.payeeOp === 'payee') {
-          <app-payee-picker
-            class="grow"
-            [options]="payees()"
-            [value]="f.payeeId"
-            [touch]="touch()"
-            (valueChange)="patch({ payeeId: $event })"
-          />
+          <app-payee-picker class="grow" [value]="f.payeeId" [touch]="touch()" (valueChange)="patch({ payeeId: $event })" />
           } @else if (f.payeeOp !== 'any' && f.payeeOp !== 'this') {
           <input
             class="input small grow"

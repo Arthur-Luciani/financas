@@ -12,7 +12,8 @@ import { formatBrl } from '../shared/format';
 import { CategoryPicker } from '../shared/ui/category-picker';
 import { Dialog } from '../shared/ui/dialog';
 import { Money } from '../shared/ui/money';
-import { PayeeOption, PayeePicker, payeeOptionsOf } from '../shared/ui/payee-picker';
+import { PayeeOptionsStore } from '../shared/payee-options';
+import { PayeePicker } from '../shared/ui/payee-picker';
 import { normalize } from '../shared/rule-text';
 
 /** Uma linha de devedor no formulário. */
@@ -57,7 +58,7 @@ export class SplitDialog {
   protected readonly category = signal<number | null>(null);
   protected readonly mineParts = signal('1');
   protected readonly lines = signal<Line[]>([]);
-  protected readonly payees = signal<PayeeOption[]>([]);
+  private readonly payees = inject(PayeeOptionsStore);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 
@@ -107,10 +108,8 @@ export class SplitDialog {
   protected readonly canSave = computed(() => !this.problem() && !this.saving());
 
   constructor() {
-    this.classification.payees().subscribe({
-      next: (list) => this.payees.set(payeeOptionsOf(list)),
-      error: () => this.payees.set([]),
-    });
+    // um apelido trocado em Favorecidos não fica velho nos devedores ligados
+    this.payees.refresh();
     this.ledger.receivableAccounts().subscribe({
       next: (list) => this.known.set([...list].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))),
       error: () => this.known.set([]),
@@ -223,7 +222,7 @@ export class SplitDialog {
   }
 
   protected payeeName(id: number): string {
-    return this.payees().find((p) => p.id === id)?.name ?? '';
+    return this.payees.name(id);
   }
 
   protected save(): void {

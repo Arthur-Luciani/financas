@@ -1,38 +1,32 @@
-import { Component, ElementRef, booleanAttribute, computed, input, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, booleanAttribute, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 
-import { PayeeEntry } from '../../api/types';
+import { PayeeOption, PayeeOptions } from '../../api/types';
 import { ComboList, comboKey } from '../combobox';
+import { PayeeOptionsStore } from '../payee-options';
 import { Popover } from './popover';
 import { normalize } from '../rule-text';
 
-/** Um favorecido cadastrado, para a condição "favorecido é". */
-export interface PayeeOption {
-  id: number;
-  name: string;
-  /** quantas transações o favorecido tem (para os mais usados) */
-  count: number;
-  /** o outro nome, quando o mostrado é o apelido */
-  alias: string | null;
-}
-
-/** Uma linha da lista: um favorecido ou o título de uma seção. */
+/** Uma linha da lista: um favorecido, o título de uma seção ou um aviso (nenhum dos dois se escolhe). */
 interface Row {
   key: string;
   id: number | null;
   label: string;
   hint: string;
   heading: boolean;
+  /** o aviso no lugar das linhas ("Buscando…", "Digite para buscar…") */
+  note: boolean;
   selected: boolean;
   active: boolean;
 }
 
-/** Quantos favorecidos a seção "Mais usados" mostra. */
-const MOST_USED = 5;
-
 /**
- * Campo do favorecido cadastrado no card de regra (#345): um botão que abre uma lista ancorada, com busca pelo nome e
- * pelo apelido, os mais usados (pela contagem de transações) em cima e todos de A a Z embaixo. A busca, as teclas e a
- * linha marcada são as do seletor de categoria (`ComboList` e `comboKey`, `shared/combobox.ts`, #476).
+ * Campo do favorecido cadastrado (o card de regra, #345, e o diálogo Dividir): um botão que abre uma lista ancorada.
+ * Sob demanda (#573): sem busca, os mais usados e a dica de buscar entre todos; com busca, os que o servidor acha por
+ * parte do nome ou do apelido (espera o digitar parar; "Buscando…" até a resposta, para o ↵ não escolher um achado
+ * velho). O nome do escolhido vem do cache por id (`PayeeOptionsStore`). A busca, as teclas e a linha marcada são as
+ * do seletor de categoria (`ComboList` e `comboKey`, `shared/combobox.ts`, #476).
  */
 @Component({
   selector: 'app-payee-picker',
@@ -42,11 +36,12 @@ const MOST_USED = 5;
   styleUrl: './payee-picker.css',
 })
 export class PayeePicker {
-  readonly options = input<PayeeOption[]>([]);
   readonly value = input<number | null>(null);
   /** No celular: linhas de 44px. */
   readonly touch = input(false, { transform: booleanAttribute });
   readonly valueChange = output<number>();
+
+  private readonly store = inject(PayeeOptionsStore);
 
   protected readonly isOpen = signal(false);
 
@@ -60,47 +55,76 @@ export class PayeePicker {
   protected readonly query = this.combo.query;
   protected readonly listId = this.combo.id;
 
-  protected readonly selected = computed(() => this.options().find((p) => p.id === this.value()));
+  /** os mais usados, pedidos ao abrir */
+  private readonly top = signal<PayeeOptions | null>(null);
+  /** o que a busca achou no servidor, com o texto a que responde */
+  private readonly found = signal<{ q: string; result: PayeeOptions } | null>(null);
+
+  protected readonly selected = computed(() => this.store.get(this.value()));
+
+  constructor() {
+    // a busca é do servidor: espera o digitar parar e descarta a resposta de um texto que já passou
+    toObservable(computed(() => this.combo.query().trim()))
+      .pipe(
+        debounceTime(120),
+        distinctUntilChanged(),
+        switchMap((q) =>
+          q
+            ? this.store.search(q).pipe(
+                map((result) => ({ q, result })),
+                catchError(() => of({ q, result: { items: [], total: 0 } })),
+              )
+            : of(null),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((r) => this.found.set(r));
+  }
 
   protected readonly rows = computed<Row[]>(() => {
     const value = this.value();
-    const q = normalize(this.query().trim());
+    const raw = this.query().trim();
+    const q = normalize(raw);
     const row = (p: PayeeOption, section: string): Row => ({
       key: `${section}${p.id}`,
       id: p.id,
       label: p.name,
       hint: p.alias && q && !normalize(p.name).includes(q) ? p.alias : countText(p.count),
       heading: false,
-      // nos mais usados a escolha não repete: ela fica marcada só em "Todos"
-      selected: p.id === value && section !== 't',
+      note: false,
+      selected: p.id === value,
       active: false,
     });
-    const heading = (key: string, label: string): Row => ({
+    const heading = (key: string, label: string, note = false): Row => ({
       key,
       id: null,
       label,
       hint: '',
       heading: true,
+      note,
       selected: false,
       active: false,
     });
-    const byCount = (a: PayeeOption, b: PayeeOption): number => b.count - a.count || byName(a, b);
     const rows: Row[] = [];
-    if (q) {
-      const hits = this.options()
-        .filter((p) => normalize(p.name).includes(q) || normalize(p.alias).includes(q))
-        .sort(byCount);
-      rows.push(...hits.map((p) => row(p, 'f')));
-    } else {
-      const top = this.options()
-        .filter((p) => p.count > 0)
-        .sort(byCount)
-        .slice(0, MOST_USED);
-      if (top.length > 0) {
-        rows.push(heading('h-top', 'Mais usados'), ...top.map((p) => row(p, 't')));
-        rows.push(heading('h-all', 'Todos, de A a Z'));
+    if (raw) {
+      const found = this.found();
+      if (found?.q !== raw) {
+        rows.push(heading('searching', 'Buscando…', true));
+      } else {
+        rows.push(...found.result.items.map((p) => row(p, 'f')));
       }
-      rows.push(...[...this.options()].sort(byName).map((p) => row(p, 'a')));
+    } else {
+      const top = this.top();
+      if (top === null) {
+        rows.push(heading('loading', 'Carregando…', true));
+      } else if (top.total > 0) {
+        if (top.items.length > 0) {
+          rows.push(heading('h-top', 'Mais usados'), ...top.items.map((p) => row(p, 't')));
+        }
+        if (top.total > top.items.length) {
+          rows.push(heading('h-more', `Digite para buscar entre os ${top.total} favorecidos`, true));
+        }
+      }
     }
     this.combo.mark(rows);
     return rows;
@@ -117,6 +141,11 @@ export class PayeePicker {
 
   protected open(): void {
     this.combo.setQuery('');
+    this.top.set(null);
+    this.store
+      .mostUsed()
+      .pipe(catchError(() => of({ items: [], total: 0 })))
+      .subscribe((r) => this.top.set(r));
     this.isOpen.set(true);
     setTimeout(() => this.search()?.nativeElement.focus());
   }
@@ -174,17 +203,6 @@ export class PayeePicker {
   }
 }
 
-function byName(a: PayeeOption, b: PayeeOption): number {
-  return a.name.localeCompare(b.name, 'pt-BR');
-}
-
 function countText(n: number): string {
   return n === 1 ? '1 transação' : `${n} transações`;
-}
-
-/** Os favorecidos cadastrados, com o nome que a tela mostra, para a condição "é o cadastrado". */
-export function payeeOptionsOf(list: PayeeEntry[]): PayeeOption[] {
-  return list
-    .filter((p) => p.id !== null)
-    .map((p) => ({ id: p.id!, name: p.nickname ?? p.name, count: p.transactionCount, alias: p.nickname ? p.name : null }));
 }

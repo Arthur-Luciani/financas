@@ -139,6 +139,8 @@ jornada('a lista suspensa do diálogo passa por cima do corpo e do pé, também 
   await campo.click();
   const lista = dialogo.locator('app-payee-picker app-popover').first();
   await lista.waitFor();
+  // os mais usados vêm do servidor ao abrir (#573)
+  await lista.locator('.row').first().waitFor();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
   const caixa = await lista.boundingBox();
   assert.ok(caixa.y + caixa.height <= 600, 'a lista cabe na janela baixa');

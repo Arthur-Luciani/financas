@@ -14,7 +14,7 @@ import { Dialog } from '../shared/ui/dialog';
 import { Money } from '../shared/ui/money';
 import { reportedName } from '../shared/payee';
 import { outcomeNotice } from '../shared/learned';
-import { PayeeOption, payeeOptionsOf } from '../shared/ui/payee-picker';
+import { PayeeOptionsStore } from '../shared/payee-options';
 import { editKey } from '../shared/keys';
 import { RuleDraftChange, RuleEditor } from './rule-editor';
 import { RuleDialogStore } from '../shared/rule-dialog-store';
@@ -144,9 +144,10 @@ export class RuleDialog {
   protected readonly standalone = computed(() => this.store.request()?.transactionId === null);
   /** a regra existente aberta sem transação */
   protected readonly entry = computed(() => this.store.request()?.entry ?? null);
-  protected readonly payeeLabel = signal<string | null>(null);
+  private readonly payees = inject(PayeeOptionsStore);
+  /** o favorecido da regra aberta sem transação, pelo id (o cache dos favorecidos) */
+  protected readonly payeeLabel = computed(() => this.payees.name(this.entry()?.rule.payeeId) || null);
   protected readonly seed = signal<RuleForm | null>(null);
-  protected readonly payees = signal<PayeeOption[]>([]);
   /** o último rascunho válido do card; null enquanto a regra está incompleta */
   protected readonly draft = signal<RuleDraftChange | null>(null);
   protected readonly saving = signal(false);
@@ -204,29 +205,18 @@ export class RuleDialog {
       if (request === null) {
         return;
       }
+      // um apelido trocado em Favorecidos não fica velho no seletor
+      untracked(() => this.payees.refresh());
       const subs = new Subscription();
       const transactionId = request.transactionId;
       if (transactionId === null) {
-        subs.add(
-          this.classification.payees().subscribe({
-            next: (payees) => {
-              const options = payeeOptionsOf(payees);
-              const payeeId = request.entry?.rule.payeeId ?? null;
-              this.payees.set(options);
-              this.payeeLabel.set(options.find((p) => p.id === payeeId)?.name ?? null);
-              this.seed.set(request.entry ? formOf(request.entry.rule) : (request.form ?? emptyForm()));
-            },
-            error: (e) => this.error.set(apiMessage(e)),
-          }),
-        );
-        onCleanup(() => subs.unsubscribe());
+        this.seed.set(request.entry ? formOf(request.entry.rule) : (request.form ?? emptyForm()));
         return;
       }
       subs.add(
         forkJoin({
           transaction: this.ledger.transaction(transactionId),
           resolution: this.classification.resolution(transactionId),
-          payees: this.classification.payees(),
         })
           .pipe(
             // a regra que ela seguiu, pelo id: a lista das regras é paginada
@@ -238,10 +228,9 @@ export class RuleDialog {
             ),
           )
           .subscribe({
-            next: ({ transaction, resolution, followed, payees }) => {
+            next: ({ transaction, resolution, followed }) => {
               const rule = followed?.rule ?? null;
               const origin: RuleOrigin = { transaction, resolution, rule };
-              this.payees.set(payeeOptionsOf(payees));
               this.origin.set(origin);
               this.seed.set(seedOf(origin, request.suggestion, request.accountId));
             },
@@ -254,7 +243,6 @@ export class RuleDialog {
 
   private reset(): void {
     this.origin.set(null);
-    this.payeeLabel.set(null);
     this.seed.set(null);
     this.draft.set(null);
     this.error.set(null);

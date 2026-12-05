@@ -20,6 +20,7 @@ import dev.financas.classification.application.ClassificationAggregates;
 import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.payee.EditPayeesUseCase;
 import dev.financas.classification.application.payee.ListPayeesUseCase;
+import dev.financas.classification.application.payee.PayeeOptionsUseCase;
 import dev.financas.classification.application.payee.StandardizePayeeNamesUseCase;
 import dev.financas.classification.web.rule.RuleEntry;
 import dev.financas.classification.domain.payee.DisplayNames;
@@ -50,9 +51,12 @@ class PayeeController {
 
 	private final CompanyNames companyNames;
 
+	private final PayeeOptionsUseCase options;
+
 	PayeeController(ListPayeesUseCase listPayees, EditPayeesUseCase editPayees, GetHistoryUseCase history,
-			StandardizePayeeNamesUseCase standardize, CompanyNames companyNames) {
+			StandardizePayeeNamesUseCase standardize, CompanyNames companyNames, PayeeOptionsUseCase options) {
 		this.companyNames = companyNames;
+		this.options = options;
 		this.listPayees = listPayees;
 		this.editPayees = editPayees;
 		this.history = history;
@@ -140,6 +144,35 @@ class PayeeController {
 					i.rules().stream().map(RuleEntry::of).toList()))
 			.toList(), page.total(), page.offset(), page.mergeCount(),
 				new GeneralRules(page.general().items().stream().map(RuleEntry::of).toList(), page.general().total()));
+	}
+
+	/** Uma opção do seletor de favorecido: o nome mostrado, o outro nome (com apelido) e quantas transações tem. */
+	record PayeeOption(long id, String name, @Nullable String alias, int count) {
+	}
+
+	/** As opções e quantos favorecidos o cadastro tem. */
+	record PayeeOptions(List<PayeeOption> items, int total) {
+	}
+
+	/**
+	 * O seletor de favorecido (#573): com {@code ids}, esses favorecidos (o rótulo do escolhido); com {@code q}, os que
+	 * casam por parte do nome; sem nenhum dos dois, os mais usados. Até {@code limit}.
+	 */
+	@GetMapping("/options")
+	PayeeOptions options(@RequestParam(defaultValue = "") String q, @RequestParam(required = false) @Nullable List<Long> ids,
+			@RequestParam(defaultValue = "10") int limit) {
+		if (limit < 1 || limit > PayeeOptionsUseCase.MAX_LIMIT) {
+			throw new IllegalArgumentException("Informe um limite de 1 a " + PayeeOptionsUseCase.MAX_LIMIT);
+		}
+		if (ids != null && ids.size() > PayeeOptionsUseCase.MAX_IDS) {
+			throw new IllegalArgumentException("Peça até " + PayeeOptionsUseCase.MAX_IDS + " favorecidos por vez");
+		}
+		PayeeOptionsUseCase.Options found = ids != null && !ids.isEmpty() ? options.byIds(ids)
+				: q.isBlank() ? options.mostUsed(limit) : options.search(q, limit);
+		return new PayeeOptions(found.items()
+			.stream()
+			.map(o -> new PayeeOption(o.id(), o.name(), o.alias(), o.count()))
+			.toList(), found.total());
 	}
 
 	record DismissMergeRequest(@Nullable String signature) {

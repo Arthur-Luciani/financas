@@ -52,6 +52,7 @@ jornada('O editor de regra não tem violação grave de acessibilidade', async (
   await editor.locator('.cond', { hasText: 'Favorecido' }).locator('select').first().selectOption('payee');
   await editor.getByRole('button', { name: 'Favorecido cadastrado' }).click();
   await page.getByRole('combobox', { name: 'Buscar favorecido' }).waitFor();
+  await page.locator('app-payee-picker .options .row').first().waitFor();
   await semViolacaoGrave(page);
   await page.keyboard.press('Escape');
   await editor.getByRole('button', { name: /\+ Condição/ }).click();

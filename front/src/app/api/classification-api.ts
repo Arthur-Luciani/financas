@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, catchError, expand, map, of, reduce, throwError, EMPTY } from 'rxjs';
+import { Observable, catchError, of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import {
@@ -10,7 +10,7 @@ import {
   JoinSuggestion,
   OrderResult,
   Payee,
-  PayeeEntry,
+  PayeeOptions,
   PayeePage,
   RulePage,
   StandardizeProposal,
@@ -97,18 +97,15 @@ export class ClassificationApi {
   }
 
   /**
-   * Todos os favorecidos, página a página: para os seletores de favorecido, que ainda precisam da lista inteira
-   * (o seletor sob demanda é a #581).
+   * O seletor de favorecido (#573): com `ids`, esses favorecidos; com `q`, os que casam por parte do nome; sem nenhum
+   * dos dois, os mais usados. Com o total do cadastro.
    */
-  payees(): Observable<PayeeEntry[]> {
-    const size = 200;
-    return this.payeesPage({ limit: size, offset: 0 }).pipe(
-      expand((page) =>
-        page.offset + page.items.length < page.total ? this.payeesPage({ limit: size, offset: page.offset + size }) : EMPTY,
-      ),
-      map((page) => page.items),
-      reduce((all, items) => all.concat(items), [] as PayeeEntry[]),
-    );
+  payeeOptions(params: { q?: string; ids?: number[]; limit?: number }): Observable<PayeeOptions> {
+    const query: Record<string, string> = {};
+    if (params.q) query['q'] = params.q;
+    if (params.ids?.length) query['ids'] = params.ids.join(',');
+    if (params.limit) query['limit'] = String(params.limit);
+    return this.http.get<PayeeOptions>('/api/payees/options', { params: query });
   }
 
   /** A prévia do "Padronizar nomes": os apelidos que seriam gravados, sem gravar. */
