@@ -22,21 +22,19 @@ export class PayeeOptionsStore {
   private readonly api = inject(ClassificationApi);
 
   private readonly byId = signal<ReadonlyMap<number, PayeeOption>>(new Map());
-  /** os ids já pedidos (veio ou não: o que não existe não é pedido de novo até o próximo `refresh`) */
+  /** os ids pedidos (ou recebidos) desde o último `refresh`: veio ou não, não se pedem de novo até lá */
   private readonly asked = new Set<number>();
   private waiting = new Set<number>();
   private scheduled = false;
 
-  /** O favorecido no cache; se ainda não veio, pede (junto com os outros que faltam) e devolve nada por ora. */
+  /** O favorecido no cache; o que não veio (ou não foi renovado desde o `refresh`) se pede junto com os outros. */
   get(id: number | null | undefined): PayeeOption | undefined {
     if (id === null || id === undefined) {
       return undefined;
     }
-    const found = this.byId().get(id);
-    if (!found) {
-      this.want(id);
-    }
-    return found;
+    // o que não foi pedido desde o último `refresh` se pede de novo; até chegar, fica o nome que já se tinha
+    this.want(id);
+    return this.byId().get(id);
   }
 
   /** O nome mostrado; vazio para desconhecido (ou ainda a caminho). */
@@ -54,11 +52,9 @@ export class PayeeOptionsStore {
     return this.api.payeeOptions({ q, limit: SEARCH_LIMIT }).pipe(tap((r) => this.put(r.items)));
   }
 
-  /** Esquece os pedidos feitos: os nomes do cache voltam a ser pedidos na próxima leitura. */
+  /** Esquece os pedidos feitos: só os nomes lidos depois disso voltam a ser pedidos (os outros ficam onde estão). */
   refresh(): void {
-    const cached = [...this.byId().keys()];
     this.asked.clear();
-    cached.forEach((id) => this.want(id));
   }
 
   private put(options: PayeeOption[]): void {

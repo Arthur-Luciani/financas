@@ -100,9 +100,10 @@ public class PayeeOptionsUseCase {
 			}
 			total += lot.size();
 			after = lot.getLast().id();
-			for (Option option : options(lot)) {
-				if (matches(query, option, lot)) {
-					hits.add(option);
+			List<Option> options = options(lot);
+			for (int i = 0; i < lot.size(); i++) {
+				if (matches(query, options.get(i), lot.get(i))) {
+					hits.add(options.get(i));
 				}
 			}
 			if (lot.size() < LOT) {
@@ -113,13 +114,12 @@ public class PayeeOptionsUseCase {
 		return new Options(List.copyOf(hits.subList(0, Math.min(limit, hits.size()))), total);
 	}
 
-	private static boolean matches(String query, Option option, List<Payee> lot) {
+	private static boolean matches(String query, Option option, Payee payee) {
 		if (contains(option.name(), query) || contains(option.alias(), query)) {
 			return true;
 		}
-		return lot.stream()
-			.filter(payee -> payee.id() == option.id())
-			.flatMap(payee -> payee.identifiers().stream())
+		return payee.identifiers()
+			.stream()
 			.filter(identifier -> identifier.kind() == PayeeIdentifier.Kind.NAME)
 			.anyMatch(identifier -> contains(identifier.value(), query));
 	}
@@ -129,7 +129,7 @@ public class PayeeOptionsUseCase {
 		return key != null && key.contains(query);
 	}
 
-	/** As opções destes favorecidos, com uma leitura das empresas e uma do uso para o lote todo. */
+	/** As opções destes favorecidos, na ordem do lote, com uma leitura das empresas e uma do uso para o lote todo. */
 	private List<Option> options(List<Payee> lot) {
 		Map<String, String> companies = companyNames.byCnpj(Candidates.cnpjs(lot, List.of()));
 		Map<Long, PayeeUse> uses = resolutions.payeeUses(lot.stream().map(Payee::id).toList());

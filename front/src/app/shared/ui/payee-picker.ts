@@ -1,6 +1,6 @@
-import { Component, ElementRef, booleanAttribute, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, booleanAttribute, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import { Subscription, catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 
 import { PayeeOption, PayeeOptions } from '../../api/types';
 import { ComboList, comboKey } from '../combobox';
@@ -57,12 +57,15 @@ export class PayeePicker {
 
   /** os mais usados, pedidos ao abrir */
   private readonly top = signal<PayeeOptions | null>(null);
+  /** o pedido dos mais usados em curso: fechar (ou reabrir) o descarta */
+  private topRequest: Subscription | null = null;
   /** o que a busca achou no servidor, com o texto a que responde */
   private readonly found = signal<{ q: string; result: PayeeOptions } | null>(null);
 
   protected readonly selected = computed(() => this.store.get(this.value()));
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.topRequest?.unsubscribe());
     // a busca é do servidor: espera o digitar parar e descarta a resposta de um texto que já passou
     toObservable(computed(() => this.combo.query().trim()))
       .pipe(
@@ -142,7 +145,8 @@ export class PayeePicker {
   protected open(): void {
     this.combo.setQuery('');
     this.top.set(null);
-    this.store
+    this.topRequest?.unsubscribe();
+    this.topRequest = this.store
       .mostUsed()
       .pipe(catchError(() => of({ items: [], total: 0 })))
       .subscribe((r) => this.top.set(r));
@@ -151,6 +155,8 @@ export class PayeePicker {
   }
 
   protected close(): void {
+    this.topRequest?.unsubscribe();
+    this.topRequest = null;
     this.isOpen.set(false);
   }
 
