@@ -2,8 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { AccountStore } from '../../ledger/account-store';
-import { ACCOUNTS, MERCADO } from '../../api/testing';
+import { MERCADO } from '../../api/testing';
+import { flushAccountRequests } from '../../ledger/testing';
 import { CategoryPicker } from './category-picker';
 
 /** Setas ← e → no seletor: abrem e fecham as mães sem sair da busca (#344). */
@@ -13,6 +13,10 @@ describe('category-picker: ← e →', () => {
 
   async function render(): Promise<void> {
     fixture.detectChanges();
+    flushAccountRequests(TestBed.inject(HttpTestingController));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    flushAccountRequests(TestBed.inject(HttpTestingController));
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -48,10 +52,9 @@ describe('category-picker: ← e →', () => {
     fixture = TestBed.createComponent(CategoryPicker);
     el = fixture.nativeElement;
     const http = TestBed.inject(HttpTestingController);
-    TestBed.inject(AccountStore).ensureLoaded();
     for (let i = 0; i < 3; i++) {
       fixture.detectChanges();
-      for (const req of http.match((r) => r.url === '/api/accounts')) req.flush(ACCOUNTS);
+      flushAccountRequests(http);
       await fixture.whenStable();
     }
     fixture.componentInstance.open();
@@ -156,8 +159,18 @@ describe('category-picker: compact', () => {
 
   async function render(): Promise<void> {
     fixture.detectChanges();
+    flushAccountRequests(TestBed.inject(HttpTestingController));
     await fixture.whenStable();
     fixture.detectChanges();
+    flushAccountRequests(TestBed.inject(HttpTestingController));
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  /** Espera a busca (ela espera o digitar parar) e responde. */
+  async function searched(): Promise<void> {
+    await new Promise((r) => setTimeout(r, 160));
+    await render();
   }
 
   function labels(): string[] {
@@ -171,10 +184,9 @@ describe('category-picker: compact', () => {
     document.body.appendChild(el);
     fixture.componentRef.setInput('compact', compact);
     const http = TestBed.inject(HttpTestingController);
-    TestBed.inject(AccountStore).ensureLoaded();
     for (let i = 0; i < 3; i++) {
       fixture.detectChanges();
-      for (const req of http.match((r) => r.url === '/api/accounts')) req.flush(ACCOUNTS);
+      flushAccountRequests(http);
       await fixture.whenStable();
     }
   }
@@ -223,7 +235,7 @@ describe('category-picker: compact', () => {
     const input = el.querySelector<HTMLInputElement>('.search input')!;
     input.value = 'rendim';
     input.dispatchEvent(new Event('input'));
-    await render();
+    await searched();
     expect(labels()).toContain('Rendimentos');
   });
 

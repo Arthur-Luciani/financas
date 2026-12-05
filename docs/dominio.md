@@ -189,6 +189,11 @@ flowchart LR
 - **Cascata da contrapartida** (ADR-0017, item 4): a escolha à mão fica → estorno pareado pela fonte → a primeira
   regra que dá uma conta que serve → entrada em conta de ativo vai para Rendimentos ou Receitas → pendente. Nome e
   extraordinário seguem cascatas parecidas.
+- **Classificador sob demanda** (ADR-0052, item 6): cada operação monta o classificador só com as candidatas das
+  transações que ela olha: os favorecidos donos dos identificadores delas (com todas as regras deles), as regras
+  sem favorecido que podem casar (o banco filtra por conta, documento, direção, valor, dia e texto), as contas que
+  essas regras citam e as dos lançamentos, e os nomes de empresa desses CNPJs. O banco filtra, o domínio decide: o
+  resultado é o mesmo do cadastro inteiro (`Candidates`).
 - **Origem da classificação**: `AUTO` (o app, sem regra), `RULE` (uma regra), `MANUAL` (o usuário).
 - **Reaplicar**: ao fim de cada alteração, o app classifica as pendentes; mudar o cadastro reaplica só nas pendentes,
   e as já classificadas ficam onde estão (ADR-0033, item 3). O desfazer não reaplica: só restaura.
@@ -290,7 +295,7 @@ ADRs: [0016](adr/0016-historico-generico-por-fotografia.md), [0045](adr/0045-eve
 | Leitura | O que conta |
 |---|---|
 | **Mês** | pela data da operação: gasto por categoria de topo (reembolso abate), entradas por categoria de receita, "Sem categoria" com as saídas pendentes, "Sobrou" = entradas − gasto; dia a dia sem os extraordinários, ou com eles |
-| **Transações** | a busca por período, natureza, categoria, conta, favorecido e texto |
+| **Transações** | a busca por período, natureza, categoria, conta, favorecido e texto; sem período (o favorecido ou a conta), uma página por vez, com o total e o gasto de todas |
 | **Início** (a conta) | o patrimônio das contas acompanhadas, o saldo, a curva e o livro mês a mês pela data de cada lançamento, com a cobertura; os devedores com saldo em aberto (ADR-0029, ADR-0048) |
 | **Tendências** | os números do Mês, mês a mês; média só dos meses cobertos; variação relevante |
 | **Recorrentes** | o que se repete nos gastos, mês a mês; "Não é recorrente" fica guardado |

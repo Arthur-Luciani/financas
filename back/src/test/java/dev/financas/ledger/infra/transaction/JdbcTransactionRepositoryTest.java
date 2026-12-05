@@ -21,6 +21,7 @@ import dev.financas.ledger.domain.account.AccountType;
 import dev.financas.ledger.domain.account.SystemAccount;
 import dev.financas.ledger.domain.balance.Balance;
 import dev.financas.ledger.domain.balance.BalanceMode;
+import dev.financas.ledger.domain.balance.Coverage;
 import dev.financas.ledger.domain.transaction.Channel;
 import dev.financas.ledger.domain.transaction.CounterpartyAccount;
 import dev.financas.ledger.domain.transaction.Entry;
@@ -174,6 +175,33 @@ class JdbcTransactionRepositoryTest {
 	}
 
 	@Test
+	void theBatchesGoThroughEveryTransactionByIdAndThePendingOnesThroughThePending() {
+		Transaction first = save(checking, "-10.00", LocalDate.of(2026, 9, 1));
+		Transaction second = transactions.save(save(checking, "-20.00", LocalDate.of(2026, 8, 1)).classify(market, MANUAL));
+		Transaction third = save(savings, "30.00", LocalDate.of(2026, 8, 10));
+
+		assertThat(transactions.findBatch(Long.MIN_VALUE, 2)).containsExactly(first, second);
+		assertThat(transactions.findBatch(second.id(), 2)).containsExactly(third);
+		assertThat(transactions.findBatch(third.id(), 2)).isEmpty();
+		assertThat(transactions.findPendingBatch(Long.MIN_VALUE, 1)).containsExactly(first);
+		assertThat(transactions.findPendingBatch(first.id(), 5)).containsExactly(third);
+		assertThat(transactions.findPendingBatch(third.id(), 5)).isEmpty();
+	}
+
+	@Test
+	void theCandidatesOfARefundHaveAFactOfThatAmountInTheAccountUpToTheDay() {
+		Transaction out = save(checking, "-87.40", LocalDate.of(2026, 8, 3));
+		save(checking, "87.40", LocalDate.of(2026, 8, 4));
+		save(checking, "-87.40", LocalDate.of(2026, 8, 6));
+		save(savings, "-87.40", LocalDate.of(2026, 8, 3));
+		save(checking, "-87.41", LocalDate.of(2026, 8, 3));
+		Transaction earlier = save(checking, "-87.40", LocalDate.of(2026, 7, 30));
+
+		assertThat(transactions.findByFact(checking.id(), new BigDecimal("-87.40"), LocalDate.of(2026, 8, 5)))
+			.containsExactly(earlier, out);
+	}
+
+	@Test
 	void theBalanceInSqlMatchesTheDomainBalance() {
 		save(checking, "1000.00", LocalDate.of(2026, 8, 1));
 		save(checking, "-87.40", LocalDate.of(2026, 8, 5));
@@ -207,6 +235,32 @@ class JdbcTransactionRepositoryTest {
 		assertThat(transactions.hasEntries(market.id())).isFalse();
 		assertThat(transactions.hasEntriesAfter(checking.id(), DAY.minusDays(1))).isTrue();
 		assertThat(transactions.hasEntriesAfter(checking.id(), DAY)).isFalse();
+	}
+
+	@Test
+	void theBalancesTheFirstAndTheLastDayAreTheJavaCountOverTheAccount() {
+		save(checking, "0.10", DAY.minusDays(5), EntryStatus.REMOVED);
+		save(checking, "0.20", DAY.minusDays(3));
+		save(checking, "-0.30", DAY);
+		save(checking, "1234567.89", DAY.plusDays(2), EntryStatus.PENDING);
+		save(checking, "-0.07", DAY.plusDays(4));
+		save(savings, "999.99", DAY.minusDays(9));
+		List<Transaction> all = transactions.findAll();
+		List<LocalDate> days = List.of(DAY.minusDays(10), DAY.minusDays(3), DAY, DAY.plusDays(2), DAY.plusDays(30));
+
+		for (BalanceMode mode : BalanceMode.values()) {
+			assertThat(transactions.balances(checking.id(), days, mode)).hasSize(days.size())
+				.allSatisfy((day, balance) -> assertThat(balance)
+					.isEqualTo(Balance.of(checking.id(), all, day, mode)));
+			assertThat(transactions.balance(checking.id(), DAY, mode))
+				.isEqualTo(Balance.of(checking.id(), all, DAY, mode));
+		}
+		assertThat(transactions.balances(checking.id(), List.of(), BalanceMode.POSTED)).isEmpty();
+		assertThat(transactions.firstPostedOn(checking.id())).contains(Coverage.startOfData(checking.id(), all));
+		assertThat(transactions.firstPostedOn(market.id())).isEmpty();
+		assertThat(transactions.lastPostedOn(checking.id(), DAY.plusDays(3))).contains(DAY.plusDays(2));
+		assertThat(transactions.lastPostedOn(checking.id(), DAY.minusDays(4))).contains(DAY.minusDays(5));
+		assertThat(transactions.lastPostedOn(checking.id(), DAY.minusDays(6))).isEmpty();
 	}
 
 	private Transaction save(Account account, String amount, LocalDate day) {

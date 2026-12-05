@@ -28,6 +28,14 @@ public class JdbcReviewMarkRepository implements ReviewMarkRepository {
 	}
 
 	@Override
+	public List<ReviewMark> findByDecision(long decidedWith) {
+		return jdbc.sql("SELECT * FROM review_mark WHERE decided_with = :with ORDER BY transaction_id")
+			.param("with", decidedWith)
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	@Override
 	public Optional<ReviewMark> findByTransaction(long transactionId) {
 		return jdbc.sql("SELECT * FROM review_mark WHERE transaction_id = :id")
 			.param("id", transactionId)

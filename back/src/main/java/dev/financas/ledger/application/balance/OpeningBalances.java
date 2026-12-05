@@ -1,5 +1,6 @@
 package dev.financas.ledger.application.balance;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -12,7 +13,9 @@ import dev.financas.ledger.application.account.AccountRepository;
 import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.account.SystemAccount;
+import dev.financas.ledger.domain.balance.Balance;
 import dev.financas.ledger.domain.balance.BalanceAssertion;
+import dev.financas.ledger.domain.balance.BalanceMode;
 import dev.financas.ledger.domain.balance.OpeningBalance;
 import dev.financas.ledger.domain.transaction.Transaction;
 
@@ -50,13 +53,19 @@ public class OpeningBalances {
 		}
 		List<Transaction> marked = transactions.findOpeningBalances(account.id());
 		Set<Long> markedIds = marked.stream().map(Transaction::id).collect(Collectors.toSet());
-		List<Transaction> ofAccount = transactions.findByAccount(account.id());
+		// só as candidatas a abertura vêm inteiras; o resto da conta entra pela soma e pelo primeiro dia, no banco
 		List<Transaction> openings = Stream
-			.concat(marked.stream(), ofAccount.stream().filter(tx -> !markedIds.contains(tx.id()) && OpeningBalance.isOpening(tx)))
+			.concat(marked.stream(),
+					transactions.findOpeningCandidates(account.id())
+						.stream()
+						.filter(tx -> !markedIds.contains(tx.id()) && OpeningBalance.isOpening(tx)))
 			.toList();
 		Set<Long> openingIds = openings.stream().map(Transaction::id).collect(Collectors.toSet());
-		List<Transaction> others = ofAccount.stream().filter(tx -> !openingIds.contains(tx.id())).toList();
-		Optional<Transaction> next = OpeningBalance.forAnchor(account, all.getFirst(), others,
+		BalanceAssertion anchor = all.getFirst();
+		BigDecimal computed = transactions.balance(account.id(), anchor.date(), BalanceMode.POSTED)
+			.subtract(Balance.of(account.id(), openings, anchor.date(), BalanceMode.POSTED));
+		Optional<Transaction> next = OpeningBalance.forAnchor(account, anchor, computed,
+				transactions.firstPostedOnExcept(account.id(), openingIds),
 				accounts.findSystem(SystemAccount.OPENING_BALANCE));
 		Optional<Transaction> current = openings.stream().findFirst();
 		openings.stream().skip(1).forEach(extra -> transactions.delete(extra.id()));

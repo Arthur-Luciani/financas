@@ -46,20 +46,25 @@ public record Overview(List<MonthStatus> months, @Nullable YearMonth lastMonth, 
 	/**
 	 * Monta a visão geral do que precisa de atenção.
 	 *
-	 * @param transactions as transações (só as pendentes contam)
-	 * @param accounts     as contas acompanhadas
+	 * @param toReview os meses com pendente, por mês (agregados no banco; {@link #toReview(Collection)} é a conta
+	 *                 em Java)
+	 * @param accounts as contas acompanhadas
 	 */
-	public static Overview of(MonthCoverage coverage, Collection<Transaction> transactions,
-			Collection<AccountState> accounts, LocalDate today) {
+	public static Overview of(MonthCoverage coverage, List<PendingMonth> toReview, Collection<AccountState> accounts,
+			LocalDate today) {
 		List<MonthStatus> months = coverage.months()
 			.stream()
 			.map(month -> new MonthStatus(month, coverage.of(month)))
 			.toList();
-		return new Overview(months, coverage.last().orElse(null), toReview(transactions), stale(accounts, today),
+		return new Overview(months, coverage.last().orElse(null), toReview, stale(accounts, today),
 				divergences(accounts));
 	}
 
-	private static List<PendingMonth> toReview(Collection<Transaction> transactions) {
+	/**
+	 * Os meses com pendente entre as transações: as que têm contrapartida não removida em "A classificar", quantas por
+	 * mês e a soma das saídas nela. É a referência do que o banco agrega.
+	 */
+	public static List<PendingMonth> toReview(Collection<Transaction> transactions) {
 		Map<YearMonth, int[]> counts = new TreeMap<>();
 		Map<YearMonth, BigDecimal> outflows = new TreeMap<>();
 		for (Transaction tx : transactions) {

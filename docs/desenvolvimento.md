@@ -123,9 +123,11 @@ mvn test -Dskip.installnodenpm -Dskip.npm -Dtest='dev.financas.ledger.**'   # te
 ### Sensores do banco
 
 Testes que apontam o acesso ao banco que não escala ([ADR-0052](adr/0052-sensores-do-acesso-ao-banco.md)). Roda o
-de **leitura completa** (`FullReadSensorTest`, ArchUnit): só as classes da lista de exceções dele chamam o `findAll` de
-um port, o `PayeeRepository.payees()` ou o `CompanyNames.load/byCnpj/activityClasses`; a chamada de dentro do próprio
-port ou das classes que o implementam não conta. E o de **comando repetido**, sobre o observador JDBC que o `FlowTest`
+de **leitura completa** (`FullReadSensorTest`, ArchUnit): nenhuma classe chama o método de um repositório (interface `…Repository`
+em `..application..`) sem parâmetro que devolve uma coleção de entidades do domínio (as com `id()`), o `findAll` ou
+qualquer outro nome; o agregado calculado no banco (`GROUP BY`) e o que não é do banco não entram, e a lista de
+exceções é vazia (nenhuma leitura completa é legítima, #558). A chamada de dentro do próprio port ou das classes que o
+implementam não conta. E o de **comando repetido**, sobre o observador JDBC que o `FlowTest`
 liga (`SensorsConfig`): cada requisição HTTP e cada execução nos executores dos eventos é uma unidade de trabalho, e a
 mesma leitura (`SELECT` ou `WITH`, pelo SQL normalizado) mais de uma vez na unidade é achado, releitura (os mesmos
 parâmetros) ou N+1 (outros parâmetros). E o do **plano**, sobre o mesmo observador: cada comando que lê uma tabela
@@ -137,17 +139,19 @@ build (`DatabaseTablesTest`, em qualquer modo). O que roda fora de uma unidade (
 próprio `FlowTest`) não é observado. E os de **escala**, comandos e linhas por rota (`ScaleSensor`): o `ScaleFlowTest`
 sincroniza só um mês pelo `FakePluggy` (o mês modelo do `HistoryGenerator`, as transações efetivadas de setembro das
 fixtures) e o `ScaleManyFlowTest`, o mesmo mês com os onze anteriores, num banco seu; as rotas quentes pedem o mesmo
-mês nos dois, e a classe que terminar por último compara. A rota que executa mais comandos com muito histórico é
-achado de comandos (o N+1), a que lê mais linhas, de linhas (a leitura sem limite), e a tabela das medidas de todas as
+mês nos dois, e a classe que terminar por último compara. Cada rota tem um orçamento fixo de comandos
+(`ScaleFlowTest.BUDGET`, o que ela executa): uma consulta a mais reprova mesmo sem crescer, e a rota sem orçamento
+também; baixar o número é tirar uma consulta. A rota que executa mais comandos com muito histórico é achado de
+comandos (o N+1), a que lê mais linhas, de linhas (a leitura sem limite), salvo as de `ScaleFlowTest.ROWS_MAY_GROW`, cada
+uma com o motivo (uma página, a janela fixa de uma tela, um agregado por mês). A tabela das medidas de todas as
 rotas (pouco × muito) vai para a seção do sensor. Rodando só uma das duas classes, a seção não aparece. Rota quente nova
 entra na lista do `ScaleFlowTest`.
 
 - Cada achado diz onde está e o que fazer, e vai para `back/target/sensores/resumo.md` (a contagem na primeira linha,
   uma seção por sensor). O CI põe o arquivo no relatório da execução e, com achados, um aviso com a contagem.
-- A chave é uma só, `SensorMode.CURRENT` em `boot/support/sensors`: em aviso (`WARN`, hoje), o achado só vai para o
-  relatório; em falha (`FAIL`), o teste que o achou reprova. A
-  [#558](https://github.com/Arthur-Luciani/financas/issues/558) corrige o que os sensores apontam, decide as exceções
-  e a vira.
+- A chave é uma por sensor, em `SensorMode` (`boot/support/sensors`): em aviso (`WARN`), o achado só vai para o
+  relatório; em falha (`FAIL`), o teste que o achou reprova. A leitura completa, o plano e a escala estão em falha
+  (#558); o comando repetido segue em aviso até a [#565](https://github.com/Arthur-Luciani/financas/issues/565) a virar.
 - Cada sensor tem um autoteste que reprova no modo falha com uma fixture que viola (`boot/support/sensors/fixture` e
   as unidades de fixture do `RepeatedStatementSensorTest`, do `QueryPlanSensorTest`, que também reprova se a versão do
   SQLite mudar o formato do plano, e do `ScaleSensorTest`, com um controlador de fixture sobre um banco de um mês e um

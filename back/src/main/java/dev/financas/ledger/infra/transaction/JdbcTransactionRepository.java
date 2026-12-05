@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,6 +15,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec;
@@ -22,7 +24,6 @@ import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 import dev.financas.ledger.application.transaction.TransactionRepository;
-import dev.financas.ledger.domain.Money;
 import dev.financas.ledger.domain.account.AccountClass;
 import dev.financas.ledger.domain.account.AccountRef;
 import dev.financas.ledger.domain.account.AccountType;
@@ -69,7 +70,7 @@ public class JdbcTransactionRepository implements TransactionRepository {
 
 	@Override
 	public Optional<Transaction> findByEntryId(long entryId) {
-		return load("EXISTS (SELECT 1 FROM entry x WHERE x.transaction_id = t.id AND x.id = :entry)",
+		return load("t.id IN (SELECT x.transaction_id FROM entry x WHERE x.id = :entry)",
 				spec -> spec.param("entry", entryId))
 			.stream()
 			.findFirst();
@@ -79,12 +80,27 @@ public class JdbcTransactionRepository implements TransactionRepository {
 	public List<Transaction> findByPeriod(LocalDate from, LocalDate to, Long accountId) {
 		String where = "t.date BETWEEN :from AND :to";
 		if (accountId != null) {
-			where += " AND EXISTS (SELECT 1 FROM entry x WHERE x.transaction_id = t.id AND x.account_id = :account)";
+			where += " AND t.id IN (SELECT x.transaction_id FROM entry x WHERE x.account_id = :account)";
 		}
 		return load(where, spec -> {
 			StatementSpec with = spec.param("from", from.toString()).param("to", to.toString());
 			return accountId == null ? with : with.param("account", accountId);
 		});
+	}
+
+	/** Quantos ids por consulta: o {@code IN (…)} não passa do teto de parâmetros do SQLite. */
+	static final int IDS_PER_QUERY = 400;
+
+	@Override
+	public List<Transaction> findByIds(Collection<Long> ids) {
+		List<Long> distinct = ids.stream().distinct().toList();
+		List<Transaction> found = new ArrayList<>();
+		for (int from = 0; from < distinct.size(); from += IDS_PER_QUERY) {
+			List<Long> chunk = distinct.subList(from, Math.min(distinct.size(), from + IDS_PER_QUERY));
+			found.addAll(load("t.id IN (:ids)", spec -> spec.param("ids", chunk)));
+		}
+		found.sort(Comparator.comparing(Transaction::date).thenComparing(Transaction::id));
+		return found;
 	}
 
 	@Override
@@ -93,8 +109,47 @@ public class JdbcTransactionRepository implements TransactionRepository {
 	}
 
 	@Override
+	public List<Transaction> findBatch(long afterId, int limit) {
+		return byId(load("t.id IN (SELECT b.id FROM ledger_transaction b WHERE b.id > :after ORDER BY b.id LIMIT :limit)",
+				spec -> spec.param("after", afterId).param("limit", limit)));
+	}
+
+	@Override
+	public List<Transaction> findPendingBatch(long afterId, int limit) {
+		// parte da conta "A classificar" (cadastro) para os lançamentos dela, pelo índice da conta
+		return byId(load("""
+				t.id IN (SELECT DISTINCT x.transaction_id FROM account a CROSS JOIN entry x ON x.account_id = a.id
+				    WHERE a.system_code = :suspense AND x.transaction_id > :after
+				    ORDER BY x.transaction_id LIMIT :limit)""",
+				spec -> spec.param("suspense", SystemAccount.SUSPENSE.name())
+					.param("after", afterId)
+					.param("limit", limit)));
+	}
+
+	@Override
+	public List<Transaction> findByFact(long accountId, BigDecimal amount, LocalDate upTo) {
+		// o valor em centavos pelo índice parcial da V24; o sinal e o resto o domínio confere
+		return load("""
+				t.id IN (SELECT e.transaction_id FROM entry e WHERE e.role = 'FACT'
+				    AND CAST(round(abs(e.amount) * 100) AS INTEGER) = :cents AND e.posted_on <= :upTo
+				    AND e.account_id = :account)""",
+				spec -> spec.param("cents", amount.abs().movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact())
+					.param("upTo", upTo.toString())
+					.param("account", accountId))
+			.stream()
+			.filter(tx -> tx.facts()
+				.stream()
+				.anyMatch(fact -> fact.account().id() == accountId && fact.amount().compareTo(amount) == 0))
+			.toList();
+	}
+
+	private static List<Transaction> byId(List<Transaction> txs) {
+		return txs.stream().sorted(Comparator.comparing(Transaction::id)).toList();
+	}
+
+	@Override
 	public List<Transaction> findByAccount(long accountId) {
-		return load("EXISTS (SELECT 1 FROM entry x WHERE x.transaction_id = t.id AND x.account_id = :account)",
+		return load("t.id IN (SELECT x.transaction_id FROM entry x WHERE x.account_id = :account)",
 				spec -> spec.param("account", accountId));
 	}
 
@@ -165,6 +220,26 @@ public class JdbcTransactionRepository implements TransactionRepository {
 	}
 
 	@Override
+	public List<Transaction> findOpeningCandidates(long accountId) {
+		return load("t.id IN (SELECT x.transaction_id FROM entry x WHERE x.account_id = :account)"
+				+ " AND t.id IN (SELECT y.transaction_id FROM entry y JOIN account s ON s.id = y.account_id"
+				+ " WHERE s.system_code = 'OPENING_BALANCE')", spec -> spec.param("account", accountId));
+	}
+
+	@Override
+	public Optional<LocalDate> firstPostedOnExcept(long accountId, Collection<Long> excluded) {
+		if (excluded.isEmpty()) {
+			return firstPostedOn(accountId);
+		}
+		return jdbc.sql("SELECT min(posted_on) FROM entry WHERE account_id = :account AND status <> 'REMOVED'"
+				+ " AND transaction_id NOT IN (:excluded)")
+			.param("account", accountId)
+			.param("excluded", excluded)
+			.query((rs, i) -> Optional.ofNullable(rs.getString(1)).map(LocalDate::parse))
+			.single();
+	}
+
+	@Override
 	public List<Transaction> findOpeningBalances(long accountId) {
 		return load("t.opening_balance_of = :account", spec -> spec.param("account", accountId));
 	}
@@ -194,17 +269,52 @@ public class JdbcTransactionRepository implements TransactionRepository {
 
 	@Override
 	public BigDecimal balance(long accountId, LocalDate date, BalanceMode mode) {
-		// a soma é em BigDecimal: o sum() do SQLite sobre TEXT passaria por REAL (ponto flutuante)
+		return balances(accountId, List.of(date), mode).get(date);
+	}
+
+	/**
+	 * A soma, em centavos inteiros (exata): o sum() do SQLite sobre TEXT passaria por REAL (ponto flutuante), e
+	 * {@code round(valor * 100)} devolve o centavo exato de um valor de duas casas.
+	 */
+	static final String CENTS = "CAST(round(e.amount * 100) AS INTEGER)";
+
+	@Override
+	public Map<LocalDate, BigDecimal> balances(long accountId, Collection<LocalDate> dates, BalanceMode mode) {
 		String statuses = mode == BalanceMode.WITH_PENDING ? "('POSTED', 'PENDING')" : "('POSTED')";
-		return jdbc.sql("SELECT amount FROM entry WHERE account_id = :account AND posted_on <= :date AND status IN "
-				+ statuses)
+		Map<LocalDate, BigDecimal> found = new LinkedHashMap<>();
+		List<LocalDate> distinct = dates.stream().distinct().toList();
+		for (int from = 0; from < distinct.size(); from += IDS_PER_QUERY) {
+			List<String> chunk = distinct.subList(from, Math.min(distinct.size(), from + IDS_PER_QUERY))
+				.stream()
+				.map(LocalDate::toString)
+				.toList();
+			jdbc.sql("SELECT d.day, (SELECT sum(" + CENTS + ") FROM entry e WHERE e.account_id = :account"
+					+ " AND e.posted_on <= d.day AND e.status IN " + statuses + ") AS cents"
+					+ " FROM (SELECT value AS day FROM json_each(:days)) d")
+				.param("account", accountId)
+				.param("days", "[" + chunk.stream().map(day -> "\"" + day + "\"").collect(Collectors.joining(",")) + "]")
+				.query((rs, i) -> found.put(LocalDate.parse(rs.getString("day")),
+						BigDecimal.valueOf(rs.getLong("cents"), 2)))
+				.list();
+		}
+		return found;
+	}
+
+	@Override
+	public Optional<LocalDate> firstPostedOn(long accountId) {
+		return jdbc.sql("SELECT min(posted_on) FROM entry WHERE account_id = :account AND status <> 'REMOVED'")
 			.param("account", accountId)
-			.param("date", date.toString())
-			.query(String.class)
-			.list()
-			.stream()
-			.map(BigDecimal::new)
-			.reduce(Money.ZERO, BigDecimal::add);
+			.query((rs, i) -> Optional.ofNullable(rs.getString(1)).map(LocalDate::parse))
+			.single();
+	}
+
+	@Override
+	public Optional<LocalDate> lastPostedOn(long accountId, LocalDate upTo) {
+		return jdbc.sql("SELECT max(posted_on) FROM entry WHERE account_id = :account AND posted_on <= :upTo")
+			.param("account", accountId)
+			.param("upTo", upTo.toString())
+			.query((rs, i) -> Optional.ofNullable(rs.getString(1)).map(LocalDate::parse))
+			.single();
 	}
 
 	@Override
@@ -313,11 +423,18 @@ public class JdbcTransactionRepository implements TransactionRepository {
 		if (headers.isEmpty()) {
 			return List.of();
 		}
+		// os lançamentos pelos ids já achados (o índice do lançamento), em pedaços: refazer o filtro sobre a tabela das
+		// transações varreria a tabela inteira (sensor do plano, #558)
 		Map<Long, List<Entry>> entries = new LinkedHashMap<>();
-		params.apply(jdbc.sql(ENTRY_COLUMNS + " WHERE e.transaction_id IN (SELECT t.id FROM ledger_transaction t WHERE "
-				+ where + ")" + ENTRY_ORDER))
-			.query((rs, i) -> entries.computeIfAbsent(rs.getLong("transaction_id"), k -> new ArrayList<>()).add(entry(rs)))
-			.list();
+		List<Long> ids = List.copyOf(headers.keySet());
+		for (int from = 0; from < ids.size(); from += IDS_PER_QUERY) {
+			List<Long> chunk = ids.subList(from, Math.min(ids.size(), from + IDS_PER_QUERY));
+			jdbc.sql(ENTRY_COLUMNS + " WHERE e.transaction_id IN (:ids)" + ENTRY_ORDER)
+				.param("ids", chunk)
+				.query((rs, i) -> entries.computeIfAbsent(rs.getLong("transaction_id"), k -> new ArrayList<>())
+					.add(entry(rs)))
+				.list();
+		}
 		List<Transaction> result = new ArrayList<>();
 		headers.forEach((id, h) -> result.add(new Transaction(id, h.date(), entries.getOrDefault(id, List.of()),
 				h.title(), h.note(), h.extraordinary(), h.source())));

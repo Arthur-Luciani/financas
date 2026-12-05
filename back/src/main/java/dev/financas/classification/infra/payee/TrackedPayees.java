@@ -2,7 +2,6 @@ package dev.financas.classification.infra.payee;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeSet;
 
@@ -50,7 +49,7 @@ public class TrackedPayees implements TrackedAggregate<Payee> {
 	public void restore(List<Payee> states, List<Long> removedIds) {
 		for (long id : removedIds) {
 			Payee payee = payees.findById(id).orElseThrow();
-			if (rules.findAll().stream().anyMatch(rule -> Objects.equals(rule.when().payeeId(), id))) {
+			if (rules.existsWithPayee(id)) {
 				throw new IllegalStateException("\"" + payee.label() + "\" é condição de uma regra e não pode ser apagado");
 			}
 			payees.delete(id);

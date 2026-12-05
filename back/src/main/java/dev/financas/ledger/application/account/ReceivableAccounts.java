@@ -1,8 +1,6 @@
 package dev.financas.ledger.application.account;
 
-import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 
 import org.springframework.stereotype.Component;
 
@@ -32,29 +30,21 @@ public class ReceivableAccounts {
 	 */
 	public Account ensureFor(String debtorName) {
 		String name = Account.normalizeName(debtorName);
-		List<Account> all = accounts.findAll();
-		Account parent = all.stream()
-			.filter(a -> a.type() == AccountType.RECEIVABLE && a.isTopLevel())
-			.findFirst()
-			.orElse(null);
+		Account parent = accounts.findTopLevelOfType(AccountType.RECEIVABLE).orElse(null);
 		if (parent != null && parent.archived()) {
 			parent = accounts.save(parent.restore());
 		}
 		if (parent == null) {
-			ChartOfAccounts chart = new ChartOfAccounts(all);
-			chart.ensureNameAvailable(PARENT_NAME, null);
-			parent = accounts.save(Account.receivable(PARENT_NAME, chart.nextPosition(null)));
-			all = accounts.findAll();
+			new ChartOfAccounts(accounts.findNameCandidates(PARENT_NAME)).ensureNameAvailable(PARENT_NAME, null);
+			parent = accounts.save(Account.receivable(PARENT_NAME, accounts.nextPosition(null)));
 		}
 		String wanted = name.toLowerCase(Locale.ROOT);
-		for (Account child : all) {
-			if (child.type() == AccountType.RECEIVABLE && Objects.equals(child.parentId(), parent.id())
-					&& child.name().toLowerCase(Locale.ROOT).equals(wanted)) {
+		for (Account child : accounts.findChildren(parent.id())) {
+			if (child.type() == AccountType.RECEIVABLE && child.name().toLowerCase(Locale.ROOT).equals(wanted)) {
 				return child.archived() ? accounts.save(child.restore()) : child;
 			}
 		}
-		ChartOfAccounts chart = new ChartOfAccounts(all);
-		chart.ensureNameAvailable(name, null);
-		return accounts.save(Account.childOf(parent, name, chart.nextPosition(parent.id())));
+		new ChartOfAccounts(accounts.findNameCandidates(name)).ensureNameAvailable(name, null);
+		return accounts.save(Account.childOf(parent, name, accounts.nextPosition(parent.id())));
 	}
 }

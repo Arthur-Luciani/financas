@@ -9,9 +9,44 @@ import { Account, Anchor, DateRange, NewAccount, Transaction, TransactionChange 
 export class LedgerApi {
   private readonly http = inject(HttpClient);
 
-  /** Todas as contas, inclusive as arquivadas, numa lista plana por posição. */
-  accounts(): Observable<Account[]> {
-    return this.http.get<Account[]>('/api/accounts', { params: { includeArchived: true } });
+  /** As contas com estes ids (até 100), arquivadas inclusive, e as mães delas: o cache de nomes (#558). */
+  accountsByIds(ids: number[]): Observable<Account[]> {
+    return this.http.get<Account[]>('/api/accounts', { params: { ids } });
+  }
+
+  /** As contas acompanhadas (as de um fato), até o teto da página. */
+  trackedAccounts(): Observable<Account[]> {
+    return this.http.get<Account[]>('/api/accounts', { params: { tracked: true } });
+  }
+
+  /** As contas a receber de cada devedor (as filhas de "A receber", ADR-0048), ativas. */
+  receivableAccounts(): Observable<Account[]> {
+    return this.http.get<Account[]>('/api/accounts', { params: { type: 'RECEIVABLE', children: true } });
+  }
+
+  /** As categorias de topo de uma classe, cada uma com quantas filhas ativas tem. */
+  optionTops(klass: 'EXPENSE' | 'INCOME'): Observable<AccountOption[]> {
+    return this.http.get<AccountOption[]>('/api/accounts/options/tops', { params: { klass } });
+  }
+
+  /** As filhas ativas destas mães (até 100 mães). */
+  optionChildren(parents: number[]): Observable<Account[]> {
+    return this.http.get<Account[]>('/api/accounts/options/children', { params: { parent: parents } });
+  }
+
+  /** As suas contas que se escolhem (transferência, pagamento de fatura). */
+  optionOwn(): Observable<Account[]> {
+    return this.http.get<Account[]>('/api/accounts/options/own');
+  }
+
+  /** A busca do seletor pelo caminho inteiro. */
+  searchOptions(q: string, direction: 'IN' | 'OUT'): Observable<AccountSearch> {
+    return this.http.get<AccountSearch>('/api/accounts/options/search', { params: { q, direction } });
+  }
+
+  /** Uma página da tela Categorias: a árvore das ativas e, depois, as arquivadas. */
+  categoryTree(klass: 'EXPENSE' | 'INCOME', offset: number, limit: number): Observable<AccountTreePage> {
+    return this.http.get<AccountTreePage>('/api/accounts/tree', { params: { klass, offset, limit } });
   }
 
   createAccount(account: NewAccount): Observable<AccountChange> {
@@ -49,6 +84,30 @@ export class LedgerApi {
   separate(id: number): Observable<{ transactions: Transaction[]; changeSetId: number | null }> {
     return this.http.post<{ transactions: Transaction[]; changeSetId: number | null }>(`/api/transactions/${id}/separate`, {});
   }
+}
+
+/** Uma categoria de topo e quantas filhas ativas tem. */
+export interface AccountOption {
+  account: Account;
+  children: number;
+}
+
+/** O que a busca do seletor achou: as contas (com a mãe) e se o texto já é o nome de uma. */
+export interface AccountSearch {
+  hits: { account: Account; parent: Account | null }[];
+  exact: boolean;
+}
+
+/** Uma linha da tela Categorias: o lugar entre as irmãs ativas (`rank` -1 nas arquivadas). */
+export interface AccountTreeRow {
+  account: Account;
+  rank: number;
+  siblings: number;
+}
+
+export interface AccountTreePage {
+  rows: AccountTreeRow[];
+  total: number;
 }
 
 export interface AccountChange {

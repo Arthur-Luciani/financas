@@ -57,7 +57,7 @@ export class SyncService {
 
   private after(): void {
     this.overview.refresh();
-    this.accounts.reload().subscribe();
+    this.accounts.invalidate();
   }
 
   private summary(results: SyncResult[]): [string, string] {

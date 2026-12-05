@@ -19,6 +19,7 @@ import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.balance.BalanceCheck;
 import dev.financas.ledger.domain.balance.BalanceMode;
 import dev.financas.ledger.domain.balance.DateRange;
+import dev.financas.ledger.domain.transaction.Transaction;
 
 /** Casos de uso da tela Conta: o patrimônio com o resumo de cada conta, e o detalhe de uma conta. */
 @Component
@@ -84,7 +85,7 @@ public class GetAccountActivityUseCase {
 			throw new IllegalArgumentException("\"" + account.name() + "\" não é uma conta acompanhada");
 		}
 		AccountCoverage read = coverage.of(account);
-		return AccountActivity.of(account, read.transactions(), read.checks(), coverage.today(),
-				names.of(read.transactions()));
+		List<Transaction> ofTheAccount = transactions.findByAccount(account.id());
+		return AccountActivity.of(account, ofTheAccount, read.checks(), coverage.today(), names.of(ofTheAccount));
 	}
 }

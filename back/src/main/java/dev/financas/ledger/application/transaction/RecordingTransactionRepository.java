@@ -86,8 +86,28 @@ public class RecordingTransactionRepository implements TransactionRepository {
 	}
 
 	@Override
+	public List<Transaction> findByIds(Collection<Long> ids) {
+		return delegate.findByIds(ids);
+	}
+
+	@Override
 	public List<Transaction> findAll() {
 		return delegate.findAll();
+	}
+
+	@Override
+	public List<Transaction> findBatch(long afterId, int limit) {
+		return delegate.findBatch(afterId, limit);
+	}
+
+	@Override
+	public List<Transaction> findPendingBatch(long afterId, int limit) {
+		return delegate.findPendingBatch(afterId, limit);
+	}
+
+	@Override
+	public List<Transaction> findByFact(long accountId, BigDecimal amount, LocalDate upTo) {
+		return delegate.findByFact(accountId, amount, upTo);
 	}
 
 	@Override
@@ -98,6 +118,16 @@ public class RecordingTransactionRepository implements TransactionRepository {
 	@Override
 	public List<Transaction> findByAccount(long accountId) {
 		return delegate.findByAccount(accountId);
+	}
+
+	@Override
+	public List<Transaction> findOpeningCandidates(long accountId) {
+		return delegate.findOpeningCandidates(accountId);
+	}
+
+	@Override
+	public Optional<LocalDate> firstPostedOnExcept(long accountId, Collection<Long> excluded) {
+		return delegate.firstPostedOnExcept(accountId, excluded);
 	}
 
 	@Override
@@ -123,6 +153,21 @@ public class RecordingTransactionRepository implements TransactionRepository {
 	@Override
 	public boolean hasEntriesAfter(long accountId, LocalDate date) {
 		return delegate.hasEntriesAfter(accountId, date);
+	}
+
+	@Override
+	public Map<LocalDate, BigDecimal> balances(long accountId, Collection<LocalDate> dates, BalanceMode mode) {
+		return delegate.balances(accountId, dates, mode);
+	}
+
+	@Override
+	public Optional<LocalDate> firstPostedOn(long accountId) {
+		return delegate.firstPostedOn(accountId);
+	}
+
+	@Override
+	public Optional<LocalDate> lastPostedOn(long accountId, LocalDate upTo) {
+		return delegate.lastPostedOn(accountId, upTo);
 	}
 
 	private static AggregateKey key(long id) {

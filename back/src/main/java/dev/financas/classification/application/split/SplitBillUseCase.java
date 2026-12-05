@@ -122,7 +122,7 @@ public class SplitBillUseCase {
 				debtorAccounts.add(account);
 				allocations.add(new Allocation(account, debtor.amount()));
 			}
-			String name = reclassifier.classifier().resolve(tx).name();
+			String name = reclassifier.classifierFor(List.of(tx)).resolve(tx).name();
 			Transaction saved = transactions.save(tx.split(allocations, ClassificationSource.MANUAL));
 			for (int i = 0; i < debtorAccounts.size(); i++) {
 				for (long payeeId : command.debtors().get(i).payeeIds()) {
@@ -156,8 +156,7 @@ public class SplitBillUseCase {
 	/** A regra "favorecido, entrada → conta", no fim da ordem; nada muda se o favorecido já tem uma para a conta. */
 	private void ruleFor(long payeeId, Account account) {
 		Payee payee = payees.findExisting(payeeId);
-		List<Rule> all = rules.findAll();
-		Optional<Rule> existing = PayeeRules.of(all, payee.id())
+		Optional<Rule> existing = PayeeRules.of(rules.findByPayee(payee.id()), payee.id())
 			.stream()
 			.filter(rule -> rule.when().direction() == Direction.IN
 					&& Objects.equals(rule.then().counterAccountId(), account.id()))
@@ -165,7 +164,7 @@ public class SplitBillUseCase {
 		if (existing.isPresent()) {
 			return;
 		}
-		int next = all.stream().mapToInt(Rule::priority).max().orElse(0) + 1;
+		int next = rules.maxPriority().orElse(0) + 1;
 		rules.save(PayeeRules.rule(payee.id(), Direction.IN, account.id()).withPriority(next));
 	}
 

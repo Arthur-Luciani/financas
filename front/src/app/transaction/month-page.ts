@@ -215,7 +215,6 @@ export class MonthPage {
   protected readonly capitalize = capitalize;
 
   constructor() {
-    this.accounts.ensureLoaded();
     // ↑/↓ no painel: a lista rola o mínimo para a transação aberta continuar à vista
     afterEachStep(this.drawer.reveal, () => revealActive(this.host.nativeElement, '.tx', this.drawer.revealDirection));
     // recarrega o resumo quando o mês muda e sempre que a visão geral muda (revisão, correção,

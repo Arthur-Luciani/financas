@@ -13,7 +13,6 @@ import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.account.AccountType;
 import dev.financas.ledger.domain.balance.BalanceMode;
-import dev.financas.ledger.domain.transaction.Entry;
 
 /**
  * Caso de uso: o bloco "A receber" do Início (ADR-0048, item 6): cada devedor com saldo em aberto na conta dele, o
@@ -45,9 +44,9 @@ public class GetReceivablesUseCase {
 
 	public Receivables receivables() {
 		LocalDate today = LocalDate.now(clock);
-		List<Receivable> debtors = accounts.findAll()
+		List<Receivable> debtors = accounts.findChildrenOfType(AccountType.RECEIVABLE)
 			.stream()
-			.filter(account -> account.type() == AccountType.RECEIVABLE && !account.isTopLevel() && !account.archived())
+			.filter(account -> !account.archived())
 			.map(account -> of(account, today))
 			.filter(receivable -> receivable.balance().signum() != 0)
 			.sorted(Comparator.comparing(Receivable::balance).reversed())
@@ -58,14 +57,8 @@ public class GetReceivablesUseCase {
 
 	private Receivable of(Account account, LocalDate today) {
 		BigDecimal balance = transactions.balance(account.id(), today, BalanceMode.WITH_PENDING);
-		LocalDate last = transactions.findByAccount(account.id())
-			.stream()
-			.flatMap(tx -> tx.entries().stream())
-			.filter(entry -> entry.account().id() == account.id())
-			.map(Entry::postedOn)
-			.filter(date -> !date.isAfter(today))
-			.max(Comparator.naturalOrder())
-			.orElse(null);
+		// o último dia com lançamento na conta, agregado no banco (#558, etapa 3)
+		LocalDate last = transactions.lastPostedOn(account.id(), today).orElse(null);
 		return new Receivable(account.id(), account.name(), balance, last);
 	}
 }

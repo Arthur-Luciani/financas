@@ -31,6 +31,16 @@ export function doMesmoFavorecido(fila) {
   return [];
 }
 
+/** As pendentes da Revisão de todos os meses a revisar (a rota pede um mês: #558). */
+export async function filaPendente() {
+  const meses = (await api('/overview')).toReview.map((item) => item.period);
+  const fila = [];
+  for (const mes of meses) {
+    fila.push(...(await api(`/review?month=${mes}`)).pending);
+  }
+  return fila;
+}
+
 /** Dinheiro como o Cofre mostra: `R$ 1.234,56`, `-R$ 70,54` com o sinal do sinal. */
 export function brl(valor, { sinal = false } = {}) {
   const centavos = Math.round(valor * 100) / 100; // o sinal segue o que a tela mostra: -0,004 aparece como R$ 0,00
@@ -41,6 +51,16 @@ export function brl(valor, { sinal = false } = {}) {
 }
 
 export async function api(caminho, { metodo = 'GET', corpo } = {}) {
+  // as listas de Favorecidos e de Regras vêm em página (#558, etapa 7): quem pede a lista sem filtro recebe os itens
+  // das páginas todas, para as jornadas continuarem conferindo o conjunto
+  if (metodo === 'GET' && (caminho === '/payees' || caminho === '/rules')) {
+    const itens = [];
+    for (let offset = 0; ; offset += 200) {
+      const pagina = await api(`${caminho}?limit=200&offset=${offset}`);
+      itens.push(...pagina.items);
+      if (itens.length >= pagina.total || pagina.items.length === 0) return itens;
+    }
+  }
   const resposta = await fetch(`${BASE}/api${caminho}`, {
     method: metodo,
     headers: corpo === undefined ? {} : { 'content-type': 'application/json' },
@@ -95,4 +115,15 @@ export async function abrir(page, rota) {
   await page.goto(`${BASE}${rota}`);
   await page.waitForLoadState('networkidle');
   await page.locator('app-skeleton').first().waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {});
+}
+
+/**
+ * Digita na busca do seletor de categoria e espera a resposta do servidor (#558, etapa 8): a busca espera o digitar
+ * parar e pergunta ao back, e o ↵ ou o clique só valem depois que a lista chegou.
+ */
+export async function buscarCategoria(page, busca, texto) {
+  const resposta = page.waitForResponse((r) => r.url().includes('/api/accounts/options/search') && r.ok());
+  await busca.fill(texto);
+  await resposta;
+  await page.getByText('Buscando…').waitFor({ state: 'detached' });
 }

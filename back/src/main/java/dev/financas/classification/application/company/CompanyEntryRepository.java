@@ -1,5 +1,6 @@
 package dev.financas.classification.application.company;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
@@ -18,6 +19,9 @@ public interface CompanyEntryRepository {
 	boolean lacksActivity(String cnpj);
 
 	List<CompanyEntry> findAll();
+
+	/** As respostas guardadas destes CNPJs (os sem resposta não vêm). */
+	List<CompanyEntry> findByCnpjs(Collection<String> cnpjs);
 
 	/** Guarda a resposta; uma já guardada só ganha a descrição do ramo que faltava, nada mais muda. */
 	void save(CompanyEntry entry);
