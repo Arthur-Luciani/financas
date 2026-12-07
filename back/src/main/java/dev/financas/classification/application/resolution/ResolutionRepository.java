@@ -48,6 +48,12 @@ public interface ResolutionRepository {
 	/** O uso destes favorecidos, pelo favorecido (os sem transação ficam de fora); agregado no banco (#573). */
 	Map<Long, PayeeUse> payeeUses(Collection<Long> payeeIds);
 
+	/**
+	 * O nome mostrado na transação mais recente de cada um destes favorecidos, pelo favorecido (os sem nome gravado
+	 * ficam de fora); para a busca do seletor (#573).
+	 */
+	Map<Long, String> lastPayeeNames(Collection<Long> payeeIds);
+
 	/** Os favorecidos com mais transações na resolução gravada, do mais usado ao menos; até {@code limit} (#573). */
 	List<Long> mostUsedPayees(int limit);
 }

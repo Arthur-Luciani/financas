@@ -149,6 +149,65 @@ describe('app-payee-picker', () => {
     expect(marked[0].querySelector('.mark')!.textContent).toBe('✓');
   });
 
+  it('o escolhido fora dos mais usados fica à vista, em cima', async () => {
+    await create(7);
+    await open();
+    expect(headings()).toEqual(['Escolhido', 'Mais usados']);
+    expect(labels()[0]).toBe('Sem uso');
+    const marked = [...el.querySelectorAll('.options .row[aria-selected="true"]')];
+    expect(marked.map((r) => r.querySelector('.label')!.textContent!.trim())).toEqual(['Sem uso']);
+  });
+
+  it('o escolhido entre os mais usados não se repete em cima', async () => {
+    await create(3);
+    await open();
+    expect(headings()).toEqual(['Mais usados']);
+    expect(labels().filter((l) => l === 'Mercado')).toHaveLength(1);
+  });
+
+  it('a busca que falha diz que falhou, em vez de "Nenhum favorecido."', async () => {
+    await create();
+    await open();
+    await typeOnly('banca');
+    await new Promise((r) => setTimeout(r, 150));
+    const http = TestBed.inject(HttpTestingController);
+    for (const req of http.match((r) => r.url === '/api/payees/options' && r.params.has('q'))) {
+      req.flush('falhou', { status: 500, statusText: 'Erro' });
+    }
+    await render();
+    expect(notes()).toEqual(['Não deu para buscar os favorecidos. Tente de novo.']);
+    expect(labels()).toEqual([]);
+  });
+
+  it('os mais usados que falham dizem que falharam e convidam a buscar', async () => {
+    await create();
+    field().click();
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    for (const req of http.match((r) => r.url === '/api/payees/options' && !r.params.has('q') && !r.params.has('ids'))) {
+      req.flush('falhou', { status: 500, statusText: 'Erro' });
+    }
+    await render();
+    expect(notes()).toEqual(['Não deu para carregar os favorecidos. Digite para buscar.']);
+  });
+
+  it('reaberta, o mesmo texto busca de novo, sem mostrar o achado da vez anterior', async () => {
+    await create();
+    await open();
+    await type('banca');
+    expect(labels()).toEqual(['Banca']);
+    await press('Escape');
+    await press('Escape');
+    expect(el.querySelector('.pop')).toBeNull();
+    await open();
+    server = OPTIONS.map((o) => (o.id === 6 ? { ...o, name: 'Banca do Zé' } : o));
+    await typeOnly('banca');
+    expect(notes()).toEqual(['Buscando…']);
+    await new Promise((r) => setTimeout(r, 150));
+    await render();
+    expect(labels()).toEqual(['Banca do Zé']);
+  });
+
   it('↑/↓ andam, ↵ escolhe e fecha', async () => {
     await create();
     await open();

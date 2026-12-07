@@ -1,6 +1,6 @@
 import { Component, DestroyRef, ElementRef, booleanAttribute, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { Subscription, catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import { Subscription, catchError, debounceTime, map, of, switchMap } from 'rxjs';
 
 import { PayeeOption, PayeeOptions } from '../../api/types';
 import { ComboList, comboKey } from '../combobox';
@@ -55,27 +55,28 @@ export class PayeePicker {
   protected readonly query = this.combo.query;
   protected readonly listId = this.combo.id;
 
-  /** os mais usados, pedidos ao abrir */
-  private readonly top = signal<PayeeOptions | null>(null);
+  /** os mais usados, pedidos ao abrir; `failed` quando o pedido falhou */
+  private readonly top = signal<PayeeOptions | 'failed' | null>(null);
   /** o pedido dos mais usados em curso: fechar (ou reabrir) o descarta */
   private topRequest: Subscription | null = null;
-  /** o que a busca achou no servidor, com o texto a que responde */
-  private readonly found = signal<{ q: string; result: PayeeOptions } | null>(null);
+  /** o que a busca achou no servidor (ou `failed`), com o texto a que responde */
+  private readonly found = signal<{ q: string; result: PayeeOptions | 'failed' } | null>(null);
 
   protected readonly selected = computed(() => this.store.get(this.value()));
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.topRequest?.unsubscribe());
-    // a busca é do servidor: espera o digitar parar e descarta a resposta de um texto que já passou
+    // a busca é do servidor: espera o digitar parar e descarta a resposta de um texto que já passou. Sem
+    // `distinctUntilChanged`: o mesmo texto digitado de novo (ao reabrir a lista) busca de novo, em vez de ficar com
+    // o achado da vez anterior
     toObservable(computed(() => this.combo.query().trim()))
       .pipe(
         debounceTime(120),
-        distinctUntilChanged(),
         switchMap((q) =>
           q
             ? this.store.search(q).pipe(
-                map((result) => ({ q, result })),
-                catchError(() => of({ q, result: { items: [], total: 0 } })),
+                map((result): { q: string; result: PayeeOptions | 'failed' } => ({ q, result })),
+                catchError(() => of({ q, result: 'failed' as const })),
               )
             : of(null),
         ),
@@ -113,13 +114,23 @@ export class PayeePicker {
       const found = this.found();
       if (found?.q !== raw) {
         rows.push(heading('searching', 'Buscando…', true));
+      } else if (found.result === 'failed') {
+        rows.push(heading('failed', 'Não deu para buscar os favorecidos. Tente de novo.', true));
       } else {
         rows.push(...found.result.items.map((p) => row(p, 'f')));
       }
     } else {
       const top = this.top();
+      // o escolhido fica à vista mesmo fora dos mais usados
+      const chosen = this.selected();
+      const showChosen = chosen !== undefined && (top === null || top === 'failed' || !top.items.some((p) => p.id === chosen.id));
+      if (showChosen) {
+        rows.push(heading('h-chosen', 'Escolhido'), row(chosen, 'c'));
+      }
       if (top === null) {
         rows.push(heading('loading', 'Carregando…', true));
+      } else if (top === 'failed') {
+        rows.push(heading('failed', 'Não deu para carregar os favorecidos. Digite para buscar.', true));
       } else if (top.total > 0) {
         if (top.items.length > 0) {
           rows.push(heading('h-top', 'Mais usados'), ...top.items.map((p) => row(p, 't')));
@@ -144,11 +155,12 @@ export class PayeePicker {
 
   protected open(): void {
     this.combo.setQuery('');
+    this.found.set(null);
     this.top.set(null);
     this.topRequest?.unsubscribe();
     this.topRequest = this.store
       .mostUsed()
-      .pipe(catchError(() => of({ items: [], total: 0 })))
+      .pipe(catchError(() => of('failed' as const)))
       .subscribe((r) => this.top.set(r));
     this.isOpen.set(true);
     setTimeout(() => this.search()?.nativeElement.focus());

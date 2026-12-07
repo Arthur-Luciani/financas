@@ -23,6 +23,11 @@ class PayeeOptionsFlowTest extends ClassificationFlowTest {
 		return list(options.get("items")).stream().map(e -> e.get("name").asString()).toList();
 	}
 
+	private JsonNode person(long account, String amount, String date, String name, String document) {
+		return record(account, amount, date, "PIX", "PIX ENVIADO",
+				Map.of("name", name, "personType", "INDIVIDUAL", "document", document));
+	}
+
 	private long register(JsonNode transaction) {
 		return api().post(Map.of("transactionId", transaction.get("id").asLong()), "/api/payees").ok().get("payee")
 			.get("id").asLong();
@@ -47,7 +52,10 @@ class PayeeOptionsFlowTest extends ClassificationFlowTest {
 		assertThat(top.get("total").asInt()).isEqualTo(3);
 
 		// a busca: parte do nome, sem acento nem caixa; o apelido e o nome do cadastro
-		assertThat(names(options("?q=joao"))).containsExactly("João Seletor");
+		JsonNode joaoFound = options("?q=joao");
+		assertThat(names(joaoFound)).containsExactly("João Seletor");
+		assertThat(joaoFound.get("items").get(0).get("count").asInt()).isEqualTo(3);
+		assertThat(joaoFound.get("total").asInt()).isEqualTo(3);
 		assertThat(names(options("?q=SELETOR"))).containsExactly("João Seletor", "Maria Seletor");
 		assertThat(names(options("?q=pao quente"))).containsExactly("Pão Quente");
 		JsonNode byName = list(options("?q=padaria").get("items")).getFirst();
@@ -58,6 +66,13 @@ class PayeeOptionsFlowTest extends ClassificationFlowTest {
 		// pelos ids: o rótulo do escolhido, na ordem pedida
 		assertThat(names(options("?ids=" + maria + "," + joao))).containsExactly("Maria Seletor", "João Seletor");
 		assertThat(options("?ids=" + joao).get("items").get(0).get("alias").isNull()).isTrue();
+
+		// o nome mostrado que só a resolução tem: o mesmo CPF com outro nome, na transação mais recente
+		long bruna = register(person(checking, "-40.00", "2026-09-07", "Bruna Seletor", "11122233344"));
+		person(checking, "-41.00", "2026-09-08", "Bruna Lima", "11122233344");
+		JsonNode byLastName = options("?q=lima");
+		assertThat(list(byLastName.get("items")).stream().map(e -> e.get("id").asLong()).toList()).containsExactly(bruna);
+		assertThat(byLastName.get("items").get(0).get("count").asInt()).isEqualTo(2);
 
 		assertThat(api().get("/api/payees/options?limit=0").status()).isEqualTo(400);
 		assertThat(api().get("/api/payees/options?limit=1000").status()).isEqualTo(400);
