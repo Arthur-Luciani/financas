@@ -8,7 +8,7 @@
   "entrega": "entrega/565-comando-repetido",
   "pr": null,
   "painel": 7503024032,
-  "sessao": "https://claude.ai/code/cse_015EoPZtDhdViKd87R4woQoL",
+  "sessao": "https://claude.ai/code/cse_015EoPZw12DduVjBmCEGLZeA",
   "pergunta": {
     "branch": "perf/565-desfazer-em-lote",
     "feito": "Na branch: `TrackedAggregate.findByIds` e `withFactsOf` em lote; `UndoChangeSetUseCase` lendo o estado de agora e o depois numa leitura por tipo; os cinco `Tracked*` com as conferências do `restore` em lote; teste novo `UndoBatchFlowTest` (reprova o código antigo); `mvn test` do back e `verificar.mjs` verdes; Handoff da etapa 3 no plano com as medidas. Falta o `/code-review`, o `conferir-contrato` e o PR.",
