@@ -73,7 +73,7 @@ class ScaleFlowTest extends FlowTest {
 			Map.entry("GET /api/transactions", 2L), Map.entry("GET /api/transactions/search", 6L),
 			Map.entry("GET /api/payees", 19L), Map.entry("GET /api/rules", 4L),
 			Map.entry("GET /api/join-suggestions", 2L), Map.entry("GET /api/overview", 5L),
-			Map.entry("POST /api/review/{id}", 57L));
+			Map.entry("POST /api/review/{id}", 51L));
 
 	/**
 	 * As rotas cujas linhas lidas crescem com o histórico, cada uma com o motivo (ADR-0052, item 6): o que devolvem é

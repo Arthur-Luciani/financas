@@ -11,7 +11,6 @@ import dev.financas.history.application.ChangeSetClosing;
 import dev.financas.history.domain.AggregateChange;
 import dev.financas.history.domain.OpenChangeSet;
 import dev.financas.ledger.application.LedgerAggregates;
-import dev.financas.ledger.application.account.AccountRepository;
 import dev.financas.ledger.domain.account.AccountRef;
 import dev.financas.ledger.domain.transaction.Entry;
 import dev.financas.ledger.domain.transaction.Transaction;
@@ -28,12 +27,9 @@ import dev.financas.ledger.domain.transaction.Transaction;
 @Order(Ordered.LOWEST_PRECEDENCE)
 public class OpeningBalanceOnChangeSetClose implements ChangeSetClosing {
 
-	private final AccountRepository accounts;
-
 	private final OpeningBalances openingBalances;
 
-	public OpeningBalanceOnChangeSetClose(AccountRepository accounts, OpeningBalances openingBalances) {
-		this.accounts = accounts;
+	public OpeningBalanceOnChangeSetClose(OpeningBalances openingBalances) {
 		this.openingBalances = openingBalances;
 	}
 
@@ -55,8 +51,6 @@ public class OpeningBalanceOnChangeSetClose implements ChangeSetClosing {
 				}
 			}
 		}
-		for (long accountId : touched) {
-			accounts.findById(accountId).ifPresent(openingBalances::refresh);
-		}
+		openingBalances.refresh(touched);
 	}
 }

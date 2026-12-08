@@ -214,6 +214,66 @@ Evitar que o fechamento de uma alteração (`ClassifyOnChangeSetClose` e o recá
 
 ### Handoff
 
+**Feito.**
+- `Reclassifier.inBatches` para no lote incompleto: não pede o lote vazio depois do último. Propriedade nova no
+  `BatchesPropertyTest` (`aShortBatchIsTheLastOneAsked`: com `n` transações e lote `b`, `n / b + 1` leituras; cobre
+  `< b`, `== b` e `> b`). Vale para todos os que passam em lotes (correção, regras, resoluções na partida).
+- `Reclassifier.save` grava as que o classificador mudou num `saveAll` só por lote, em vez de um `save` por transação.
+- `Reclassifier.classifyOnClose` (chamado pelo `ClassifyOnChangeSetClose`) troca a sequência `reapply` →
+  `classifyArrived` → `refreshResolutions`:
+  - as tocadas saem do último depois de cada uma na alteração aberta (o `RecordingTransactionRepository` já o releu do
+    banco no `saveAll`, etapa 1), sem `findByIds`;
+  - com o cadastro mudado, uma passada só por todas (`findBatch`): em cada lote, o mesmo classificador reaplica nas
+    pendentes e refaz a resolução; depois, as que chegaram e a resolução só das que a chegada mudou;
+  - sem cadastro mudado, um classificador para as que chegaram, as saídas das devoluções e as tocadas (se cabem num
+    lote), usado também na resolução; a devolução e as classificadas gravadas num `saveAll` só; a conta
+    "A classificar" sai do classificador, sem `findSystem`.
+  - o `classifyArrived(Collection<Long>)` público virou privado (só o fechamento o usava).
+- `OpeningBalanceOnChangeSetClose` → `OpeningBalances.refresh(Collection<Long>)`: as âncoras de todas as contas tocadas
+  numa leitura (`BalanceAssertionRepository.findByAccounts`, com `IN`); a conta sem âncora não lê mais nada (antes, um
+  `findById` e um `findByAccount` por conta tocada).
+- Teste novo `ClosingFlowTest`: a unidade de trabalho abre só em volta dos `ChangeSetClosing` (uma alteração por fora
+  do caso de uso) e as leituras do classificador, dos lotes, das resoluções e das âncoras não se repetem; chegadas com
+  devolução, cadastro mudado com chegada, e âncora com três contas tocadas. Reprova o código de antes nos três.
+- `ScaleFlowTest.BUDGET` de `POST /api/review/{id}`: 57 → 51 (medido: 51 com pouco e com muito histórico).
+
+**Medido** (`mvn -B test -Dskip.installnodenpm -Dskip.npm`, `back/target/sensores/resumo.md`; vezes = soma das
+repetições das linhas daquele site):
+
+| | antes (`e4d24d3`) | depois |
+|---|---|---|
+| Achados de comando repetido | 740 | 501 |
+| `JdbcCandidateRuleRepository.findCandidates` (linhas / vezes) | 75 / 210 | 33 / 110 |
+| `JdbcPayeeRepository.load` | 145 / 545 | 82 / 413 |
+| `JdbcAccountRepository.findSystemAccounts` | 35 / 107 | 21 / 64 |
+| `JdbcCompanyEntryRepository.findByCnpjs` | 21 / 50 | 12 / 27 |
+| `JdbcBalanceAssertionRepository.findByAccount` | 18 / 57 | 7 / 31 |
+| `JdbcAccountRepository.findByIds` | 50 / 142 | 29 / 85 |
+| Tempo dos `*FlowTest` (soma do Surefire) | 158,8 s | 154,8 s |
+
+**Pegadinhas.**
+- O sensor normaliza o SQL: toda carga de transações (`load`) repete a consulta dos lançamentos
+  (`FROM entry e JOIN account a … transaction_id IN`), e a releitura do `saveAll` repete a de cabeçalho por id. No fim
+  da alteração isso ainda aparece (o `findByFact` da devolução, a releitura do `saveAll` da classificação e a da
+  abertura). Por isso o `ClosingFlowTest` olha só as leituras que esta etapa tira.
+- Os achados que sobram do classificador vêm de fora do fechamento: o caso de uso monta um classificador antes (a
+  revisão, a correção, a prévia, os favorecidos) e o fechamento monta outro; e o `ReviewUseCase.decide` com "Sempre
+  para" chama `reapply()` dentro da alteração, que o fechamento repete. Mexer nisso é passar o classificador do caso
+  de uso para o fechamento.
+- Com o cadastro mudado, a resolução do último lote espera a chegada (as que a chegada muda costumam estar nele): assim
+  a resolução de cada uma é lida uma vez. Com mais de um lote (mais de 500 transações) e a saída de uma devolução num
+  lote anterior, o fechamento monta um segundo classificador; os testes não têm esse tamanho.
+- O classificador montado para o "antes" das transações serve depois de classificá-las: as candidatas saem dos fatos
+  (que a classificação não muda), e a conta que a classificação põe vem de uma regra candidata ou é de sistema.
+
+**Pendências.**
+- O caso de uso e o fechamento montando dois classificadores, e o `reapply()` do `ReviewUseCase.decide` → #565
+  (etapa 5).
+- A abertura com mais de uma conta com âncora tocada lê conta, aberturas, candidatas, saldo e primeiro dia uma vez
+  por conta (N+1 entre contas); a âncora gravada pelo `AnchorsUseCase.record` refaz a abertura e o fechamento a refaz
+  de novo (`POST /api/accounts/{id}/anchors` e a sincronização) → etapas 4 e 5 deste plano.
+- A consulta dos lançamentos repetida entre cargas de transações na mesma requisição → etapa 5 deste plano.
+
 ## 3. Desfazer em lote
 
 **Revisar:** não — otimização interna do desfazer; a semântica de conflito e restauração (ADR-0016) permanece idêntica.
