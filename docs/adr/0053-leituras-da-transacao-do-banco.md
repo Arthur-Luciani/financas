@@ -42,6 +42,12 @@ apagar), antes de ela ir ao banco. Escrita por fora do repositório (SQL de outr
 do banco) não pode existir para um tipo lido pela peça; quem adota a peça confere isso e registra no Javadoc. Só se
 guarda o que é imutável: as entidades do domínio (CLAUDE.md) e listas imutáveis delas.
 
+**Nota (#565, etapa 6):** o tipo lido por chave pode ser esquecido só nas chaves gravadas (`wrote(tipo, chaves)`),
+quando a gravação sabe quais muda: as transações pelo id são esquecidas só nas gravadas e nas apagadas, e o que depende
+de outras (as consultas, as somas) fica num tipo à parte, esquecido inteiro em toda gravação. As regras candidatas
+(`JdbcCandidateRuleRepository`) são lidas pela peça no tipo `rule`, que o `JdbcRuleRepository`, o único que grava a
+tabela, esquece em toda gravação.
+
 ### 4. O antes e o depois do ADR-0016 continuam vindo do banco
 O "antes" de um agregado é o que o banco tinha na **primeira leitura dele na transação**; o "depois", o que o banco
 devolveu depois da gravação, que esquece o tipo e por isso relê. Uma leitura servida pela peça é a do banco naquela
@@ -52,6 +58,9 @@ transação: o SQLite a isola (serializável), outra transação não muda o que
 A peça entra com as contas de sistema (`JdbcAccountRepository.findSystem` e `findSystemAccounts`), e as etapas
 seguintes da #565 a levam às transações e à classificação, aos favorecidos, regras e contas, e às leituras e eventos,
 cada uma com o teste de que a leitura não se repete.
+
+O sensor de comando repetido segue a mesma regra desde a etapa 6 da #565 (emenda ao ADR-0052, item 1): a leitura
+depois de uma gravação da tabela dela não repete a de antes.
 
 ## Alternativas consideradas
 

@@ -3,6 +3,10 @@ package dev.financas.history.infra;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
@@ -136,6 +140,57 @@ class SpringTransactionReadsTest {
 		});
 
 		assertThat(loads).hasValue(2);
+	}
+
+	@Test
+	void readAllLoadsOnlyTheKeysThisTransactionHasNotReadInOneCall() {
+		inTransaction.executeWithoutResult(status -> {
+			assertThat(reads.readAll("transaction", List.of(1L, 2L), keys -> found(keys, 1L)))
+				.containsExactly(Map.entry(1L, "1"));
+			assertThat(reads.readAll("transaction", List.of(2L, 1L, 3L), keys -> found(keys, 1L, 2L, 3L)))
+				.containsExactly(Map.entry(1L, "1"), Map.entry(3L, "3"));
+		});
+
+		// a chave 2 ficou como não achada na primeira leitura; só a 3 foi ao banco na segunda
+		assertThat(loads).hasValue(2);
+		assertThat(loadedKeys).containsExactly(List.of(1L, 2L), List.of(3L));
+	}
+
+	@Test
+	void aWriteOfSomeKeysForgetsOnlyThem() {
+		inTransaction.executeWithoutResult(status -> {
+			reads.readAll("transaction", List.of(1L, 2L), keys -> found(keys, 1L, 2L));
+
+			reads.wrote("transaction", List.of(2L));
+
+			assertThat(reads.readAll("transaction", List.of(1L, 2L), keys -> found(keys, 1L, 2L)))
+				.containsOnlyKeys(1L, 2L);
+		});
+
+		assertThat(loadedKeys).containsExactly(List.of(1L, 2L), List.of(2L));
+	}
+
+	@Test
+	void aWriteOfSomeKeysInsideANewTransactionForgetsThemOutsideToo() {
+		inTransaction.executeWithoutResult(status -> {
+			reads.readAll("transaction", List.of(1L, 2L), keys -> found(keys, 1L, 2L));
+			inNewTransaction.executeWithoutResult(inner -> reads.wrote("transaction", List.of(1L)));
+
+			reads.readAll("transaction", List.of(1L, 2L), keys -> found(keys, 1L, 2L));
+		});
+
+		assertThat(loadedKeys).containsExactly(List.of(1L, 2L), List.of(1L));
+	}
+
+	private final List<List<Long>> loadedKeys = new ArrayList<>();
+
+	/** O loader do {@code readAll}: acha só as chaves {@code existing} entre as pedidas. */
+	private Map<Long, String> found(List<Long> keys, Long... existing) {
+		loads.incrementAndGet();
+		loadedKeys.add(List.copyOf(keys));
+		Map<Long, String> result = new LinkedHashMap<>();
+		keys.stream().filter(List.of(existing)::contains).forEach(key -> result.put(key, String.valueOf(key)));
+		return result;
 	}
 
 }

@@ -131,8 +131,8 @@ public class RecordingTransactionRepository implements TransactionRepository {
 	}
 
 	@Override
-	public List<Transaction> findByFact(long accountId, BigDecimal amount, LocalDate upTo) {
-		return delegate.findByFact(accountId, amount, upTo);
+	public List<Transaction> findByFacts(Collection<FactLookup> lookups) {
+		return delegate.findByFacts(lookups);
 	}
 
 	@Override
@@ -166,8 +166,8 @@ public class RecordingTransactionRepository implements TransactionRepository {
 	}
 
 	@Override
-	public boolean isOpeningBalance(long id) {
-		return delegate.isOpeningBalance(id);
+	public Set<Long> openingBalancesAmong(Collection<Long> ids) {
+		return delegate.openingBalancesAmong(ids);
 	}
 
 	@Override

@@ -57,8 +57,9 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * Cada carga é uma consulta só (a transação e os lançamentos pela junção), e toda leitura passa pelo
  * {@link TransactionReads} (ADR-0053): na mesma transação do banco, o que já foi lido e não mudou não se relê, e as
  * transações carregadas por qualquer consulta servem às leituras pelo id. Só este repositório grava
- * {@code ledger_transaction} e {@code entry} (sem cascata do banco nelas), e toda gravação esquece o tipo antes de ir
- * ao banco; por isso o "depois" de uma gravação é relido do banco (ADR-0016, ADR-0053 item 4).
+ * {@code ledger_transaction} e {@code entry} (sem cascata do banco nelas), e toda gravação esquece, antes de ir ao
+ * banco, as consultas e as transações que ela toca; por isso o "depois" de uma gravação é relido do banco (ADR-0016,
+ * ADR-0053 item 4), e a transação que ela não toca continua a lida.
  */
 @Repository
 public class JdbcTransactionRepository implements TransactionRepository {
@@ -77,11 +78,17 @@ public class JdbcTransactionRepository implements TransactionRepository {
 	private static final String ORDER = " ORDER BY t.date, t.id, CASE en.role WHEN 'FACT' THEN 0 ELSE 1 END, en.id";
 
 	/**
-	 * O tipo das transações no {@link TransactionReads}: as leituras pelo id ({@link ById}), as consultas
-	 * ({@link Query}) e as somas sobre os lançamentos. Toda gravação em {@code ledger_transaction} ou {@code entry}
-	 * passa por {@link #saveAll} ou {@link #markOpeningBalance}.
+	 * As transações pelo id ({@link ById}) no {@link TransactionReads}: uma gravação esquece só as que ela toca (as
+	 * gravadas e as apagadas), e as outras lidas na transação do banco ficam. Toda gravação em
+	 * {@code ledger_transaction} ou {@code entry} passa por {@link #saveAll} ou {@link #markOpeningBalance}.
 	 */
 	private static final String KIND = "transaction";
+
+	/**
+	 * As consultas ({@link Query}) e as somas sobre os lançamentos no {@link TransactionReads}: dependem de transações
+	 * que a gravação não sabe dizer quais, e toda gravação as esquece inteiras.
+	 */
+	private static final String QUERY_KIND = "transaction-query";
 
 	private final JdbcClient jdbc;
 
@@ -186,7 +193,7 @@ public class JdbcTransactionRepository implements TransactionRepository {
 	 * que vierem ficam também para as leituras pelo id.
 	 */
 	private List<Transaction> cached(Query query, Supplier<List<Transaction>> loader) {
-		return reads.read(KIND, query, () -> {
+		return reads.read(QUERY_KIND, query, () -> {
 			List<Transaction> loaded = List.copyOf(loader.get());
 			Map<ById, Transaction> byId = new HashMap<>();
 			loaded.forEach(tx -> byId.put(new ById(tx.id()), tx));
@@ -197,7 +204,7 @@ public class JdbcTransactionRepository implements TransactionRepository {
 
 	/** Uma leitura sobre as tabelas das transações que não devolve transações (somas, datas, contagens). */
 	private <T> T cachedValue(Query query, Supplier<T> loader) {
-		return reads.read(KIND, query, loader);
+		return reads.read(QUERY_KIND, query, loader);
 	}
 
 	@Override
@@ -224,22 +231,70 @@ public class JdbcTransactionRepository implements TransactionRepository {
 					.param("limit", limit))));
 	}
 
+	/** Procuras por consulta: três parâmetros cada, abaixo do teto do SQLite. */
+	private static final int LOOKUPS_PER_QUERY = 100;
+
 	@Override
-	public List<Transaction> findByFact(long accountId, BigDecimal amount, LocalDate upTo) {
-		// o valor em centavos pelo índice parcial da V24; o sinal e o resto o domínio confere
-		long cents = amount.abs().movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact();
-		return cached(new Query("byFact", accountId, cents, upTo), () -> load("""
-				t.id IN (SELECT e.transaction_id FROM entry e WHERE e.role = 'FACT'
-				    AND CAST(round(abs(e.amount) * 100) AS INTEGER) = :cents AND e.posted_on <= :upTo
-				    AND e.account_id = :account)""",
-				spec -> spec.param("cents", cents)
-					.param("upTo", upTo.toString())
-					.param("account", accountId)))
+	public List<Transaction> findByFacts(Collection<FactLookup> lookups) {
+		List<FactLookup> distinct = lookups.stream().distinct().toList();
+		Map<Long, Transaction> found = new HashMap<>();
+		for (int from = 0; from < distinct.size(); from += LOOKUPS_PER_QUERY) {
+			List<FactLookup> chunk = distinct.subList(from, Math.min(distinct.size(), from + LOOKUPS_PER_QUERY));
+			List<Object> key = new ArrayList<>();
+			chunk.forEach(lookup -> key.addAll(List.of(lookup.accountId(), cents(lookup.amount()), lookup.upTo())));
+			byFacts(chunk, key).stream()
+				.filter(tx -> chunk.stream().anyMatch(lookup -> matches(tx, lookup)))
+				.forEach(tx -> found.put(tx.id(), tx));
+		}
+		return found.values()
 			.stream()
-			.filter(tx -> tx.facts()
-				.stream()
-				.anyMatch(fact -> fact.account().id() == accountId && fact.amount().compareTo(amount) == 0))
+			.sorted(Comparator.comparing(Transaction::date).thenComparing(Transaction::id))
 			.toList();
+	}
+
+	/**
+	 * As transações com um fato de mesmo valor em centavos, até o dia, na conta de alguma das procuras: o valor pelo
+	 * índice parcial da V24, as procuras numa lista {@code VALUES} percorrida primeiro ({@code CROSS JOIN}).
+	 */
+	private List<Transaction> byFacts(List<FactLookup> chunk, List<Object> key) {
+		List<String> rows = new ArrayList<>();
+		for (int i = 0; i < chunk.size(); i++) {
+			rows.add("(:c%1$d, :d%1$d, :a%1$d)".formatted(i));
+		}
+		return cached(new Query("byFacts", key), () -> load("t.id IN (SELECT e.transaction_id FROM (VALUES "
+				+ String.join(", ", rows) + """
+				) k CROSS JOIN entry e WHERE e.role = 'FACT'
+				    AND CAST(round(abs(e.amount) * 100) AS INTEGER) = k.column1 AND e.posted_on <= k.column2
+				    AND e.account_id = k.column3)""", spec -> {
+					StatementSpec with = spec;
+					for (int i = 0; i < chunk.size(); i++) {
+						FactLookup lookup = chunk.get(i);
+						with = with.param("c" + i, cents(lookup.amount()))
+							.param("d" + i, lookup.upTo().toString())
+							.param("a" + i, lookup.accountId());
+					}
+					return with;
+				}));
+	}
+
+	/**
+	 * A transação responde à procura como a consulta de uma procura só: um fato na conta com o valor em centavos e o
+	 * dia (o que o SQL filtrou), e um fato na conta com o valor exato, de sinal (o que o domínio confere).
+	 */
+	private static boolean matches(Transaction tx, FactLookup lookup) {
+		long cents = cents(lookup.amount());
+		boolean bySql = tx.facts()
+			.stream()
+			.anyMatch(fact -> fact.account().id() == lookup.accountId() && cents(fact.amount()) == cents
+					&& !fact.postedOn().isAfter(lookup.upTo()));
+		return bySql && tx.facts()
+			.stream()
+			.anyMatch(fact -> fact.account().id() == lookup.accountId() && fact.amount().compareTo(lookup.amount()) == 0);
+	}
+
+	/** O valor absoluto em centavos, como o índice da V24 o guarda. */
+	private static long cents(BigDecimal amount) {
+		return amount.abs().movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact();
 	}
 
 	private static List<Transaction> byId(List<Transaction> txs) {
@@ -267,7 +322,8 @@ public class JdbcTransactionRepository implements TransactionRepository {
 		Map<Long, Transaction> current = byIds(involved);
 		requireNoEntryFromOutside(transactions, involved, current);
 		List<Long> left = entriesThatLeave(transactions, current);
-		reads.wrote(KIND);
+		reads.wrote(QUERY_KIND);
+		reads.wrote(KIND, involved.stream().map(ById::new).toList());
 		List<Long> savedIds = new ArrayList<>();
 		for (Transaction tx : transactions) {
 			long id = saveHeader(tx);
@@ -287,8 +343,13 @@ public class JdbcTransactionRepository implements TransactionRepository {
 			jdbc.sql("DELETE FROM entry WHERE transaction_id IN (:ids)").param("ids", chunk).update();
 			jdbc.sql("DELETE FROM ledger_transaction WHERE id IN (:ids)").param("ids", chunk).update();
 		}
-		// relidas do banco (a gravação esqueceu o tipo) numa consulta só, na ordem em que vieram
-		Map<Long, Transaction> saved = byIds(savedIds);
+		// as novas também: o id dado pelo banco pode ter sido lido antes como não achado
+		reads.wrote(KIND, savedIds.stream().map(ById::new).toList());
+		// relidas do banco (a gravação as esqueceu) numa consulta só, na ordem em que vieram; as apagadas vão junto e
+		// ficam sabidas como não achadas (o depois delas no histórico, ADR-0016), sem outra consulta
+		List<Long> reread = new ArrayList<>(savedIds);
+		reread.addAll(deleted);
+		Map<Long, Transaction> saved = byIds(reread);
 		return savedIds.stream().map(id -> Objects.requireNonNull(saved.get(id), "transação gravada")).toList();
 	}
 
@@ -379,12 +440,22 @@ public class JdbcTransactionRepository implements TransactionRepository {
 	}
 
 	@Override
-	public boolean isOpeningBalance(long id) {
-		return cachedValue(new Query("isOpeningBalance", id), () -> jdbc
-			.sql("SELECT count(*) FROM ledger_transaction WHERE id = :id AND opening_balance_of IS NOT NULL")
-			.param("id", id)
-			.query(Integer.class)
-			.single() > 0);
+	public Set<Long> openingBalancesAmong(Collection<Long> ids) {
+		List<Long> distinct = ids.stream().distinct().sorted().toList();
+		if (distinct.isEmpty()) {
+			return Set.of();
+		}
+		return cachedValue(new Query("openingBalancesAmong", distinct), () -> {
+			Set<Long> found = new HashSet<>();
+			for (int from = 0; from < distinct.size(); from += IDS_PER_QUERY) {
+				found.addAll(jdbc
+					.sql("SELECT id FROM ledger_transaction WHERE id IN (:ids) AND opening_balance_of IS NOT NULL")
+					.param("ids", distinct.subList(from, Math.min(distinct.size(), from + IDS_PER_QUERY)))
+					.query(Long.class)
+					.list());
+			}
+			return Set.copyOf(found);
+		});
 	}
 
 	@Override
@@ -396,7 +467,8 @@ public class JdbcTransactionRepository implements TransactionRepository {
 
 	/** Marca a transação gravada como o saldo de abertura da conta (o desfazer a recria sem a marca). */
 	public void markOpeningBalance(long id, long accountId) {
-		reads.wrote(KIND);
+		reads.wrote(QUERY_KIND);
+		reads.wrote(KIND, List.of(new ById(id)));
 		jdbc.sql("UPDATE ledger_transaction SET opening_balance_of = :account WHERE id = :id")
 			.param("account", accountId)
 			.param("id", id)

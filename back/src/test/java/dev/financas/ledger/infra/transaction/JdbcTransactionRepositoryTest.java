@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import dev.financas.boot.support.TestDatabase;
 import dev.financas.boot.support.sensors.RepeatedStatementSensor;
 import dev.financas.boot.support.sensors.WorkUnit;
+import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.account.AccountClass;
 import dev.financas.ledger.domain.account.AccountType;
@@ -229,6 +230,49 @@ class JdbcTransactionRepositoryTest {
 
 		assertThat(transactions.findByFact(checking.id(), new BigDecimal("-87.40"), LocalDate.of(2026, 8, 5)))
 			.containsExactly(earlier, out);
+	}
+
+	@Test
+	void manyRefundsLookForTheirCandidatesInOneQueryWithTheSameAnswerAsOneByOne() {
+		Transaction out = save(checking, "-87.40", LocalDate.of(2026, 8, 3));
+		save(checking, "87.40", LocalDate.of(2026, 8, 4));
+		save(checking, "-87.40", LocalDate.of(2026, 8, 6));
+		Transaction other = save(savings, "-87.40", LocalDate.of(2026, 8, 3));
+		save(checking, "-12.00", LocalDate.of(2026, 8, 3));
+		Transaction twelve = save(savings, "-12.00", LocalDate.of(2026, 8, 1));
+		List<TransactionRepository.FactLookup> lookups = List.of(
+				new TransactionRepository.FactLookup(checking.id(), new BigDecimal("-87.40"), LocalDate.of(2026, 8, 5)),
+				new TransactionRepository.FactLookup(savings.id(), new BigDecimal("-12.00"), LocalDate.of(2026, 8, 2)),
+				new TransactionRepository.FactLookup(savings.id(), new BigDecimal("-87.40"), LocalDate.of(2026, 8, 2)));
+
+		List<Transaction> found;
+		WorkUnit unit = WorkUnit.open("devoluções");
+		try {
+			found = transactions.findByFacts(lookups);
+		}
+		finally {
+			unit.close();
+		}
+
+		assertThat(found).containsExactly(twelve, out);
+		assertThat(found).containsExactlyInAnyOrderElementsOf(lookups.stream()
+			.flatMap(lookup -> transactions.findByFact(lookup.accountId(), lookup.amount(), lookup.upTo()).stream())
+			.toList());
+		assertThat(unit.executions()).hasSize(1);
+		assertThat(other.id()).isNotNull();
+	}
+
+	@Test
+	void theOpeningBalancesAmongSomeTransactionsComeInOneQuery() {
+		Transaction opening = save(checking, "100.00", DAY);
+		Transaction plain = save(checking, "-10.00", DAY);
+		transactions.markOpeningBalance(opening.id(), checking.id());
+
+		assertThat(transactions.openingBalancesAmong(List.of(plain.id(), opening.id(), 999_999L)))
+			.containsExactly(opening.id());
+		assertThat(transactions.isOpeningBalance(plain.id())).isFalse();
+		assertThatThrownBy(() -> transactions.requireNoneIsOpeningBalance(List.of(plain.id(), opening.id())))
+			.isInstanceOf(IllegalStateException.class);
 	}
 
 	@Test

@@ -14,11 +14,15 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.sql.DataSource;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import dev.financas.boot.support.TestDatabase;
 import dev.financas.boot.support.sensors.WorkUnit;
@@ -31,6 +35,7 @@ import dev.financas.history.domain.ChangeCause;
 import dev.financas.history.domain.DomainEvent;
 import dev.financas.history.domain.OpenChangeSet;
 import dev.financas.history.domain.Raises;
+import dev.financas.history.infra.SpringTransactionReads;
 import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.account.AccountClass;
 import dev.financas.ledger.domain.account.AccountType;
@@ -44,7 +49,9 @@ import dev.financas.ledger.infra.transaction.JdbcTransactionRepository;
 
 /**
  * O repositório que anota (ADR-0016, #565): o primeiro antes de cada transação na alteração vem do banco, numa leitura
- * só; nas gravações seguintes da mesma transação na mesma alteração, o antes vem da alteração aberta, sem reler.
+ * só; nas gravações seguintes da mesma transação na mesma alteração, o antes vem da alteração aberta, sem reler. As
+ * gravações rodam numa transação do banco com a peça do ADR-0053, como no app: a conferência do {@code saveAll} usa o
+ * que o antes já leu.
  */
 class RecordingTransactionRepositoryTest {
 
@@ -63,6 +70,8 @@ class RecordingTransactionRepositoryTest {
 
 	private RecordingTransactionRepository transactions;
 
+	private TransactionTemplate inTransaction;
+
 	private Account suspense;
 
 	private Account checking;
@@ -73,9 +82,11 @@ class RecordingTransactionRepositoryTest {
 
 	@BeforeEach
 	void setUp() {
-		JdbcClient jdbc = TestDatabase.observedCopyIn(dir);
+		DataSource dataSource = TestDatabase.observedDataSourceIn(dir);
+		JdbcClient jdbc = JdbcClient.create(dataSource);
+		inTransaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
 		JdbcAccountRepository accounts = new JdbcAccountRepository(jdbc, TestDatabase.JSON);
-		jdbcTransactions = new JdbcTransactionRepository(jdbc);
+		jdbcTransactions = new JdbcTransactionRepository(jdbc, new SpringTransactionReads());
 		ChangeHistory history = (ChangeHistory) Proxy.newProxyInstance(getClass().getClassLoader(),
 				new Class<?>[] { ChangeHistory.class }, (proxy, method, args) -> {
 					if (method.getName().equals("save")) {
@@ -107,7 +118,7 @@ class RecordingTransactionRepositoryTest {
 		Transaction pending = jdbcTransactions.save(Transaction.pending(DAY, fact, suspense));
 
 		List<String> secondSave = new ArrayList<>();
-		recorder.within(ChangeCause.TRANSACTION, () -> {
+		inTransaction.executeWithoutResult(status -> recorder.within(ChangeCause.TRANSACTION, () -> {
 			Transaction first = transactions.save(pending.classify(market, MANUAL));
 			WorkUnit unit = WorkUnit.open("segunda gravação");
 			try {
@@ -117,7 +128,7 @@ class RecordingTransactionRepositoryTest {
 				unit.close();
 			}
 			unit.executions().stream().map(WorkUnit.Execution::sql).forEach(secondSave::add);
-		});
+		}));
 
 		// a única leitura das transações na segunda gravação é a releitura do que foi gravado, dentro do delegate
 		assertThat(secondSave).filteredOn(sql -> sql.startsWith(LOAD)).hasSize(1);
@@ -141,7 +152,7 @@ class RecordingTransactionRepositoryTest {
 				suspense));
 
 		List<String> save = new ArrayList<>();
-		recorder.within(ChangeCause.TRANSACTION, () -> {
+		inTransaction.executeWithoutResult(status -> recorder.within(ChangeCause.TRANSACTION, () -> {
 			WorkUnit unit = WorkUnit.open("gravação");
 			try {
 				transactions.saveAll(List.of(one.classify(market, MANUAL), two.classify(market, MANUAL)), List.of());
@@ -150,7 +161,7 @@ class RecordingTransactionRepositoryTest {
 				unit.close();
 			}
 			unit.executions().stream().map(WorkUnit.Execution::sql).forEach(save::add);
-		});
+		}));
 
 		// o antes das duas numa leitura, e o depois na releitura do delegate
 		assertThat(save).filteredOn(sql -> sql.startsWith(LOAD)).hasSize(2);

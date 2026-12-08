@@ -36,4 +36,22 @@ class SqlTest {
 		assertThat(Sql.isPlanned("PRAGMA foreign_keys")).isFalse();
 	}
 
+	@Test
+	void theWrittenTableIsTheOneAfterTheWriteKeyword() {
+		assertThat(Sql.writtenTable("INSERT INTO entry (a) VALUES (?)")).contains("entry");
+		assertThat(Sql.writtenTable("insert or replace into \"Review_Mark\" (a) values (?)")).contains("review_mark");
+		assertThat(Sql.writtenTable("UPDATE ledger_transaction SET a = 1")).contains("ledger_transaction");
+		assertThat(Sql.writtenTable("-- apaga\nDELETE FROM entry WHERE id = ?")).contains("entry");
+		assertThat(Sql.writtenTable("WITH x AS (SELECT id FROM u WHERE (a)) UPDATE t SET a = 1")).contains("t");
+		assertThat(Sql.writtenTable("SELECT a FROM t")).isEmpty();
+		assertThat(Sql.writtenTable("PRAGMA foreign_keys")).isEmpty();
+	}
+
+	@Test
+	void theReadTablesAreTheOnesAfterFromAndJoin() {
+		assertThat(Sql.readTables("SELECT e.a FROM entry e JOIN ledger_transaction t ON t.id = e.tx"
+				+ " WHERE EXISTS (SELECT 1 FROM Review_Mark r WHERE r.tx = t.id)"))
+			.containsExactly("entry", "ledger_transaction", "review_mark");
+	}
+
 }

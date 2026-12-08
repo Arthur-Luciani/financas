@@ -46,6 +46,11 @@ public interface TransactionReads {
 			// nada guardado, nada a esquecer
 		}
 
+		@Override
+		public void wrote(String kind, Collection<?> keys) {
+			// nada guardado, nada a esquecer
+		}
+
 	};
 
 	/**
@@ -65,5 +70,12 @@ public interface TransactionReads {
 
 	/** O tipo {@code kind} foi (ou vai ser) gravado: o que se leu dele nesta transação é esquecido. */
 	void wrote(String kind);
+
+	/**
+	 * Só as leituras {@code keys} do tipo {@code kind} foram (ou vão ser) gravadas: elas são esquecidas, e as outras
+	 * leituras do tipo ficam. Para o tipo lido por chave ({@link #readAll}) cuja gravação sabe as chaves que muda; o que
+	 * depende de outras chaves (uma consulta, uma soma) fica num tipo à parte, esquecido inteiro por {@link #wrote(String)}.
+	 */
+	void wrote(String kind, Collection<?> keys);
 
 }

@@ -86,6 +86,24 @@ public class SpringTransactionReads implements TransactionReads {
 		}
 	}
 
+	@Override
+	public void wrote(String kind, Collection<?> keys) {
+		Reads reads = current();
+		if (reads != null) {
+			forget(reads, kind, keys);
+		}
+		for (Reads outer : suspended.get()) {
+			forget(outer, kind, keys);
+		}
+	}
+
+	private static void forget(Reads reads, String kind, Collection<?> keys) {
+		Map<Object, Object> ofKind = reads.byKind.get(kind);
+		if (ofKind != null) {
+			keys.forEach(ofKind::remove);
+		}
+	}
+
 	/** As leituras da transação aberta na thread; null sem transação de verdade. */
 	private @Nullable Reads current() {
 		if (!TransactionSynchronizationManager.isSynchronizationActive()
