@@ -40,4 +40,18 @@ class AccountNamesTest {
 		assertThat(AccountNames.suggest(conta(null, longo), List.of())).hasSize(40);
 		assertThat(AccountNames.suggest(conta(null, longo), List.of(longo.substring(0, 40)))).hasSize(40).endsWith(" 2");
 	}
+
+	@Test
+	void theTriesAreTheNamesTheSuggestionTriesInOrder() {
+		String longo = "Banco Cooperativo de Crédito dos Servidores Públicos";
+
+		assertThat(AccountNames.tries(conta("Conta Corrente", "Santander"), 3)).containsExactly("Santander", "Santander 2",
+				"Santander 3");
+		assertThat(AccountNames.tries(conta(null, longo), 2)).containsExactly(longo.substring(0, 40),
+				longo.substring(0, 38).strip() + " 2");
+		// com as tentativas tomadas, a sugestão é a seguinte a elas
+		assertThat(AccountNames.suggest(conta("Conta Corrente", "Santander"),
+				AccountNames.tries(conta("Conta Corrente", "Santander"), 3)))
+			.isEqualTo("Santander 4");
+	}
 }

@@ -68,6 +68,7 @@ public class JdbcConnectionRepository implements ConnectionRepository {
 			.optional();
 	}
 
+	/** Grava a conexão e inclui os vínculos novos; devolve a conexão com o id, sem reler. */
 	@Override
 	public Connection save(Connection connection) {
 		long id;
@@ -111,7 +112,8 @@ public class JdbcConnectionRepository implements ConnectionRepository {
 				.param("account", link.accountId())
 				.update();
 		}
-		return findById(id).orElseThrow();
+		// o gravado é o que veio (os vínculos só são incluídos, na ordem): sem reler (#565, etapa 4)
+		return connection.withId(id);
 	}
 
 	private Connection connection(ResultSet rs, int row) throws SQLException {

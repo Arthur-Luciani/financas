@@ -62,6 +62,9 @@ public interface AccountRepository {
 	 */
 	List<Account> findNameCandidates(String name);
 
+	/** Os candidatos de todos os nomes numa consulta só: as contas com o comprimento de algum deles. */
+	List<Account> findNameCandidates(Collection<String> names);
+
 	/** As filhas da conta, por posição. */
 	List<Account> findChildren(long parentId);
 

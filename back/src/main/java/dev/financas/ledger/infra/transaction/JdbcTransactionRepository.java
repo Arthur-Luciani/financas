@@ -77,7 +77,8 @@ public class JdbcTransactionRepository implements TransactionRepository {
 			.findFirst();
 	}
 
-	/** As transações que têm algum dos lançamentos, numa consulta por pedaço de ids (o desfazer, #565). */
+	/** Numa consulta por pedaço de ids (o desfazer e a sincronização, #565). */
+	@Override
 	public List<Transaction> findByEntryIds(Collection<Long> entryIds) {
 		List<Long> distinct = entryIds.stream().distinct().toList();
 		List<Transaction> found = new ArrayList<>();
@@ -86,7 +87,9 @@ public class JdbcTransactionRepository implements TransactionRepository {
 			found.addAll(load("t.id IN (SELECT x.transaction_id FROM entry x WHERE x.id IN (:ids))",
 					spec -> spec.param("ids", chunk)));
 		}
-		return found;
+		// a transação com lançamentos em dois pedaços vem uma vez só
+		Set<Long> seen = new HashSet<>();
+		return found.stream().filter(tx -> seen.add(tx.id())).toList();
 	}
 
 	@Override

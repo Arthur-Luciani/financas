@@ -1,7 +1,10 @@
 package dev.financas.classification.application.review;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -64,6 +67,34 @@ public class RecordingReviewMarkRepository implements ReviewMarkRepository {
 		ReviewMark before = before(transactionId);
 		delegate.delete(transactionId);
 		recorder.changed(key(transactionId), before, null);
+	}
+
+	/**
+	 * O antes de todas numa leitura só (#565, etapa 4): as que a alteração aberta já tem saem dela, as outras do banco
+	 * de uma vez. Só as que têm marca mudam.
+	 */
+	@Override
+	public void deleteAll(Collection<Long> transactionIds) {
+		Map<Long, ReviewMark> before = new LinkedHashMap<>();
+		List<Long> unknown = new ArrayList<>();
+		for (long id : transactionIds) {
+			Optional<AggregateChange> open = recorder.openChange(key(id));
+			if (open.isPresent()) {
+				before.put(id, (ReviewMark) open.get().after());
+			}
+			else {
+				unknown.add(id);
+			}
+		}
+		if (!unknown.isEmpty()) {
+			delegate.findByTransactions(unknown).forEach(mark -> before.put(mark.transactionId(), mark));
+		}
+		before.forEach((id, mark) -> {
+			if (mark != null) {
+				delegate.delete(id);
+				recorder.changed(key(id), mark, null);
+			}
+		});
 	}
 
 	/**

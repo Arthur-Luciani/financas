@@ -96,6 +96,11 @@ public class RecordingAccountRepository implements AccountRepository {
 	}
 
 	@Override
+	public List<Account> findNameCandidates(Collection<String> names) {
+		return delegate.findNameCandidates(names);
+	}
+
+	@Override
 	public List<Account> findChildren(long parentId) {
 		return delegate.findChildren(parentId);
 	}
