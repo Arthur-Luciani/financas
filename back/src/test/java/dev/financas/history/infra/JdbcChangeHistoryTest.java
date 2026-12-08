@@ -5,8 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -135,8 +136,8 @@ class JdbcChangeHistoryTest {
 		}
 
 		@Override
-		public Optional<String> find(long id) {
-			return Optional.empty();
+		public Map<Long, String> findByIds(Collection<Long> ids) {
+			return Map.of();
 		}
 
 		@Override

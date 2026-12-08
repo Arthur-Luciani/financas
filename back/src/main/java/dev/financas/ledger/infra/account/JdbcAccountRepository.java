@@ -7,10 +7,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -197,6 +199,29 @@ public class JdbcAccountRepository implements AccountRepository {
 			.param("length", name.codePointCount(0, name.length()))
 			.query((rs, i) -> map(rs))
 			.list();
+	}
+
+	/** Os candidatos de todos os nomes de uma vez: as contas com o comprimento de algum deles (o desfazer, #565). */
+	public List<Account> findNameCandidates(Collection<String> names) {
+		List<Integer> lengths = names.stream().map(name -> name.codePointCount(0, name.length())).distinct().toList();
+		return jdbc.sql(SELECT + " WHERE length(name) IN (:lengths) ORDER BY position, id")
+			.param("lengths", lengths)
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	/** Os ids das filhas de cada conta dada que tem alguma, numa consulta por pedaço (o desfazer, #565). */
+	public Map<Long, Set<Long>> childrenOf(Collection<Long> parentIds) {
+		List<Long> all = List.copyOf(parentIds);
+		Map<Long, Set<Long>> children = new HashMap<>();
+		for (int from = 0; from < all.size(); from += MAX_IDS) {
+			jdbc.sql("SELECT id, parent_id FROM account WHERE parent_id IN (:ids)")
+				.param("ids", all.subList(from, Math.min(all.size(), from + MAX_IDS)))
+				.query((rs, i) -> children.computeIfAbsent(rs.getLong("parent_id"), id -> new HashSet<>())
+					.add(rs.getLong("id")))
+				.list();
+		}
+		return children;
 	}
 
 	@Override

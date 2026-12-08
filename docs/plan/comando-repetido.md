@@ -323,6 +323,65 @@ restaurar, e registrar o "depois" sem reler agregado por agregado.
 
 ### Handoff
 
+**Parada** (a etapa não fecha o "Pronto quando" como está escrito; pergunta na issue). O código abaixo está na branch
+`perf/565-desfazer-em-lote`, com os testes verdes, sem PR.
+
+**Feito.**
+- `TrackedAggregate.findByIds(Collection<Long>)` (o `find(long)` virou `default` em cima dele) e
+  `withFactsOf(List, List)` em lote (o padrão chama o de um por um). Os cinco `Tracked*` implementam o `findByIds` com
+  o lote do repositório (`findByIds`; a marca de revisão, `findByTransactions`).
+- `UndoChangeSetUseCase`: o estado de agora de todos os agregados numa leitura por tipo, usado no conflito, no "antes"
+  do registro e nos fatos dos estados que voltam; o "depois" numa leitura por tipo depois dos `restore` (Decidido). Um
+  tipo já restaurado num trecho anterior (juntar e separar movem fatos entre transações) relê os de agora do trecho
+  seguinte do mesmo tipo; os outros tipos não mexem nele. A ordem dos `runsOfTheSameType` e a dos registros (a dos
+  passos) não mudam. No conflito, a alteração e o encadeamento dela são lidos uma vez cada (um mapa no desfazer).
+- `TrackedTransactions.withFactsOf` em lote: os fatos que faltam às referências numa consulta só
+  (`JdbcTransactionRepository.findByEntryIds`, nova) e a conta "A classificar" só se algum fato mudou. O `restore`
+  confere as contas dos lançamentos num `findByIds`.
+- `TrackedAccounts.restore`: os nomes contra os candidatos de todos os nomes de uma vez
+  (`JdbcAccountRepository.findNameCandidates(Collection)`, novo, com o plano atualizado a cada conta que volta), e os
+  apagados conferidos numa leitura por condição (`JdbcTransactionRepository.accountsWithEntries`,
+  `BalanceAssertionRepository.findByAccounts`, `JdbcAccountRepository.childrenOf`; a filha apagada antes da mãe não
+  conta, como antes). `TrackedPayees`: os apagados e as regras deles (`findByPayees`) de uma vez, sem o
+  `existsWithPayee`. `TrackedRules`: o favorecido e as contas de todas as regras que voltam num `findByIds` cada.
+- Teste novo `UndoBatchFlowTest`: desfazer e refazer um cadastro (contas com subcategorias, favorecidos, regras) e uma
+  classificação de três transações, sem leitura de um agregado por vez (o estado de agora, os fatos, a conta
+  "A classificar", as conferências, a alteração). Reprova o código de antes nos dois.
+
+**Medido** (`mvn -B test -Dskip.installnodenpm -Dskip.npm`, `back/target/sensores/resumo.md`):
+
+| | antes (`6f5f943`) | depois |
+|---|---|---|
+| Achados de comando repetido | 501 | 481 |
+| `POST /api/history/{id}/undo` (linhas) | 70 | 50 |
+| `JdbcRuleRepository.existsWithPayee`, `JdbcTransactionRepository.hasEntries`, `JdbcAccountRepository.hasChildren` / `findNameCandidates`, `JdbcBalanceAssertionRepository.findByAccount` no desfazer | 1 / 1 / 1 / 2 / 1 | 0 |
+| `JdbcTransactionRepository.load` / `JdbcPayeeRepository.load` / `JdbcAccountRepository.findById` / `findSystem` no desfazer | 23 / 12 / 10 / 7 | 12 / 14 / 2 / 3 |
+| `JdbcChangeHistory.find` / `changesOf` no desfazer (o conflito) | 1 / 1 | 1 / 1 |
+| Tempo dos `*FlowTest` (soma do Surefire) | 142,8 s | 151,9 s (com o `UndoBatchFlowTest` novo, ~5 s) |
+
+**Por que parou.** O "Pronto quando" pede `POST /api/history/{id}/undo` com **zero** achados, e o próprio contrato o
+impede: o sensor conta o mesmo SQL normalizado duas vezes na requisição, e o "Decidido" manda ler o "depois" numa
+leitura em lote por tipo depois dos `restore`, com o mesmo SQL do "antes" (`… WHERE t.id IN (?…)`, e a carga dos
+lançamentos que toda leitura de transações faz). Além disso, o `saveAll` relê o que gravou com o mesmo SQL, o
+`save` de conta, favorecido e regra relê pelo id um por gravação, e o fechamento da alteração (classificação, abertura)
+lê transações de novo: tudo isso o plano põe na etapa 5 (Handoffs das etapas 1 e 2). O que sobra no desfazer é desse
+tipo (os 50 da tabela).
+
+**Pegadinhas.**
+- O sensor normaliza `IN (?…)`: o lote antes e o lote depois do mesmo tipo contam como N+1 entre si.
+- O "antes" de um tipo restaurado depois de outro do mesmo tipo (juntar com uma marca de revisão no meio) tem de ser
+  relido; o `UndoChangeSetUseCase` o faz por trecho.
+- As linhas de `JdbcPayeeRepository.load` subiram (12 → 14): as leituras por id viraram lote, e o lote antes, as conferências do
+  `restore` e o lote depois contam entre si. As de `JdbcChangeHistory` que sobram no conflito são de
+  alterações diferentes do encadeamento (o mapa só tira a releitura da mesma).
+- `history` não tem invariante do jqwik (`node tools/invariantes.mjs history`); o `UndoPropertyTest` é de `boot`.
+
+**Pendências.**
+- O "Pronto quando" desta etapa → pergunta na issue (parada).
+- O `save` de conta, favorecido e regra relendo pelo id a cada gravação no refazer → etapa 5 deste plano (já
+  anotado no Handoff da etapa 1).
+- A carga das transações e dos lançamentos repetida entre o antes, a gravação e o depois → etapa 5 deste plano.
+
 ## 4. Sincronização em lote
 
 **Revisar:** não — otimização interna da sincronização; o resultado de conciliação, registros de origem e âncoras não muda.
