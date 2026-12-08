@@ -1,33 +1,16 @@
 {
   "versao": 1,
   "issue": 565,
-  "estado": "em_revisao",
-  "etapa": 3,
-  "desde": "2026-12-08T12:05:14.237Z",
+  "estado": "disparada",
+  "etapa": 4,
+  "desde": "2026-12-08T12:15:39.451Z",
   "tentativas": 0,
   "entrega": "entrega/565-comando-repetido",
-  "pr": 598,
+  "pr": null,
   "painel": 7503024032,
   "sessao": "https://claude.ai/code/cse_015EoPZw12DduVjBmCEGLZeA",
-  "pergunta": {
-    "branch": "perf/565-desfazer-em-lote",
-    "feito": "Na branch: `TrackedAggregate.findByIds` e `withFactsOf` em lote; `UndoChangeSetUseCase` lendo o estado de agora e o depois numa leitura por tipo; os cinco `Tracked*` com as conferências do `restore` em lote; teste novo `UndoBatchFlowTest` (reprova o código antigo); `mvn test` do back e `verificar.mjs` verdes; Handoff da etapa 3 no plano com as medidas. Falta o `/code-review`, o `conferir-contrato` e o PR.",
-    "opcoes": [
-      {
-        "letra": "A",
-        "recomendada": true,
-        "texto": "Aceitar: abrir o PR da etapa 3 como está (desfazer 70 → 50 linhas, total 501 → 481, sem leitura de um agregado por vez), com o \"Pronto quando\" lido como \"sem as leituras um por um do desfazer\" e o resto do desfazer zerado na etapa 5."
-      },
-      {
-        "letra": "B",
-        "recomendada": false,
-        "texto": "Zerar o desfazer nesta etapa: tirar daqui a releitura do `saveAll`, a do `save` por id, o \"depois\" do retorno do `restore` (mudando o \"Decidido\") e as cargas repetidas de transações do fechamento, adiantando parte da etapa 5."
-      }
-    ],
-    "porque": "O sensor conta o mesmo SQL normalizado duas vezes na requisição. O \"Decidido\" manda ler o \"depois\" numa leitura em lote por tipo após o `restore`, com o mesmo SQL do \"antes\" (`t.id IN (?…)` e a carga dos lançamentos); o `saveAll` relê o que gravou com esse SQL; o `save` de conta, favorecido e regra relê pelo id; e o fechamento da alteração lê transações de novo. Os Handoffs das etapas 1 e 2 já põem isso na etapa 5. Recomendo A: as leituras de um agregado por vez do desfazer (o que a etapa 3 é) saíram e o teste novo prova; zerar o desfazer agora é fazer a etapa 5 dentro da 3.",
-    "texto": "O \"Pronto quando\" da etapa 3 pede `POST /api/history/{id}/undo` com zero achados de comando repetido, o que o próprio contrato impede: aceito a etapa com os achados que sobram (todos de releitura de transações, do `save` e do fechamento) indo para a etapa 5?"
-  },
-  "resposta": "A",
+  "pergunta": null,
+  "resposta": null,
   "anterior": null,
   "artefatos": [],
   "provaDoDebrief": null,
@@ -136,6 +119,13 @@
       "para": "em_revisao",
       "evento": "aprovado",
       "nota": "etapa 3"
+    },
+    {
+      "em": "2026-12-08T12:15:39.451Z",
+      "de": "em_revisao",
+      "para": "disparada",
+      "evento": "mergeada",
+      "nota": "etapa 4"
     }
   ]
 }
