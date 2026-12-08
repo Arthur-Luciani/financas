@@ -1,33 +1,16 @@
 {
   "versao": 1,
   "issue": 565,
-  "estado": "em_revisao",
-  "etapa": 4,
-  "desde": "2026-12-08T13:13:39.577Z",
+  "estado": "disparada",
+  "etapa": 5,
+  "desde": "2026-12-08T13:22:45.186Z",
   "tentativas": 0,
   "entrega": "entrega/565-comando-repetido",
-  "pr": 599,
+  "pr": null,
   "painel": 7503024032,
   "sessao": "https://claude.ai/code/cse_015EoPZs1Ezyn4ZC18vW7dsx",
-  "pergunta": {
-    "branch": "perf/565-sincronizacao-em-lote",
-    "feito": "Na branch: SourceFactsUseCase.applyAll (fatos de uma conta num saveAll, conta e \"A classificar\" uma vez, revisadas numa leitura), SourceRecordRepository.saveAll sem releitura, oldestOpenPending numa consulta, conexão gravada sem reler, nome da conta nova numa leitura, ForgetReviewOnChangeSetClose em lote; SyncBatchFlowTest novo (reprova o código de antes); mvn install do back verde (1519 testes), verificar.mjs verde, /code-review feito e corrigido; Handoff da etapa 4 no plano com as medidas. Falta só o conferir-contrato e o PR.",
-    "opcoes": [
-      {
-        "letra": "A",
-        "recomendada": true,
-        "texto": "Aceitar: abrir o PR da etapa 4 como está (sync 59 → 25 linhas e 1271 → 108 repetições; total 482 → 424), com o \"Pronto quando\" lido como \"sem os N+1 por transação da sincronização\" e o resto (âncora, cargas repetidas, findByFact) zerado na etapa 5."
-      },
-      {
-        "letra": "B",
-        "recomendada": false,
-        "texto": "Zerar a sincronização nesta etapa: a âncora sem refazer a abertura duas vezes, a busca das devoluções em lote e a carga de transações uma vez por requisição, adiantando parte da etapa 5."
-      }
-    ],
-    "porque": "O sensor conta o mesmo SQL normalizado duas vezes na requisição: toda carga de transações repete a consulta dos lançamentos, e a sincronização carrega transações na conciliação, no lote das revisões, na releitura do saveAll, no fim da alteração (classificação) e na abertura. Além disso, o AnchorsUseCase.record refaz a abertura e lista as âncoras, e o fim da alteração refaz a abertura de novo; e a saída de cada devolução é procurada uma a uma (findByFact) na classificação do fim. Os Handoffs das etapas 1 a 3 põem isso na etapa 5. Zerar aqui pede decidir como a carga de transações deixa de se repetir numa requisição (arquitetura) e mexer na âncora e na classificação, que é a etapa 5. Recomendo A: os N+1 que a etapa nomeia (load por transação, findById e findSystem por fato, source_record.save) saíram, e o SyncBatchFlowTest prova.",
-    "texto": "O \"Pronto quando\" da etapa 4 pede `POST /api/connections/{id}/sync` com zero achados de comando repetido, e o que sobra é do mesmo tipo da parada da etapa 3 (cargas de transações repetidas entre etapas da requisição e a âncora refazendo a abertura): aceito a etapa com esses achados indo para a etapa 5?"
-  },
-  "resposta": "A",
+  "pergunta": null,
+  "resposta": null,
   "anterior": null,
   "artefatos": [],
   "provaDoDebrief": null,
@@ -185,6 +168,13 @@
       "para": "em_revisao",
       "evento": "aprovado",
       "nota": "etapa 4"
+    },
+    {
+      "em": "2026-12-08T13:22:45.186Z",
+      "de": "em_revisao",
+      "para": "disparada",
+      "evento": "mergeada",
+      "nota": "etapa 5"
     }
   ]
 }
