@@ -25,7 +25,7 @@ import dev.financas.sources.infra.pluggy.PluggyFixtures;
  *
  * Olha as leituras que a etapa tira, uma a uma por transação ou repetidas na sincronização; as que sobram (a âncora
  * refazendo a abertura que o fim da alteração refaz de novo, e a carga das transações e dos lançamentos repetida entre
- * a conciliação, a gravação e o fim da alteração) são da etapa 5 do plano.
+ * a conciliação, a gravação e o fim da alteração) são das etapas 6 e 7 do plano.
  */
 class SyncBatchFlowTest extends SourcesFlowTest {
 
@@ -98,9 +98,9 @@ class SyncBatchFlowTest extends SourcesFlowTest {
 			.filter(finding -> ONE_BY_ONE.stream().anyMatch(finding.what()::contains))
 			.toList();
 		assertThat(repeated).isEmpty();
-		// "A classificar" uma vez para os fatos; a abertura pede "Saldo inicial" (etapa 5 do plano)
-		assertThat(unit.executions()).filteredOn(execution -> execution.sql().contains("system_code = ?"))
-			.hasSizeLessThanOrEqualTo(3);
+		// as contas de sistema lidas uma vez por transação do banco (ADR-0053)
+		assertThat(unit.executions()).filteredOn(execution -> execution.sql().contains("system_code IN"))
+			.hasSizeLessThanOrEqualTo(1);
 		return result;
 	}
 }

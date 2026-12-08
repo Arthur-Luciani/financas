@@ -14,6 +14,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
@@ -21,6 +22,7 @@ import org.springframework.stereotype.Repository;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import dev.financas.history.application.TransactionReads;
 import dev.financas.ledger.application.account.AccountFilter;
 import dev.financas.ledger.application.account.AccountRepository;
 import dev.financas.ledger.domain.account.Account;
@@ -52,12 +54,24 @@ public class JdbcAccountRepository implements AccountRepository {
 
 	private final JsonMapper json;
 
+	private final TransactionReads reads;
+
+	/** O tipo das contas no {@link TransactionReads}: toda gravação de conta passa por {@link #save} ou {@link #delete}. */
+	private static final String KIND = "account";
+
 	/** Quantos ids por consulta, abaixo do teto de parâmetros do SQLite. */
 	private static final int MAX_IDS = 400;
 
+	/** Sem transação do Spring (os testes de repositório): toda leitura vai ao banco. */
 	public JdbcAccountRepository(JdbcClient jdbc, JsonMapper json) {
+		this(jdbc, json, TransactionReads.NONE);
+	}
+
+	@Autowired
+	public JdbcAccountRepository(JdbcClient jdbc, JsonMapper json, TransactionReads reads) {
 		this.jdbc = jdbc;
 		this.json = json;
+		this.reads = reads;
 	}
 
 	@Override
@@ -288,10 +302,9 @@ public class JdbcAccountRepository implements AccountRepository {
 
 	@Override
 	public Account findSystem(SystemAccount code) {
-		return jdbc.sql(SELECT + " WHERE system_code = :code")
-			.param("code", code.name())
-			.query((rs, i) -> map(rs))
-			.optional()
+		return systemAccounts().stream()
+			.filter(account -> account.system() == code)
+			.findFirst()
 			.orElseThrow(() -> new NoSuchElementException("A conta de sistema \"" + code.label() + "\" não existe"));
 	}
 
@@ -300,10 +313,19 @@ public class JdbcAccountRepository implements AccountRepository {
 		if (codes.isEmpty()) {
 			return List.of();
 		}
-		return jdbc.sql(SELECT + " WHERE system_code IN (:codes) ORDER BY position, id")
-			.param("codes", codes.stream().map(SystemAccount::name).toList())
+		return systemAccounts().stream().filter(account -> codes.contains(account.system())).toList();
+	}
+
+	/**
+	 * Todas as contas de sistema (poucas, uma por {@link SystemAccount}), lidas uma vez por transação do banco
+	 * (ADR-0053): o fechamento da alteração, o classificador e os casos de uso pedem cada uma por conta própria.
+	 */
+	private List<Account> systemAccounts() {
+		return reads.read(KIND, "system", () -> List.copyOf(jdbc
+			.sql(SELECT + " WHERE system_code IN (:codes) ORDER BY position, id")
+			.param("codes", Arrays.stream(SystemAccount.values()).map(SystemAccount::name).toList())
 			.query((rs, i) -> map(rs))
-			.list();
+			.list()));
 	}
 
 	@Override
@@ -330,6 +352,7 @@ public class JdbcAccountRepository implements AccountRepository {
 
 	@Override
 	public Account save(Account account) {
+		reads.wrote(KIND);
 		// com id, o UPDATE primeiro: sem uma leitura para saber se a conta existe (#565)
 		if (account.id() != null && jdbc.sql("""
 					UPDATE account SET name = :name, position = :position, archived = :archived,
@@ -369,6 +392,7 @@ public class JdbcAccountRepository implements AccountRepository {
 
 	@Override
 	public void delete(long id) {
+		reads.wrote(KIND);
 		jdbc.sql("DELETE FROM account WHERE id = :id").param("id", id).update();
 	}
 

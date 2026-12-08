@@ -6,14 +6,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.List;
+
+import javax.sql.DataSource;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import dev.financas.boot.support.TestDatabase;
+import dev.financas.boot.support.sensors.RepeatedStatementSensor;
+import dev.financas.boot.support.sensors.WorkUnit;
+import dev.financas.history.infra.SpringTransactionReads;
 import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.account.AccountClass;
 import dev.financas.ledger.domain.account.AccountType;
@@ -131,5 +139,39 @@ class JdbcAccountRepositoryTest {
 		assertThat(accounts.findChildrenOfType(AccountType.RECEIVABLE)).containsExactly(debtor);
 		assertThat(accounts.nextPosition(food.id())).isEqualTo(1);
 		assertThat(accounts.nextPosition(null)).isEqualTo(14);
+	}
+
+	@Test
+	void theSystemAccountsAreReadOnceATransactionUntilAnAccountIsSavedOrDeleted() {
+		DataSource observed = TestDatabase.observedDataSourceIn(dir.resolve("observado"));
+		JdbcAccountRepository inTransaction = new JdbcAccountRepository(JdbcClient.create(observed),
+				TestDatabase.JSON, new SpringTransactionReads());
+		TransactionTemplate transaction = new TransactionTemplate(new DataSourceTransactionManager(observed));
+
+		WorkUnit unit = WorkUnit.open("contas de sistema");
+		try {
+			transaction.executeWithoutResult(status -> {
+				Account suspense = inTransaction.findSystem(SystemAccount.SUSPENSE);
+				assertThat(inTransaction.findSystemAccounts(List.of(SystemAccount.INCOME, SystemAccount.SUSPENSE)))
+					.extracting(Account::system)
+					.containsExactlyInAnyOrder(SystemAccount.INCOME, SystemAccount.SUSPENSE);
+				assertThat(inTransaction.findSystem(SystemAccount.SUSPENSE)).isEqualTo(suspense);
+				assertThat(RepeatedStatementSensor.findings(unit)).isEmpty();
+
+				Account market = inTransaction.save(Account.category("Mercado", AccountClass.EXPENSE, 0));
+				assertThat(inTransaction.findSystem(SystemAccount.SUSPENSE)).isEqualTo(suspense);
+
+				inTransaction.delete(market.id());
+				assertThat(inTransaction.findSystem(SystemAccount.SUSPENSE)).isEqualTo(suspense);
+			});
+			transaction.executeWithoutResult(status -> inTransaction.findSystem(SystemAccount.SUSPENSE));
+		}
+		finally {
+			unit.close();
+		}
+
+		assertThat(unit.executions()).extracting(WorkUnit.Execution::sql)
+			.filteredOn(sql -> sql.contains("system_code IN"))
+			.hasSize(4);
 	}
 }
