@@ -568,6 +568,61 @@ real (as contas de sistema), sem ainda adotá-la nas outras áreas.
 
 ### Handoff
 
+**Feito.**
+- `TransactionReads` (port em `history.application`, com o `NONE` sem memória) e `SpringTransactionReads` (em
+  `history.infra`): o mapa por tipo e chave preso à transação do Spring como recurso, solto no fim (confirmada ou
+  desfeita); no `REQUIRES_NEW`, a de dentro começa vazia, a de fora volta com o que tinha, e uma gravação na de dentro
+  esquece o tipo também na de fora. Fora de transação de verdade, nada se guarda.
+- `JdbcAccountRepository`: `findSystem` e `findSystemAccounts` saem de uma leitura de todas as contas de sistema por
+  transação (`systemAccounts()`); `save` e `delete` esquecem as contas (`wrote("account")`). Nenhuma outra classe
+  escreve na tabela `account` (conferido por grep). Construtor sem o port para os testes de repositório.
+- ADR-0053 (novo), o índice dos ADRs e o Status do ADR-0016; o plano com a antiga etapa 5 dividida nas etapas 5 a 8 e a
+  antiga 6 como 9.
+- Testes: `SpringTransactionReadsTest` (novo: mesma leitura, gravação esquecendo só o tipo, sem transação, depois da
+  confirmada e da desfeita, `REQUIRES_NEW` nos dois sentidos, leitura dentro de outra leitura);
+  `JdbcAccountRepositoryTest.theSystemAccountsAreReadOnceATransactionUntilAnAccountIsSavedOrDeleted` (novo);
+  `TestDatabase.observedDataSourceIn`.
+
+**Medido** (`mvn -B install -Dskip.installnodenpm -Dskip.npm`, `back/target/sensores/resumo.md`):
+
+| | antes (`91ec28d`) | depois |
+|---|---|---|
+| Achados de comando repetido | 425 | 405 |
+| Linhas das contas de sistema (`findSystem`, `findSystemAccounts`, agora `systemAccounts`) | 28 | 8 |
+| Leituras das contas de sistema numa sincronização (`SyncBatchFlowTest`) | até 3 | 1 |
+| Plano, Escala, Leitura completa | 0 / 0 / 0 | 0 / 0 / 0 |
+| Tempo dos `*FlowTest` (soma do Surefire) | 149,9 s | 155,1 s |
+
+O tempo varia entre execuções na mesma máquina (as etapas anteriores mediram de 144,9 s a 158,8 s); nada nesta etapa
+lê mais.
+
+**Pegadinhas.**
+- As 8 linhas que sobram das contas de sistema são de rotas que leem **sem transação** (`GET /api/payees`,
+  `GET /api/rules`, as prévias de regra e de correção) ou que leem antes da transação do caso de uso abrir (a revisão,
+  a correção): a peça não guarda nada fora de uma transação de verdade. A correção é abrir a transação (só de leitura,
+  se for leitura) no caso de uso, ou passar adiante (ADR-0053, Consequências).
+- O sensor nomeia o site pela lambda (`JdbcAccountRepository.lambda$systemAccounts$0`): ao procurar no `resumo.md`,
+  procure por `systemAccounts`.
+- O `UndoBatchFlowTest` e o `SyncBatchFlowTest` procuravam `system_code = ?`, que não existe mais: os dois procuram
+  `system_code IN` agora, e o da sincronização aperta o limite de 3 para 1.
+- Para adotar a peça num tipo, conferir antes que só o repositório dele escreve na tabela (o `review_mark` apagado em
+  cascata com a transação, por exemplo, não passaria pelo `wrote`).
+
+**Pendências.**
+- As contas de sistema lidas fora da transação ou antes dela (as 8 linhas) → etapas 6 (revisão, correção) e 8
+  (leituras) deste plano.
+- O `PROPAGATION_NESTED` (ponto de salvamento desfeito) não devolve o mapa ao que era → descartada (o Cofre não usa
+  `NESTED`; anotado no Javadoc do `SpringTransactionReads`).
+- O contrato das etapas 6 a 9 que o `piloto.yml` lê da `main` (o portão confere o `Revisar` pelo plano da `main`, que
+  ainda tem as etapas 1 a 6 antigas): sem o plano novo na `main`, o portão das etapas 7 a 9 não acha o contrato e
+  espera o usuário → anotado no PR desta etapa para o usuário decidir (um PR `docs:` com o plano na `main`).
+
+**Code review** (`/code-review` sobre `origin/entrega/565-comando-repetido...HEAD`): os testes do desfazer e da
+sincronização procurando o SQL antigo das contas de sistema → resolvida aqui; a gravação num `REQUIRES_NEW` sem
+esquecer o tipo na de fora → resolvida aqui (e teste); o `delete` sem teste do `wrote` → resolvida aqui; os comentários
+que mandavam o resto "para a etapa 5" → resolvida aqui (etapas 6 e 7); as contas de sistema inteiras lidas fora de
+transação para devolver uma → descartada (são 7 linhas fixas, e Escala e Leitura completa seguem em zero).
+
 ## 6. Transações e classificação sem reler na transação
 
 **Revisar:** não — adoção da peça do ADR-0053; nenhum comportamento visível muda.

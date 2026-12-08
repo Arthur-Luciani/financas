@@ -1,5 +1,7 @@
 package dev.financas.history.infra;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -14,10 +16,15 @@ import dev.financas.history.application.TransactionReads;
 /**
  * As leituras da transação do Spring (ADR-0053): presas a ela como um recurso, como a conexão, e soltas quando ela
  * termina (confirmada ou desfeita). Uma transação nova dentro de outra ({@code REQUIRES_NEW}) começa sem nada e, ao
- * terminar, devolve as leituras da de fora. Sem transação de verdade na thread, toda leitura vai ao banco.
+ * terminar, devolve as leituras da de fora; uma gravação na de dentro esquece o tipo também na de fora, que vai ver o
+ * que a de dentro confirmou. Sem transação de verdade na thread, toda leitura vai ao banco. O ponto de salvamento
+ * ({@code NESTED}) não é usado no Cofre: as leituras dentro dele seguem a transação, mesmo se ele for desfeito.
  */
 @Component
 public class SpringTransactionReads implements TransactionReads {
+
+	/** As leituras das transações suspensas na thread (as de fora de um {@code REQUIRES_NEW}), da mais recente. */
+	private final ThreadLocal<Deque<Reads>> suspended = ThreadLocal.withInitial(ArrayDeque::new);
 
 	@Override
 	@SuppressWarnings("unchecked")
@@ -41,6 +48,9 @@ public class SpringTransactionReads implements TransactionReads {
 		Reads reads = current();
 		if (reads != null) {
 			reads.byKind.remove(kind);
+		}
+		for (Reads outer : suspended.get()) {
+			outer.byKind.remove(kind);
 		}
 	}
 
@@ -78,10 +88,12 @@ public class SpringTransactionReads implements TransactionReads {
 		@Override
 		public void suspend() {
 			TransactionSynchronizationManager.unbindResourceIfPossible(SpringTransactionReads.this);
+			suspended.get().push(reads);
 		}
 
 		@Override
 		public void resume() {
+			suspended.get().remove(reads);
 			TransactionSynchronizationManager.bindResource(SpringTransactionReads.this, reads);
 		}
 

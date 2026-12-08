@@ -110,6 +110,21 @@ class SpringTransactionReadsTest {
 	}
 
 	@Test
+	void aWriteInANewTransactionInsideAnotherForgetsTheKindOutsideToo() {
+		inTransaction.executeWithoutResult(status -> {
+			reads.read("account", "system", loader("outer"));
+			reads.read("payee", 1L, loader("p"));
+
+			inNewTransaction.executeWithoutResult(inner -> reads.wrote("account"));
+
+			assertThat(reads.read("account", "system", loader("after"))).isEqualTo("after");
+			assertThat(reads.read("payee", 1L, loader("q"))).isEqualTo("p");
+		});
+
+		assertThat(loads).hasValue(3);
+	}
+
+	@Test
 	void aReadMadeWhileLoadingAnotherIsKeptToo() {
 		inTransaction.executeWithoutResult(status -> {
 			String outer = reads.read("transaction", 1L,

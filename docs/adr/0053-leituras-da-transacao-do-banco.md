@@ -28,7 +28,8 @@ O port `TransactionReads` (em `history.application`, que todo contexto pode usar
 já leu, por tipo e por chave: `read(tipo, chave, leitura)` devolve o que a primeira leitura trouxe, e
 `wrote(tipo)` esquece tudo o que se leu daquele tipo. A implementação (`SpringTransactionReads`, em `history.infra`)
 prende o mapa à transação do Spring como um recurso, como a conexão, e o solta quando ela termina, confirmada ou
-desfeita; uma transação nova dentro de outra (`REQUIRES_NEW`) começa vazia e devolve o mapa da de fora ao terminar.
+desfeita; uma transação nova dentro de outra (`REQUIRES_NEW`) começa vazia e devolve o mapa da de fora ao terminar, e uma
+gravação na de dentro esquece o tipo também na de fora.
 
 ### 2. Não é cache
 Fora de uma transação de verdade, toda leitura vai ao banco; depois que ela termina, nada fica. Duas requisições nunca

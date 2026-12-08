@@ -142,7 +142,7 @@ class JdbcAccountRepositoryTest {
 	}
 
 	@Test
-	void theSystemAccountsAreReadOnceATransactionUntilAnAccountIsWritten() {
+	void theSystemAccountsAreReadOnceATransactionUntilAnAccountIsSavedOrDeleted() {
 		DataSource observed = TestDatabase.observedDataSourceIn(dir.resolve("observado"));
 		JdbcAccountRepository inTransaction = new JdbcAccountRepository(JdbcClient.create(observed),
 				TestDatabase.JSON, new SpringTransactionReads());
@@ -158,7 +158,10 @@ class JdbcAccountRepositoryTest {
 				assertThat(inTransaction.findSystem(SystemAccount.SUSPENSE)).isEqualTo(suspense);
 				assertThat(RepeatedStatementSensor.findings(unit)).isEmpty();
 
-				inTransaction.save(Account.category("Mercado", AccountClass.EXPENSE, 0));
+				Account market = inTransaction.save(Account.category("Mercado", AccountClass.EXPENSE, 0));
+				assertThat(inTransaction.findSystem(SystemAccount.SUSPENSE)).isEqualTo(suspense);
+
+				inTransaction.delete(market.id());
 				assertThat(inTransaction.findSystem(SystemAccount.SUSPENSE)).isEqualTo(suspense);
 			});
 			transaction.executeWithoutResult(status -> inTransaction.findSystem(SystemAccount.SUSPENSE));
@@ -169,6 +172,6 @@ class JdbcAccountRepositoryTest {
 
 		assertThat(unit.executions()).extracting(WorkUnit.Execution::sql)
 			.filteredOn(sql -> sql.contains("system_code IN"))
-			.hasSize(3);
+			.hasSize(4);
 	}
 }

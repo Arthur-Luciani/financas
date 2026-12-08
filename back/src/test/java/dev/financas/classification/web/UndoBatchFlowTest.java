@@ -37,7 +37,7 @@ class UndoBatchFlowTest extends ClassificationFlowTest {
 			"t.id = ?", "FROM account WHERE id = ?", "p.id = ?", "FROM rule WHERE id = ?",
 			"FROM review_mark WHERE transaction_id = ?",
 			// os fatos que a referência não tem, e a conta "A classificar" a cada um
-			"x.id = ?", "WHERE system_code = ?",
+			"x.id = ?", "WHERE system_code IN",
 			// as conferências do que sai e do que volta
 			"FROM rule WHERE payee_id = ?", "FROM entry WHERE account_id = ?", "FROM account WHERE parent_id = ?",
 			"length(name) = ?", "balance_assertion WHERE account_id = ?",
@@ -46,7 +46,7 @@ class UndoBatchFlowTest extends ClassificationFlowTest {
 
 	/**
 	 * As que o {@code save} de conta, favorecido e regra ainda faz ao recriar (relê o gravado pelo id, uma vez por
-	 * gravação, etapa 5 do plano): o mesmo SQL do estado de agora um por vez, que o desfazer da criação (só apaga)
+	 * gravação, etapa 7 do plano): o mesmo SQL do estado de agora um por vez, que o desfazer da criação (só apaga)
 	 * prova que saiu.
 	 */
 	private static final List<String> SAVE_REREAD = List.of("FROM account WHERE id = ?", "p.id = ?",
