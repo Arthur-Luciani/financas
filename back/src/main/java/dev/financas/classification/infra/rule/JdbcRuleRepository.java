@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -27,6 +28,7 @@ import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.rule.TextMatch;
 import dev.financas.classification.infra.StampColumns;
+import dev.financas.history.application.TransactionReads;
 import dev.financas.ledger.domain.transaction.Channel;
 
 /** As regras com {@link JdbcClient}, uma linha por regra; os meios como {@code "PIX,TED"}. */
@@ -40,8 +42,21 @@ public class JdbcRuleRepository implements RuleRepository {
 
 	private final JdbcClient jdbc;
 
+	private final TransactionReads reads;
+
+	/** Sem transação do Spring (os testes de repositório): nada a esquecer. */
 	public JdbcRuleRepository(JdbcClient jdbc) {
+		this(jdbc, TransactionReads.NONE);
+	}
+
+	/**
+	 * Toda gravação esquece as regras lidas pela transação do banco (ADR-0053): as candidatas do
+	 * {@link JdbcCandidateRuleRepository} são lidas por ela.
+	 */
+	@Autowired
+	public JdbcRuleRepository(JdbcClient jdbc, TransactionReads reads) {
 		this.jdbc = jdbc;
+		this.reads = reads;
 	}
 
 	@Override
@@ -210,6 +225,7 @@ public class JdbcRuleRepository implements RuleRepository {
 
 	@Override
 	public Rule save(Rule rule) {
+		reads.wrote(JdbcCandidateRuleRepository.KIND);
 		// com id, o UPDATE primeiro: sem uma leitura para saber se a regra existe (#565)
 		if (rule.id() != null && params(jdbc.sql("""
 					UPDATE rule SET priority = :priority, enabled = :enabled, payee_id = :payeeId,
@@ -232,6 +248,7 @@ public class JdbcRuleRepository implements RuleRepository {
 
 	@Override
 	public void delete(long id) {
+		reads.wrote(JdbcCandidateRuleRepository.KIND);
 		jdbc.sql("DELETE FROM rule WHERE id = :id").param("id", id).update();
 	}
 

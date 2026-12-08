@@ -274,8 +274,8 @@ public class Reclassifier {
 
 	/**
 	 * Classifica as que chegaram: a devolução marcada junta com a saída que ela anula; as demais pendentes passam pelo
-	 * cadastro. A saída de cada devolução é procurada só entre as de mesmo valor na mesma conta
-	 * ({@link TransactionRepository#findByFact}). Tudo numa gravação só.
+	 * cadastro. A saída de cada devolução é procurada só entre as de mesmo valor na mesma conta, todas numa procura
+	 * ({@link TransactionRepository#findByFacts}). Tudo numa gravação só.
 	 *
 	 * @return os ids das transações que mudaram (as absorvidas não estão mais lá)
 	 */
@@ -286,13 +286,18 @@ public class Reclassifier {
 		List<Transaction> arrived = closing.load(arrivedIds);
 		Map<Long, Transaction> candidates = new LinkedHashMap<>();
 		arrived.forEach(tx -> candidates.put(tx.id(), tx));
+		// as saídas de todas as devoluções numa procura só (#565)
+		List<TransactionRepository.FactLookup> lookups = new ArrayList<>();
 		for (Transaction tx : arrived) {
 			Optional<Entry> back = Classifier.theFact(tx)
 				.filter(fact -> fact.channel() == Channel.REVERSAL && fact.amount().signum() > 0);
 			if (back.isPresent() && tx.isPending()) {
-				transactions.findByFact(back.get().account().id(), back.get().amount().negate(), back.get().postedOn())
-					.forEach(original -> candidates.putIfAbsent(original.id(), original));
+				lookups.add(new TransactionRepository.FactLookup(back.get().account().id(), back.get().amount().negate(),
+						back.get().postedOn()));
 			}
+		}
+		if (!lookups.isEmpty()) {
+			transactions.findByFacts(lookups).forEach(original -> candidates.putIfAbsent(original.id(), original));
 		}
 		Classifier classifier = closing.classifierFor(candidates.values());
 		List<Transaction> moved = new ArrayList<>();
