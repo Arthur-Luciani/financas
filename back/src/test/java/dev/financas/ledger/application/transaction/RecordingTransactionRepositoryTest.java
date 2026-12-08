@@ -50,7 +50,7 @@ class RecordingTransactionRepositoryTest {
 
 	private static final LocalDate DAY = LocalDate.of(2026, 8, 5);
 
-	private static final String LOAD = "SELECT t.* FROM ledger_transaction t";
+	private static final String LOAD = "SELECT t.id AS tx_id";
 
 	@TempDir
 	Path dir;

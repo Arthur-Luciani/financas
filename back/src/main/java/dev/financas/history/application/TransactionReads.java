@@ -1,5 +1,10 @@
 package dev.financas.history.application;
 
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -23,6 +28,20 @@ public interface TransactionReads {
 		}
 
 		@Override
+		public <K, V> Map<K, V> readAll(String kind, Collection<K> keys, Function<List<K>, Map<K, V>> loader) {
+			List<K> distinct = keys.stream().distinct().toList();
+			Map<K, V> loaded = distinct.isEmpty() ? Map.of() : loader.apply(distinct);
+			Map<K, V> found = new LinkedHashMap<>();
+			for (K key : distinct) {
+				V value = loaded.get(key);
+				if (value != null) {
+					found.put(key, value);
+				}
+			}
+			return found;
+		}
+
+		@Override
 		public void wrote(String kind) {
 			// nada guardado, nada a esquecer
 		}
@@ -35,6 +54,14 @@ public interface TransactionReads {
 	 * {@code hashCode} de valor.
 	 */
 	<T> T read(String kind, Object key, Supplier<T> loader);
+
+	/**
+	 * As leituras {@code keys} do tipo {@code kind} de uma vez: as que esta transação já fez saem dela, e as outras
+	 * vêm numa chamada só de {@code loader}, que devolve o que achou por chave (a chave que ele não devolve fica
+	 * guardada como não achada). O resultado tem só as achadas, na ordem das chaves. Uma chave lida por aqui não se
+	 * lê por {@link #read}, e vice-versa: os dois guardam valores de forma diferente.
+	 */
+	<K, V> Map<K, V> readAll(String kind, Collection<K> keys, Function<List<K>, Map<K, V>> loader);
 
 	/** O tipo {@code kind} foi (ou vai ser) gravado: o que se leu dele nesta transação é esquecido. */
 	void wrote(String kind);
