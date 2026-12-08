@@ -665,6 +665,63 @@ lançamentos repetida em toda carga; e o classificador remontado pelo caso de us
 
 ### Handoff
 
+**Feito.**
+- `JdbcTransactionRepository` pela peça (ADR-0053): as transações por id no tipo `transaction`, esquecidas só nas
+  gravadas e apagadas (`TransactionReads.wrote(tipo, chaves)`, nova); as consultas e as somas no tipo
+  `transaction-query`, esquecidas inteiras em toda gravação; o `saveAll` confere antes de gravar com o estado que a
+  transação do banco já leu (sem `exists`, `requireNoEntryFromOutside` e `removeEntriesThatLeft` em laço) e relê o
+  gravado e o apagado numa consulta só. De quem passa por todas (`findBatch`, `findPendingBatch`), só o lote de agora
+  fica para as leituras pelo id (o "antes" do histórico e a gravação do lote saem dele), e o seguinte esquece o anterior;
+  o `findAll` não fica.
+- `findByFacts` (as saídas das devoluções numa procura só) e `openingBalancesAmong` (juntar, correção e edição da
+  revisão lendo as transações numa consulta).
+- Regras candidatas pela peça, por favorecido e por sujeito (`JdbcCandidateRuleRepository.ofPayees`/`ofSubjects`), no
+  tipo `rule`, que o `JdbcRuleRepository` (o único que grava a tabela) esquece em toda gravação.
+- Correção, revisão e edição da revisão devolvem a resolução lida na mesma transação (`Corrected.resolution`), sem a
+  segunda leitura do controller; a resposta da API não muda.
+- O sensor de comando repetido recomeça a contagem a cada gravação da tabela lida (resposta A da parada; emenda no
+  ADR-0052, nota no ADR-0053) e rotula o N+1 por trecho.
+- Testes: `TransactionReadsInTransactionTest` (gravação esquecendo só o que toca; só o último lote guardado),
+  `CandidateRulesInTransactionTest`, `SpringTransactionReadsTest` (`readAll` e `wrote` por chave),
+  `JdbcTransactionRepositoryTest` (`findByFacts`, `openingBalancesAmong`), `RepeatedStatementSensorTest` e `SqlTest`.
+
+**Medido** (`mvn -B install -Dskip.installnodenpm -Dskip.npm`, `back/target/sensores/resumo.md`):
+
+| | antes (entrega, `0277978`) | depois |
+|---|---|---|
+| Achados de comando repetido | 405 | 209 |
+| Linhas de `JdbcTransactionRepository` nas rotas da etapa | 110 | 0 |
+| Linhas do classificador (`JdbcCandidateRuleRepository`) nas rotas da etapa | 29 | 8 |
+| Plano, Escala, Leitura completa | 0 / 0 / 0 | 0 / 0 / 0 |
+| Tempo dos `*FlowTest` (soma do Surefire) | 160,6 s | 162,8 s |
+| Testes do back | 1527 | 1542 |
+
+**Decisões.**
+- Parada 1 (`/seguir A`): o sensor recomeça a contagem na gravação da tabela lida, em vez de lista de exceções.
+- Parada 2 (`/seguir A`): o "Pronto quando" lido como "sem achado de `JdbcTransactionRepository` nas rotas da etapa e
+  sem releitura do classificador"; as 8 linhas de N+1 das candidatas depois de uma mudança no cadastro vão para a
+  etapa 7.
+
+**Pegadinhas.**
+- Guardar os lotes inteiros faria a transação de quem passa pelo livro todo (edição de regra no escopo "regra", o
+  fechamento com o cadastro mudado) segurar o livro inteiro: por isso só o lote de agora fica. Sem guardar nenhum, o
+  "antes" do histórico relê o lote que acabou de vir (2 linhas N+1 em `POST /api/review/{id}` e na correção).
+- O sensor lê as tabelas pelo texto do SQL: a tabela apagada em cascata e a que vem depois de vírgula no `FROM` não
+  recomeçam a contagem (anotado no ADR-0052); nenhuma leitura das rotas cai nisso hoje.
+
+**Pendências.**
+- As 8 linhas de N+1 de `JdbcCandidateRuleRepository` (`POST /api/review/{id}` 5, a correção 2, o desfazer 1): o
+  classificador montado de novo para sujeitos novos depois de uma mudança no cadastro → etapa 7 deste plano (resposta A
+  da parada).
+- As contas de sistema lidas fora de transação (Handoff da etapa 5) → etapas 7 e 8 deste plano.
+- Os achados de `JdbcTransactionRepository` em `POST /api/orders/{transactionId}/search` e nos `eventos-pedidos` →
+  etapa 8 deste plano (leituras e eventos).
+
+**Code review** (`/code-review` sobre `origin/entrega/565-comando-repetido...HEAD`): os lotes guardados até o fim da
+transação (o livro inteiro na memória) → resolvida aqui (só o lote de agora; teste); o N+1 rotulado entre trechos
+diferentes → resolvida aqui (teste); a cascata e o `FROM a, b` fora das tabelas que o sensor vê → resolvida aqui (anotado
+no ADR-0052, sem leitura das rotas que caia nisso).
+
 ## 7. Favorecidos, regras e contas sem reler na transação
 
 **Revisar:** não — adoção da peça do ADR-0053; nenhum comportamento visível muda.
