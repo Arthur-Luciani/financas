@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 565,
-  "estado": "parada",
+  "estado": "disparada",
   "etapa": 3,
-  "desde": "2026-12-08T03:31:20.549Z",
+  "desde": "2026-12-08T11:54:41.398Z",
   "tentativas": 0,
   "entrega": "entrega/565-comando-repetido",
   "pr": null,
@@ -27,7 +27,7 @@
     "porque": "O sensor conta o mesmo SQL normalizado duas vezes na requisição. O \"Decidido\" manda ler o \"depois\" numa leitura em lote por tipo após o `restore`, com o mesmo SQL do \"antes\" (`t.id IN (?…)` e a carga dos lançamentos); o `saveAll` relê o que gravou com esse SQL; o `save` de conta, favorecido e regra relê pelo id; e o fechamento da alteração lê transações de novo. Os Handoffs das etapas 1 e 2 já põem isso na etapa 5. Recomendo A: as leituras de um agregado por vez do desfazer (o que a etapa 3 é) saíram e o teste novo prova; zerar o desfazer agora é fazer a etapa 5 dentro da 3.",
     "texto": "O \"Pronto quando\" da etapa 3 pede `POST /api/history/{id}/undo` com zero achados de comando repetido, o que o próprio contrato impede: aceito a etapa com os achados que sobram (todos de releitura de transações, do `save` e do fechamento) indo para a etapa 5?"
   },
-  "resposta": null,
+  "resposta": "A",
   "anterior": null,
   "artefatos": [],
   "provaDoDebrief": null,
@@ -107,6 +107,13 @@
       "de": "executando",
       "para": "parada",
       "evento": "parei",
+      "nota": "etapa 3"
+    },
+    {
+      "em": "2026-12-08T11:54:41.398Z",
+      "de": "parada",
+      "para": "disparada",
+      "evento": "seguir",
       "nota": "etapa 3"
     }
   ]
