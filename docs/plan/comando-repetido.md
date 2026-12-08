@@ -442,10 +442,11 @@ Eliminar as releituras e N+1 da sincronização (`POST /api/connections/{id}/syn
 
 ### Handoff
 
-**Parada** (na issue): o "Pronto quando" pede `POST /api/connections/{id}/sync` com zero achados, e o que sobra na
-sincronização é do mesmo tipo que parou a etapa 3 (a carga das transações e dos lançamentos repetida entre a
-conciliação, a gravação e o fim da alteração, e a âncora refazendo a abertura que o fim da alteração refaz de novo), que
-os Handoffs das etapas 1 a 3 põem na etapa 5. A branch `perf/565-sincronizacao-em-lote` tem a etapa pronta para o PR.
+**Parada e decisão** (na issue): o "Pronto quando" pede `POST /api/connections/{id}/sync` com zero achados, e o que
+sobra na sincronização é do mesmo tipo que parou a etapa 3 (a carga das transações e dos lançamentos repetida entre a
+conciliação, a gravação e o fim da alteração, e a âncora refazendo a abertura que o fim da alteração refaz de novo). O
+usuário respondeu `/seguir A`: a etapa entra como está, com o "Pronto quando" lido como "sem os N+1 por transação da
+sincronização", e o resto (âncora, cargas repetidas, `findByFact`) é zerado na etapa 5 → etapa 5 deste plano.
 
 **Feito.**
 - `SourceFactsUseCase.applyAll(accountId, arrivals, revisions, removals)`: a conta e "A classificar" lidas uma vez, as
