@@ -1,38 +1,16 @@
 {
   "versao": 1,
   "issue": 565,
-  "estado": "em_revisao",
-  "etapa": 6,
-  "desde": "2026-12-08T21:07:39.521Z",
+  "estado": "disparada",
+  "etapa": 7,
+  "desde": "2026-12-08T21:22:31.912Z",
   "tentativas": 0,
   "entrega": "entrega/565-comando-repetido",
-  "pr": 603,
+  "pr": null,
   "painel": 7503024032,
   "sessao": "https://claude.ai/code/cse_015EoPZveuFJFqniNvHHMgPq",
-  "pergunta": {
-    "branch": "perf/565-transacoes-sem-reler",
-    "feito": "Na branch (commit bd20f9f): o sensor recomeça a contagem a cada gravação da tabela lida (resposta A; emenda no ADR-0052, nota no ADR-0053, testes no RepeatedStatementSensorTest e no SqlTest); TransactionReads.wrote(tipo, chaves) e as transações esquecidas só nas gravadas e apagadas (relidas numa consulta); regras candidatas pela peça por favorecido e por sujeito, com o JdbcRuleRepository esquecendo o tipo; correção, revisão e edição da revisão devolvendo a resolução lida na mesma transação; juntar, correção e edição da revisão lendo as transações numa consulta (openingBalancesAmong); as saídas das devoluções numa procura só (findByFacts). Testes novos: CandidateRulesInTransactionTest, TransactionReadsInTransactionTest, SpringTransactionReadsTest (readAll e wrote por chave), JdbcTransactionRepositoryTest (findByFacts, openingBalancesAmong); os 3 testes que falhavam corrigidos. mvn test do back: 1537 verdes, mais os novos verdes; verificar.mjs verde. Sensor: 316 -> 208 achados (Plano, Escala e Leitura completa em zero). Falta: o que a resposta decidir, o /code-review, o Handoff, o conferir-contrato e o PR.",
-    "opcoes": [
-      {
-        "letra": "A",
-        "recomendada": true,
-        "texto": "Aceitar: abrir o PR da etapa 6 como está, com o \"Pronto quando\" lido como \"sem achado de JdbcTransactionRepository nas rotas de gravação e sem releitura do classificador\", e os N+1 das candidatas depois de uma mudança no cadastro (8 linhas) indo para a etapa 7."
-      },
-      {
-        "letra": "B",
-        "recomendada": false,
-        "texto": "Zerar nesta etapa: depois de uma gravação do cadastro, a requisição monta um classificador só (o fechamento da alteração passa a classificar também a transação da correção e as pendentes do \"Sempre para\", e o caso de uso usa o dele), mexendo no Reclassifier, no CorrectTransactionUseCase e no ReviewUseCase."
-      },
-      {
-        "letra": "C",
-        "recomendada": false,
-        "texto": "Tratar como lote legítimo (ADR-0052, item 6): o fechamento que passa por todas em lotes depois de uma mudança no cadastro não conta como N+1, mudando a regra do sensor de novo (nota no ADR-0052)."
-      }
-    ],
-    "porque": "O \"Pronto quando\" da etapa 6 pede zero achados do classificador nas rotas dela, e sobram 8 linhas, todas do mesmo tipo: POST /api/review/{id} (5), POST /api/transactions/{id}/correction (2) e POST /api/history/{id}/undo (1). Ex.: a correção \"regra\" grava a regra, monta o classificador da transação (uma busca) e o fechamento da alteração, com o cadastro mudado, passa por todas em lotes e monta o de cada lote (outra busca, com sujeitos novos). A peça já não relê o que a transação leu (as candidatas ficam por favorecido e por sujeito), mas sujeitos novos depois da gravação são outra consulta. Zerar pede que a requisição saiba, logo depois da gravação do cadastro, todas as transações que vai classificar, o que mexe no Reclassifier (fechamento), no CorrectTransactionUseCase e no ReviewUseCase (o reapply do \"Sempre para\"): é decisão de desenho que o contrato não cobre. Recomendo A: o resto da etapa está feito (JdbcTransactionRepository sem achado em nenhuma rota de gravação da etapa; total 316 -> 208), e a etapa 7 já é a das regras e diz \"o que sobrar delas nas rotas da etapa 6\", então o desenho do classificador depois da mudança no cadastro fica junto do resto das regras, com o contrato dela.",
-    "texto": "Depois de uma mudança no cadastro, a mesma requisição monta o classificador para conjuntos de transações que crescem (a corrigida, as pendentes que a revisão reaplica e o fechamento que passa por todas em lotes), e cada montagem busca só as regras candidatas novas: o sensor conta isso como N+1 de JdbcCandidateRuleRepository. Aceito a etapa 6 com esses achados indo para a etapa 7 (regras), ou zero aqui reestruturando o fechamento?"
-  },
-  "resposta": "A",
+  "pergunta": null,
+  "resposta": null,
   "anterior": null,
   "artefatos": [],
   "provaDoDebrief": null,
@@ -309,6 +287,13 @@
       "para": "em_revisao",
       "evento": "aprovado",
       "nota": "etapa 6"
+    },
+    {
+      "em": "2026-12-08T21:22:31.912Z",
+      "de": "em_revisao",
+      "para": "disparada",
+      "evento": "mergeada",
+      "nota": "etapa 7"
     }
   ]
 }
