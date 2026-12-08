@@ -26,10 +26,10 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * O repositório de transações que os casos de uso recebem: grava pelo de verdade e anota no
- * histórico o antes e o depois de cada transação envolvida (ADR-0010, ADR-0016). O antes e o
- * depois são lidos do banco, nunca tirados do objeto em memória, para o desfazer comparar
- * estados lidos do mesmo jeito: o antes numa leitura só (e só o que a alteração aberta ainda não tem), o depois
- * da releitura que o delegate faz ao gravar (#565). Depois de gravar, publica os eventos das transações que chegaram (ADR-0045); as
+ * histórico o antes e o depois de cada transação envolvida (ADR-0010, ADR-0016). O primeiro antes de cada
+ * transação na alteração e o depois são lidos do banco, nunca tirados do objeto que o chamador passou, para o desfazer
+ * comparar estados lidos do mesmo jeito: o antes numa leitura só para a gravação inteira, o depois da releitura que o
+ * delegate faz ao gravar. O antes de uma transação que já mudou na alteração aberta vem dela, sem reler (#565). Depois de gravar, publica os eventos das transações que chegaram (ADR-0045); as
  * devolvidas vêm sem eles.
  */
 @Primary

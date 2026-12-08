@@ -3,10 +3,10 @@ package dev.financas.boot.support;
 import java.nio.file.Path;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
-
-import dev.financas.boot.support.sensors.JdbcObserver;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
+
+import dev.financas.boot.support.sensors.JdbcObserver;
 
 import tools.jackson.databind.json.JsonMapper;
 
