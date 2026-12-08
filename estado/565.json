@@ -1,12 +1,12 @@
 {
   "versao": 1,
   "issue": 565,
-  "estado": "executando",
+  "estado": "em_revisao",
   "etapa": 1,
-  "desde": "2026-12-08T02:13:29.570Z",
+  "desde": "2026-12-08T02:27:21.637Z",
   "tentativas": 0,
   "entrega": "entrega/565-comando-repetido",
-  "pr": null,
+  "pr": 595,
   "painel": 7503024032,
   "sessao": "https://claude.ai/code/cse_015EoPZtLvDcGKN9T1dgM7Ma",
   "pergunta": null,
@@ -27,6 +27,13 @@
       "de": "disparada",
       "para": "executando",
       "evento": "comecei",
+      "nota": "etapa 1"
+    },
+    {
+      "em": "2026-12-08T02:27:21.637Z",
+      "de": "executando",
+      "para": "em_revisao",
+      "evento": "pr",
       "nota": "etapa 1"
     }
   ]
