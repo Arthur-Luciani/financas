@@ -7,7 +7,11 @@ status: aceito
 ## Status
 Aceito (2026-10-09). Generaliza o ADR-0010 para o modelo do ADR-0014; implementado na R2. O
 conflito do item 3 passou a descontar as revisões da fonte em 2026-10-16 (#34); a troca do saldo de
-abertura do item 4 também entra nos lotes de decisão desde a mesma data (#35).
+abertura do item 4 também entra nos lotes de decisão desde a mesma data (#35). Desde 2026-12-08 (#565), o
+"relido do banco" do Contexto vale para o primeiro antes de cada agregado no lote: nas gravações seguintes do mesmo
+agregado no mesmo lote, o repositório toma o último depois que o lote já tem, em vez de reler. E, pelo
+[ADR-0053](0053-leituras-da-transacao-do-banco.md), "do banco" é o que o banco devolveu na transação: a leitura que a
+transação já fez e que nenhuma gravação do tipo esqueceu não se repete.
 
 ## Contexto
 O histórico do v0 (ADR-0010) guardava as decisões de uma transação em colunas
@@ -41,7 +45,7 @@ pode depender de nenhum deles (ADR-0015, item 4).
   `SnapshotRoundTripTest`).
 - O registro continua como no v0: os casos de uso abrem um lote (`ChangeRecorder.within`) e os
   repositórios que eles recebem (`Recording*Repository`) anotam o antes e o depois, **relidos do
-  banco**. Mudar algo fora de um lote é erro. As regras de acúmulo (várias gravações = uma mudança,
+  banco** (o antes de um agregado que já mudou no lote vem do lote, #565; veja o Status). Mudar algo fora de um lote é erro. As regras de acúmulo (várias gravações = uma mudança,
   o que voltou ao que era sai, lote vazio não é gravado) são do domínio (`OpenBatch`).
 
 ### 3. Desfazer pelo estado, aplicando por tipo e de uma vez
