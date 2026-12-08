@@ -1,7 +1,8 @@
 # Comando repetido nas gravações: uma leitura por operação e o sensor em falha
 
 Issue: [#565](https://github.com/Arthur-Luciani/financas/issues/565). Decisões: [ADR-0052](../adr/0052-sensores-do-acesso-ao-banco.md)
-(itens 1 e 3) e [ADR-0016](../adr/0016-historico-generico-por-fotografia.md). Processo: [`processo.md`](processo.md),
+(itens 1 e 3), [ADR-0016](../adr/0016-historico-generico-por-fotografia.md) e, desde a etapa 5,
+[ADR-0053](../adr/0053-leituras-da-transacao-do-banco.md). Processo: [`processo.md`](processo.md),
 itens 4 (contrato e entrega) e 7 (o Piloto).
 
 Depois da [#558](https://github.com/Arthur-Luciani/financas/issues/558), os sensores de leitura completa, plano e escala
@@ -38,8 +39,11 @@ mantém `domain` Java puro (sem dependência de Spring ou JDBC) e não cria list
 | 2 | [Fechamento da alteração sem remontar classificador nem reler lotes](#2-fechamento-da-alteração-sem-remontar-classificador-nem-reler-lotes) | não |
 | 3 | [Desfazer em lote](#3-desfazer-em-lote) | não |
 | 4 | [Sincronização em lote](#4-sincronização-em-lote) | não |
-| 5 | [Zerar as rotas e eventos restantes](#5-zerar-as-rotas-e-eventos-restantes) | não |
-| 6 | [Sensor de comando repetido em falha e orçamento das gravações na escala](#6-sensor-de-comando-repetido-em-falha-e-orçamento-das-gravações-na-escala) | não |
+| 5 | [A peça das leituras da transação e o ADR](#5-a-peça-das-leituras-da-transação-e-o-adr) | não |
+| 6 | [Transações e classificação sem reler na transação](#6-transações-e-classificação-sem-reler-na-transação) | não |
+| 7 | [Favorecidos, regras e contas sem reler na transação](#7-favorecidos-regras-e-contas-sem-reler-na-transação) | não |
+| 8 | [Leituras e eventos sem comando repetido](#8-leituras-e-eventos-sem-comando-repetido) | não |
+| 9 | [Sensor de comando repetido em falha e orçamento das gravações na escala](#9-sensor-de-comando-repetido-em-falha-e-orçamento-das-gravações-na-escala) | não |
 
 ## 1. O "antes" da alteração e a gravação em lote dos repositórios
 
@@ -509,26 +513,157 @@ resolvida aqui; o `save` da conexão sem reler e o pendente tirado do último de
 descartadas (nenhum caminho muda um vínculo, e toda escrita de transação fora do desfazer passa pelo repositório que
 anota, acima); o `DELETE` uma a uma das marcas → descartada (escrita, fora do ADR-0052).
 
-## 5. Zerar as rotas e eventos restantes
+## 5. A peça das leituras da transação e o ADR
+
+**Revisar:** não — peça interna de persistência; nenhum comportamento visível muda, e o histórico do ADR-0016 continua
+com o antes e o depois do banco.
+
+**Decisão da parada** (`/seguir A` na issue, 2026-12-08): zerar os 425 achados que sobravam depois da etapa 4 pedia um
+redesenho estrutural (o "Parar se" da antiga etapa 5, "Zerar as rotas e eventos restantes"). Quase todos eram a mesma
+leitura feita por camadas diferentes da mesma requisição, e o antes e o depois lidos do banco com o mesmo SQL já eram
+achado por definição. Ficou decidido: um contexto de leitura por transação do banco nos repositórios Jdbc (o que já
+foi lido e não mudou na mesma transação não se relê; toda gravação esquece o tipo gravado), com ADR novo; a antiga
+etapa 5 vira as etapas 5 a 8 abaixo, e a antiga 6 vira a 9, sem outra mudança. O que os Handoffs das etapas 1 a 4
+mandam "para a etapa 5" está nas etapas 6 a 8, pela área.
+
+### Objetivo
+Criar a peça que guarda o que a transação do banco já leu, registrar a decisão num ADR e provar a peça numa leitura
+real (as contas de sistema), sem ainda adotá-la nas outras áreas.
+
+### Onde mexe
+- `back/src/main/java/dev/financas/history/application/TransactionReads.java` (novo): o port, com `read(tipo, chave,
+  leitura)`, `wrote(tipo)` e o `NONE` (sem memória, para os testes de repositório sem Spring).
+- `back/src/main/java/dev/financas/history/infra/SpringTransactionReads.java` (novo): o mapa preso à transação do
+  Spring como recurso, solto no fim (confirmada ou desfeita), suspenso e devolvido no `REQUIRES_NEW`.
+- `back/src/main/java/dev/financas/ledger/infra/account/JdbcAccountRepository.java`: `findSystem` e
+  `findSystemAccounts` saem de uma leitura das contas de sistema por transação; `save` e `delete` esquecem as contas.
+- `docs/adr/0053-leituras-da-transacao-do-banco.md` (novo) e o índice `docs/adr/README.md`.
+- Testes: `SpringTransactionReadsTest` (novo) e `JdbcAccountRepositoryTest`; `TestDatabase.observedDataSourceIn`.
+
+### Comportamentos
+- Na mesma transação, a mesma leitura (tipo e chave) vai ao banco uma vez; uma gravação do tipo a esquece; outro tipo
+  não é esquecido.
+- Fora de uma transação, toda leitura vai ao banco; depois que a transação termina (confirmada ou desfeita), nada fica.
+- Uma transação nova dentro de outra (`REQUIRES_NEW`) começa vazia e, ao terminar, a de fora volta com o que tinha.
+- As contas de sistema são lidas uma vez por transação, e de novo depois de uma conta gravada.
+
+### Decidido
+- O port fica em `history.application` (o único contexto que todos podem usar, ArchUnit) e a implementação em
+  `history.infra`; os repositórios recebem o port no construtor, com um construtor sem ele (`NONE`) para os testes.
+- Não é cache entre requisições: sem transação de verdade, nada se guarda (ADR-0053, item 2).
+- Só o repositório que grava o tipo lê o tipo pela peça, e chama `wrote` em toda gravação dele (ADR-0053, item 3).
+- Sem lista de exceções no sensor.
+
+### Parar se
+- A peça não funcionar com a transação do Spring do app (as leituras não ficarem presas a ela, ou ficarem depois dela).
+- Algum teste existente mudar de resultado com as contas de sistema lidas pela peça.
+
+### Pronto quando
+- `cd back && mvn -B install -Dskip.installnodenpm -Dskip.npm` verde.
+- `SpringTransactionReadsTest` e o teste novo do `JdbcAccountRepositoryTest` provam os comportamentos acima.
+- O total de achados de comando repetido do `back/target/sensores/resumo.md` não sobe, e as linhas de
+  `JdbcAccountRepository.findSystem` e `findSystemAccounts` caem; o PR cola o antes e o depois e o tempo dos
+  `*FlowTest`.
+- `node tools/verificar.mjs` verde.
+
+### Handoff
+
+## 6. Transações e classificação sem reler na transação
+
+**Revisar:** não — adoção da peça do ADR-0053; nenhum comportamento visível muda.
+
+### Objetivo
+Zerar os achados de comando repetido das cargas de transações e da classificação nas gravações: a transação lida pelo
+caso de uso, pelo `Recording*` (o antes), pelo `saveAll` (o depois) e pelo fechamento da alteração; a consulta dos
+lançamentos repetida em toda carga; e o classificador remontado pelo caso de uso e pelo fechamento.
+
+### Onde mexe
+- `back/src/main/java/dev/financas/ledger/infra/transaction/JdbcTransactionRepository.java` (`load`, `findById`,
+  `findByIds`, `findByFact`, `findByEntryIds`, a releitura do `saveAll`): pela peça, por id; toda gravação de transação
+  esquece as transações. A carga dos lançamentos numa consulta só por carga (com junção, se preciso).
+- `back/src/main/java/dev/financas/classification/infra/rule/JdbcCandidateRuleRepository.java` e o que o classificador
+  lê (`classification/application/...`, o `Reclassifier`, o `ReviewUseCase.decide` com o `reapply()`): o que o caso de
+  uso e o fechamento leem para montar o classificador sai da peça.
+- Rotas: `POST /api/transactions/{id}/correction`, `POST /api/review/{id}` (e `/edit`), `POST /api/history/{id}/undo`,
+  `POST /api/connections/{id}/sync`, `POST /api/transactions` e as de transação (`/split-bill`, `/join`, `/separate`,
+  `/classify`, `/split`, `PATCH /api/transactions/{id}`), conferidas no `resumo.md` ao começar.
+
+### Comportamentos
+- Nenhuma resposta da API muda; o histórico e o desfazer continuam iguais (ADR-0016, como o ADR-0053 item 4 o precisa).
+- As rotas acima não têm achado de comando repetido de transação, lançamento ou classificador.
+
+### Decidido
+- A peça do ADR-0053, sem cache entre requisições e sem lista de exceções.
+- O antes e o depois do histórico continuam vindo do banco: a primeira leitura na transação e a releitura depois da
+  gravação (que esqueceu o tipo).
+
+### Parar se
+- Alguma escrita na tabela de transações ou de lançamentos acontecer fora do `JdbcTransactionRepository` (cascata do
+  banco, SQL de outro repositório, o desfazer) sem jeito de esquecer o tipo nela.
+- Um achado das rotas acima exigir mudança de comportamento visível.
+
+### Pronto quando
+- `cd back && mvn -B install -Dskip.installnodenpm -Dskip.npm` verde.
+- O `resumo.md` sem achado de `JdbcTransactionRepository` nem do classificador nas rotas acima; o PR cola o antes e o
+  depois e o tempo dos `*FlowTest`.
+- `node tools/verificar.mjs` verde.
+
+### Handoff
+
+## 7. Favorecidos, regras e contas sem reler na transação
+
+**Revisar:** não — adoção da peça do ADR-0053; nenhum comportamento visível muda.
+
+### Objetivo
+Zerar os achados de comando repetido de favorecidos, regras, contas, empresas e âncoras nas gravações: o `findById`
+depois do `save`, o favorecido e as contas relidos pelo classificador e pelo fechamento, a âncora refazendo a abertura.
+
+### Onde mexe
+- `back/src/main/java/dev/financas/classification/infra/payee/JdbcPayeeRepository.java` (`load`),
+  `classification/infra/rule/JdbcRuleRepository.java`, `ledger/infra/account/JdbcAccountRepository.java` (`findById`,
+  `findByIds`), `classification/infra/company/` (`findByCnpjs`) e `ledger/infra/balance/JdbcBalanceAssertionRepository.java`:
+  pela peça, cada um esquecendo o seu tipo em toda gravação.
+- `ledger/application/balance/AnchorsUseCase.java` e `OpeningBalances`: a abertura refeita uma vez por requisição.
+- Rotas: `POST /api/payees` (e `/merge`, `/standardize`, `/separate`, `PUT /api/payees/{id}`), `POST /api/rules` (e
+  `PUT`, `DELETE`, `/order`, `/move`), `POST /api/accounts/{id}/anchors`, `/close`, `/move`, `PATCH /api/accounts/{id}`,
+  e o que sobrar delas nas rotas da etapa 6.
+
+### Comportamentos
+- Nenhuma resposta da API muda; o histórico e o desfazer continuam iguais.
+- As rotas acima não têm achado de comando repetido.
+
+### Decidido
+- A peça do ADR-0053, sem cache entre requisições e sem lista de exceções.
+- `GET /api/payees` não muda aqui (etapa 8; o modelo de leitura dedicado é a #574).
+
+### Parar se
+- Alguma escrita nessas tabelas acontecer fora do repositório do tipo sem jeito de esquecer o tipo nela.
+- Um achado das rotas acima exigir mudança de comportamento visível.
+
+### Pronto quando
+- `cd back && mvn -B install -Dskip.installnodenpm -Dskip.npm` verde.
+- O `resumo.md` sem achado nas rotas acima; o PR cola o antes e o depois e o tempo dos `*FlowTest`.
+- `node tools/verificar.mjs` verde.
+
+### Handoff
+
+## 8. Leituras e eventos sem comando repetido
 
 **Revisar:** não — limpeza interna das releituras e N+1 restantes; nenhum comportamento visível muda.
 
 ### Objetivo
-Zerar todos os achados remanescentes da seção "Comando repetido" do `back/target/sensores/resumo.md` nas demais rotas de
-gravação, nas rotas de leitura com releitura residual e nos eventos em segundo plano (`eventos-pedidos`, `eventos-cnpj`).
+Zerar o que sobra da seção "Comando repetido" do `back/target/sensores/resumo.md`: as rotas de leitura com releitura
+residual e os eventos em segundo plano.
 
 ### Onde mexe
-- Casos de uso de gravação que ainda aparecerem no relatório após as etapas 1 a 4 (conferir no `resumo.md` real ao
-  começar a etapa): `POST /api/transactions/{id}/correction`, `POST /api/review/{id}` (e `/edit`), `POST /api/payees`
-  (e `/merge`, `/standardize`, `/separate`, `PUT /api/payees/{id}`), `POST /api/rules` (e `PUT`, `DELETE`, `/order`,
-  `/move`), `POST /api/transactions/{id}/split-bill`, `/join`, `/separate`, `/classify`, `/split`, `PATCH /api/transactions/{id}`,
-  `POST /api/accounts/{id}/anchors`, `/close`, `/move`, `PATCH /api/accounts/{id}`.
 - Eventos e busca de pedidos: `eventos-pedidos`, `POST /api/orders/{transactionId}/search` e `eventos-cnpj`
   (`JdbcOrderSearchRepository.findByTransactionId` / `findFoundByMessageId` e ouvintes de evento).
 - Rotas de leitura com releitura residual: `GET /api/payees`, `GET /api/receivables`, `GET /api/net-worth`,
   `GET /api/review`, `GET /api/overview`, `GET /api/rules`, `GET /api/history`, `GET /api/month/{period}`,
   `GET /api/accounts`, `GET /api/connections`, `GET /api/recurring`, `GET /api/health` (ler uma vez e passar adiante,
-  sem redesenhar o modelo de leitura de Favorecidos da #574).
+  ou uma transação só de leitura no caso de uso para a peça valer, ADR-0053; sem redesenhar o modelo de leitura de
+  Favorecidos da #574).
+- O que ainda sobrar no `resumo.md` depois das etapas 6 e 7.
 
 ### Comportamentos
 - Todos os testes existentes continuam verdes, sem mudança de resposta da API nem de comportamento visível.
@@ -536,14 +671,14 @@ gravação, nas rotas de leitura com releitura residual e nos eventos em segundo
   suíte inteira de testes do back.
 
 ### Decidido
-- Corrigir na origem ("leia uma vez e passe adiante" ou "uma consulta só, com `IN` ou junção"), nunca adicionando cache
-  global entre requisições nem lista de exceções no sensor.
+- Corrigir na origem ("leia uma vez e passe adiante", "uma consulta só, com `IN` ou junção", ou a peça do ADR-0053
+  dentro de uma transação), nunca com cache entre requisições nem lista de exceções no sensor.
 - `GET /api/payees` só elimina releituras/N+1 dentro da implementação atual; o modelo de leitura dedicado continua na
   #574.
 
 ### Parar se
-- Algum achado restante exigir mudança de comportamento visível, quebra de contrato da API ou redesenho estrutural (como
-  o modelo de leitura da #574).
+- Algum achado restante exigir mudança de comportamento visível, quebra de contrato da API ou o modelo de leitura da
+  #574.
 - Algum laço legítimo de paginação em lotes (com mais de 500 registros reais em teste) for acusado como N+1 pelo
   `RepeatedStatementSensor` sem jeito limpo de distinguir sem exceção arbitrária.
 
@@ -555,7 +690,7 @@ gravação, nas rotas de leitura com releitura residual e nos eventos em segundo
 
 ### Handoff
 
-## 6. Sensor de comando repetido em falha e orçamento das gravações na escala
+## 9. Sensor de comando repetido em falha e orçamento das gravações na escala
 
 **Revisar:** não — ativa o último sensor do ADR-0052 em `FAIL` e fixa os orçamentos das gravações quentes na escala.
 
@@ -568,7 +703,7 @@ reprovam o build.
 - `back/src/test/java/dev/financas/boot/support/sensors/SensorMode.java`: mudar `REPEATED` de `WARN` para `FAIL` e
   atualizar o Javadoc.
 - `back/src/test/java/dev/financas/boot/web/scale/ScaleFlowTest.java`:
-  - atualizar `BUDGET` de `POST /api/review/{id}` (e de qualquer outra rota cujo número caiu nas etapas 1 a 5);
+  - atualizar `BUDGET` de `POST /api/review/{id}` (e de qualquer outra rota cujo número caiu nas etapas 1 a 8);
   - acrescentar as gravações quentes ao fluxo de escala com orçamento fixo de comandos e linhas iguais com muito
     histórico: `POST /api/transactions/{id}/correction`, `POST /api/history/{id}/undo` e `POST /api/rules` (além de
     `POST /api/review/{id}`, que já está lá).
