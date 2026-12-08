@@ -8,7 +8,7 @@
   "entrega": "entrega/565-comando-repetido",
   "pr": null,
   "painel": 7503024032,
-  "sessao": "https://claude.ai/code/cse_015EoPZsSXXU89Gaz6ZksJYg",
+  "sessao": "https://claude.ai/code/cse_015EoPZutmAX5ckzyFXoKou9",
   "pergunta": {
     "branch": "perf/565-transacoes-sem-reler",
     "feito": "Na branch: TransactionReads.readAll (lote por chave) e o SpringTransactionReads; JdbcTransactionRepository lendo pela peça (kind transaction: pelo id, por consulta e as somas/datas), cada carga numa consulta só com a junção dos lançamentos, saveAll conferindo e achando as contrapartidas que saem pelo estado de agora (sem as duas leituras de entry), gravações esquecendo o tipo (saveAll e markOpeningBalance). mvn test: 1527 testes, 1524 verdes; falham 3 testes que contam SQL sem a peça (RecordingTransactionRepositoryTest x2, JdbcTransactionRepositoryTest.savingManyTransactionsReadsEachThingOnceForTheWholeSave), a ajustar. Sensor: 405 -> 316 achados. Falta: o que a resposta decidir, as regras candidatas pela peça, os N+1 restantes, testes, code-review, Handoff, conferir-contrato e PR.",
