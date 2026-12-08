@@ -2,10 +2,16 @@ package dev.financas.ledger.infra.transaction;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 import org.springframework.stereotype.Component;
@@ -15,6 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 import dev.financas.history.application.TrackedAggregate;
 import dev.financas.ledger.application.LedgerAggregates;
 import dev.financas.ledger.infra.account.JdbcAccountRepository;
+import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.account.AccountClass;
 import dev.financas.ledger.domain.account.AccountRef;
 import dev.financas.ledger.domain.account.AccountType;
@@ -58,17 +65,20 @@ public class TrackedTransactions implements TrackedAggregate<Transaction> {
 	}
 
 	@Override
-	public Optional<Transaction> find(long id) {
-		return transactions.findById(id);
+	public Map<Long, Transaction> findByIds(Collection<Long> ids) {
+		Map<Long, Transaction> found = new HashMap<>();
+		transactions.findByIds(ids).forEach(tx -> found.put(tx.id(), tx));
+		return found;
 	}
 
 	@Override
 	public void restore(List<Transaction> states, List<Long> removedIds) {
-		states.stream()
-			.flatMap(tx -> tx.entries().stream())
-			.map(entry -> entry.account().id())
-			.distinct()
-			.filter(id -> accounts.findById(id).isEmpty())
+		Set<Long> accountIds = new LinkedHashSet<>();
+		states.forEach(tx -> tx.entries().forEach(entry -> accountIds.add(entry.account().id())));
+		Set<Long> existing = new HashSet<>();
+		accounts.findByIds(accountIds).forEach(account -> existing.add(account.id()));
+		accountIds.stream()
+			.filter(id -> !existing.contains(id))
 			.findFirst()
 			.ifPresent(id -> {
 				throw new IllegalStateException("A conta " + id + " não existe mais: refaça antes a alteração que a criou");
@@ -90,14 +100,56 @@ public class TrackedTransactions implements TrackedAggregate<Transaction> {
 	 */
 	@Override
 	public Transaction withFactsOf(Transaction state, Transaction reference) {
-		Map<Long, Entry> facts = new HashMap<>();
-		if (reference != null) {
-			reference.facts().forEach(fact -> facts.put(fact.id(), fact));
+		return withFactsOf(List.of(state), Collections.singletonList(reference)).getFirst();
+	}
+
+	/**
+	 * Os fatos de cada estado como estão na referência dele ou, se ela não os tem, como estão agora no Livro: os que
+	 * faltam a todas as referências numa leitura só, e a conta "A classificar" só se algum fato mudou (#565).
+	 */
+	@Override
+	public List<Transaction> withFactsOf(List<Transaction> states, List<Transaction> references) {
+		List<Map<Long, Entry>> factsOf = new ArrayList<>();
+		Set<Long> missing = new LinkedHashSet<>();
+		for (int i = 0; i < states.size(); i++) {
+			Map<Long, Entry> facts = new HashMap<>();
+			Transaction reference = references.get(i);
+			if (reference != null) {
+				reference.facts().forEach(fact -> facts.put(fact.id(), fact));
+			}
+			states.get(i)
+				.facts()
+				.stream()
+				.map(Entry::id)
+				.filter(id -> id != null && !facts.containsKey(id))
+				.forEach(missing::add);
+			factsOf.add(facts);
 		}
-		Function<Long, Optional<Entry>> current = id -> Optional.ofNullable(facts.get(id))
-			.or(() -> transactions.findByEntryId(id)
-				.flatMap(tx -> tx.facts().stream().filter(fact -> id.equals(fact.id())).findFirst()));
-		return state.withFactsAsIn(current, accounts.findSystem(SystemAccount.SUSPENSE));
+		Map<Long, Entry> inLedger = new HashMap<>();
+		if (!missing.isEmpty()) {
+			transactions.findByEntryIds(missing)
+				.forEach(tx -> tx.facts()
+					.stream()
+					.filter(fact -> missing.contains(fact.id()))
+					.forEach(fact -> inLedger.put(fact.id(), fact)));
+		}
+		Function<Long, Optional<Entry>> now = id -> Optional.ofNullable(inLedger.get(id));
+		Account[] suspense = new Account[1];
+		List<Transaction> result = new ArrayList<>(states.size());
+		for (int i = 0; i < states.size(); i++) {
+			Transaction state = states.get(i);
+			Map<Long, Entry> facts = factsOf.get(i);
+			Function<Long, Optional<Entry>> current = id -> Optional.ofNullable(facts.get(id)).or(() -> now.apply(id));
+			boolean revised = state.facts()
+				.stream()
+				.filter(fact -> fact.id() != null)
+				.anyMatch(fact -> current.apply(fact.id()).filter(other -> !other.equals(fact)).isPresent());
+			if (revised && suspense[0] == null) {
+				suspense[0] = accounts.findSystem(SystemAccount.SUSPENSE);
+			}
+			result.add(revised ? state.withFactsAsIn(current, suspense[0]) : state);
+		}
+		return result;
 	}
 
 	@Override

@@ -77,6 +77,18 @@ public class JdbcTransactionRepository implements TransactionRepository {
 			.findFirst();
 	}
 
+	/** As transações que têm algum dos lançamentos, numa consulta por pedaço de ids (o desfazer, #565). */
+	public List<Transaction> findByEntryIds(Collection<Long> entryIds) {
+		List<Long> distinct = entryIds.stream().distinct().toList();
+		List<Transaction> found = new ArrayList<>();
+		for (int from = 0; from < distinct.size(); from += IDS_PER_QUERY) {
+			List<Long> chunk = distinct.subList(from, Math.min(distinct.size(), from + IDS_PER_QUERY));
+			found.addAll(load("t.id IN (SELECT x.transaction_id FROM entry x WHERE x.id IN (:ids))",
+					spec -> spec.param("ids", chunk)));
+		}
+		return found;
+	}
+
 	@Override
 	public List<Transaction> findByPeriod(LocalDate from, LocalDate to, Long accountId) {
 		String where = "t.date BETWEEN :from AND :to";
@@ -346,6 +358,19 @@ public class JdbcTransactionRepository implements TransactionRepository {
 			.param("account", accountId)
 			.query(Integer.class)
 			.single() > 0;
+	}
+
+	/** As contas dadas que têm algum lançamento, numa consulta por pedaço de ids (o desfazer, #565). */
+	public Set<Long> accountsWithEntries(Collection<Long> accountIds) {
+		List<Long> all = accountIds.stream().distinct().toList();
+		Set<Long> found = new HashSet<>();
+		for (int from = 0; from < all.size(); from += IDS_PER_QUERY) {
+			found.addAll(jdbc.sql("SELECT DISTINCT account_id FROM entry WHERE account_id IN (:ids)")
+				.param("ids", all.subList(from, Math.min(all.size(), from + IDS_PER_QUERY)))
+				.query(Long.class)
+				.list());
+		}
+		return found;
 	}
 
 	@Override

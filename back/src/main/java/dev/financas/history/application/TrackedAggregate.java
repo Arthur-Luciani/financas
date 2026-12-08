@@ -1,8 +1,10 @@
 package dev.financas.history.application;
 
-import java.util.Objects;
-
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -19,8 +21,15 @@ public interface TrackedAggregate<T> {
 	/** O nome do tipo no histórico, como {@code "transaction"}. Nunca muda depois de gravado. */
 	String type();
 
+	/**
+	 * Os estados atuais dos agregados, por id, numa leitura só (com {@code IN}, #565); o que não existe fica de fora.
+	 */
+	Map<Long, T> findByIds(Collection<Long> ids);
+
 	/** O estado atual; vazio se o agregado não existe. */
-	Optional<T> find(long id);
+	default Optional<T> find(long id) {
+		return Optional.ofNullable(findByIds(List.of(id)).get(id));
+	}
 
 	/**
 	 * Deixa os agregados como os estados dados (recriando com o mesmo id o que não existe) e apaga os
@@ -41,6 +50,20 @@ public interface TrackedAggregate<T> {
 	 */
 	default T withFactsOf(T state, T reference) {
 		return state;
+	}
+
+	/**
+	 * O {@link #withFactsOf(Object, Object)} de cada estado com a referência da mesma posição, de uma vez: quem lê os
+	 * fatos que a referência não tem (a transação) os lê numa consulta só para todos (#565).
+	 *
+	 * @param references do mesmo tamanho que {@code states}; um nulo é o agregado que não existe
+	 */
+	default List<T> withFactsOf(List<T> states, List<T> references) {
+		List<T> result = new ArrayList<>(states.size());
+		for (int i = 0; i < states.size(); i++) {
+			result.add(withFactsOf(states.get(i), references.get(i)));
+		}
+		return result;
 	}
 
 	/**

@@ -1,8 +1,13 @@
 package dev.financas.ledger.infra.account;
 
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
@@ -49,29 +54,50 @@ public class TrackedAccounts implements TrackedAggregate<Account> {
 	}
 
 	@Override
-	public Optional<Account> find(long id) {
-		return accounts.findById(id);
+	public Map<Long, Account> findByIds(Collection<Long> ids) {
+		Map<Long, Account> found = new HashMap<>();
+		accounts.findByIds(ids).forEach(account -> found.put(account.id(), account));
+		return found;
 	}
 
+	/**
+	 * Os nomes conferidos contra os candidatos de todos os nomes que voltam, lidos de uma vez, e os apagados conferidos
+	 * numa leitura por condição (#565). O plano lido segue o que já voltou: um nome que uma conta deste trecho
+	 * deixou livre (ou tomou) vale para as seguintes, como se fosse relido.
+	 */
 	@Override
 	public void restore(List<Account> states, List<Long> removedIds) {
-		for (Account state : states) {
-			new ChartOfAccounts(accounts.findNameCandidates(state.name())).ensureNameAvailable(state.name(), state.id());
-			accounts.save(state);
+		if (!states.isEmpty()) {
+			ChartOfAccounts chart = new ChartOfAccounts(
+					accounts.findNameCandidates(states.stream().map(Account::name).toList()));
+			for (Account state : states) {
+				chart.ensureNameAvailable(state.name(), state.id());
+				chart = chart.with(accounts.save(state));
+			}
 		}
+		if (removedIds.isEmpty()) {
+			return;
+		}
+		Map<Long, Account> removed = findByIds(removedIds);
+		Set<Long> withEntries = transactions.accountsWithEntries(removedIds);
+		Map<Long, ?> withAnchors = anchors.findByAccounts(removedIds);
+		Map<Long, Set<Long>> children = accounts.childrenOf(removedIds);
+		Set<Long> deleted = new HashSet<>();
 		for (long id : removedIds) {
-			Account account = accounts.findById(id).orElseThrow();
-			if (transactions.hasEntries(id)) {
+			Account account = Optional.ofNullable(removed.get(id)).orElseThrow();
+			if (withEntries.contains(id)) {
 				throw new IllegalStateException("\"" + account.name() + "\" já tem lançamentos e não pode ser apagada");
 			}
-			if (!anchors.findByAccount(id).isEmpty()) {
+			if (withAnchors.containsKey(id)) {
 				throw new IllegalStateException(
 						"\"" + account.name() + "\" já tem âncoras de saldo e não pode ser apagada");
 			}
-			if (accounts.hasChildren(id)) {
+			// a filha apagada antes (a ordem do desfazer apaga as filhas antes da mãe) não conta mais
+			if (!deleted.containsAll(children.getOrDefault(id, Set.of()))) {
 				throw new IllegalStateException("\"" + account.name() + "\" tem subcontas e não pode ser apagada");
 			}
 			accounts.delete(id);
+			deleted.add(id);
 		}
 	}
 

@@ -2,15 +2,18 @@ package dev.financas.classification.infra.review;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.TreeSet;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import dev.financas.classification.application.review.ReviewMarkRepository;
 import dev.financas.classification.domain.review.ReviewMark;
+import dev.financas.classification.infra.Chunks;
 
 /** As marcas de revisão com {@link JdbcClient}, uma linha por transação. */
 @Repository
@@ -48,10 +51,14 @@ public class JdbcReviewMarkRepository implements ReviewMarkRepository {
 		if (transactionIds.isEmpty()) {
 			return List.of();
 		}
-		return jdbc.sql("SELECT * FROM review_mark WHERE transaction_id IN (:ids) ORDER BY transaction_id")
-			.param("ids", transactionIds)
-			.query((rs, i) -> map(rs))
-			.list();
+		List<ReviewMark> found = new ArrayList<>();
+		for (List<Long> chunk : Chunks.of(new TreeSet<>(transactionIds))) {
+			found.addAll(jdbc.sql("SELECT * FROM review_mark WHERE transaction_id IN (:ids) ORDER BY transaction_id")
+				.param("ids", chunk)
+				.query((rs, i) -> map(rs))
+				.list());
+		}
+		return found;
 	}
 
 	@Override
