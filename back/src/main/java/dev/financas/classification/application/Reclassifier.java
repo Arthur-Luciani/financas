@@ -224,10 +224,11 @@ public class Reclassifier {
 	 *
 	 * <ol>
 	 * <li>com o cadastro mudado, passa por todas em lotes: em cada um, o mesmo classificador reaplica o cadastro nas
-	 * pendentes e refaz a resolução de todas;</li>
+	 * pendentes e refaz a resolução de todas (a do último lote, depois da chegada);</li>
 	 * <li>classifica as que chegaram: a devolução marcada junta com a saída que ela anula; as demais pendentes passam
 	 * pelo cadastro ({@link Classifier#apply});</li>
-	 * <li>refaz a resolução das tocadas (com o cadastro mudado, só das que a chegada mudou: as outras já foram).</li>
+	 * <li>refaz a resolução das tocadas (com o cadastro mudado, as do último lote e as que a chegada mudou: as outras já
+	 * foram).</li>
 	 * </ol>
 	 *
 	 * @param touched         as transações que a alteração mexeu, como estão agora (o último depois de cada uma, que o
@@ -238,14 +239,24 @@ public class Reclassifier {
 	public void classifyOnClose(Collection<Transaction> touched, Collection<Long> arrived, boolean cadastroChanged) {
 		Closing closing = new Closing();
 		if (cadastroChanged) {
+			// a resolução do último lote espera a chegada: as que ela muda costumam estar nele, e são lidas uma vez só
+			List<Transaction> last = new ArrayList<>();
 			inBatches(transactions::findBatch, BATCH, lot -> {
+				if (!last.isEmpty()) {
+					refresh(last, closing.classifier);
+				}
 				Classifier classifier = classifierFor(lot);
 				List<Transaction> current = replaced(lot, saveAll(moved(lot, classifier::reapply), List.of()));
-				refresh(current, classifier);
 				closing.knows(current, classifier);
+				last.clear();
+				last.addAll(current);
 			});
-			Set<Long> changed = classifyArrived(arrived, closing);
-			refresh(closing.current(changed), closing.classifier);
+			Set<Long> refreshed = new LinkedHashSet<>(ids(last));
+			refreshed.addAll(classifyArrived(arrived, closing));
+			List<Transaction> current = closing.current(refreshed);
+			if (!current.isEmpty()) {
+				refresh(current, closing.covers(current) ? closing.classifier : classifierFor(current));
+			}
 			return;
 		}
 		if (touched.isEmpty()) {

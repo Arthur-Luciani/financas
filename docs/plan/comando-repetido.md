@@ -249,7 +249,7 @@ repetições das linhas daquele site):
 | `JdbcCompanyEntryRepository.findByCnpjs` | 21 / 50 | 12 / 27 |
 | `JdbcBalanceAssertionRepository.findByAccount` | 18 / 57 | 7 / 31 |
 | `JdbcAccountRepository.findByIds` | 50 / 142 | 29 / 85 |
-| Tempo dos `*FlowTest` (soma do Surefire) | 158,8 s | 153,0 s |
+| Tempo dos `*FlowTest` (soma do Surefire) | 158,8 s | 154,8 s |
 
 **Pegadinhas.**
 - O sensor normaliza o SQL: toda carga de transações (`load`) repete a consulta dos lançamentos
@@ -260,12 +260,15 @@ repetições das linhas daquele site):
   revisão, a correção, a prévia, os favorecidos) e o fechamento monta outro; e o `ReviewUseCase.decide` com "Sempre
   para" chama `reapply()` dentro da alteração, que o fechamento repete. Mexer nisso é passar o classificador do caso
   de uso para o fechamento.
+- Com o cadastro mudado, a resolução do último lote espera a chegada (as que a chegada muda costumam estar nele): assim
+  a resolução de cada uma é lida uma vez. Com mais de um lote (mais de 500 transações) e a saída de uma devolução num
+  lote anterior, o fechamento monta um segundo classificador; os testes não têm esse tamanho.
 - O classificador montado para o "antes" das transações serve depois de classificá-las: as candidatas saem dos fatos
   (que a classificação não muda), e a conta que a classificação põe vem de uma regra candidata ou é de sistema.
 
 **Pendências.**
-- O caso de uso e o fechamento montando dois classificadores, e o `reapply()` do `ReviewUseCase.decide` → etapa 5
-  deste plano.
+- O caso de uso e o fechamento montando dois classificadores, e o `reapply()` do `ReviewUseCase.decide` → #565
+  (etapa 5).
 - A abertura com mais de uma conta com âncora tocada lê conta, aberturas, candidatas, saldo e primeiro dia uma vez
   por conta (N+1 entre contas); a âncora gravada pelo `AnchorsUseCase.record` refaz a abertura e o fechamento a refaz
   de novo (`POST /api/accounts/{id}/anchors` e a sincronização) → etapas 4 e 5 deste plano.

@@ -33,7 +33,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * </ol>
  *
  * Cada coisa lida uma vez (#565, etapa 2): as tocadas saem do último depois de cada uma na alteração (o repositório
- * que anota já o releu do banco), e o {@link Reclassifier#classifyOnClose} usa o mesmo classificador para classificar
+ * que anota já o releu do banco; toda gravação de transação numa alteração passa por ele), e o {@link Reclassifier#classifyOnClose} usa o mesmo classificador para classificar
  * e refazer a resolução.
  *
  * O desfazer só restaura a fotografia da alteração (ADR-0016): não reaplica nada, só refaz a resolução.
