@@ -87,7 +87,9 @@ public class JdbcTransactionRepository implements TransactionRepository {
 			found.addAll(load("t.id IN (SELECT x.transaction_id FROM entry x WHERE x.id IN (:ids))",
 					spec -> spec.param("ids", chunk)));
 		}
-		return found;
+		// a transação com lançamentos em dois pedaços vem uma vez só
+		Set<Long> seen = new HashSet<>();
+		return found.stream().filter(tx -> seen.add(tx.id())).toList();
 	}
 
 	@Override

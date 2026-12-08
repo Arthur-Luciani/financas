@@ -442,6 +442,72 @@ Eliminar as releituras e N+1 da sincronização (`POST /api/connections/{id}/syn
 
 ### Handoff
 
+**Parada** (na issue): o "Pronto quando" pede `POST /api/connections/{id}/sync` com zero achados, e o que sobra na
+sincronização é do mesmo tipo que parou a etapa 3 (a carga das transações e dos lançamentos repetida entre a
+conciliação, a gravação e o fim da alteração, e a âncora refazendo a abertura que o fim da alteração refaz de novo), que
+os Handoffs das etapas 1 a 3 põem na etapa 5. A branch `perf/565-sincronizacao-em-lote` tem a etapa pronta para o PR.
+
+**Feito.**
+- `SourceFactsUseCase.applyAll(accountId, arrivals, revisions, removals)`: a conta e "A classificar" lidas uma vez, as
+  transações revisadas e removidas numa leitura só (`TransactionRepository.findByEntryIds`, que passou ao port, sem
+  repetir a transação que cai em dois pedaços), duas revisões na mesma transação (os fatos de uma junção) somadas, e
+  tudo num `saveAll`. Os `arrive`/`revise`/`remove` avulsos ficam.
+- `SyncApplier.reconcileAccount`: junta as chegadas, revisões e remoções do plano da conciliação numa chamada do
+  `applyAll`; os registros de origem vão depois, num `SourceRecordRepository.saveAll` (só `INSERT … ON CONFLICT DO
+  NOTHING`, sem reler: ninguém usa o id do registro de transação), na mesma ordem de antes (os sem tradução, e os
+  vínculos na ordem da conciliação). A ordem das transações criadas e o `Tally` não mudam (Decidido).
+- A janela (`LinkedFacts.oldestOpenPending`) virou uma consulta só (`SourceRecordRepository.oldestOpenPending`, junção de
+  `source_record` com `entry`), sem carregar os vínculos e as transações da conta que a conciliação carrega de novo.
+- `JdbcConnectionRepository.save` devolve a conexão com o id, sem reler (os vínculos só são incluídos e nenhum caminho
+  muda um; quem grava é a sincronização, sob a trava, ou a conexão nova). O `SourcesPersistenceTest` confere o vínculo
+  no banco.
+- A conta nova confere os nomes das 5 primeiras tentativas numa leitura (`AccountNames.tries`, com teste;
+  `AccountRepository.findNameCandidates(Collection)` passou ao port), comparados como o Livro grava (`normalizeName`).
+- `ForgetReviewOnChangeSetClose`: as pendentes saem do último depois de cada transação na alteração (todas as escritas
+  de transação fora do desfazer passam pelo `RecordingTransactionRepository`, e o desfazer não entra aqui) e as marcas
+  numa leitura (`ReviewMarkRepository.deleteAll`, com o antes em lote no `RecordingReviewMarkRepository`); antes, um
+  `findById` e um `findByTransaction` por transação mudada, em toda alteração.
+- Teste novo `SyncBatchFlowTest`: a primeira sincronização (conta nova), uma que remove três fatos (dois numa transação
+  juntada) e uma que os traz de volta, sem leitura um por um (registro, conexão, mapa, vínculos, transação por
+  lançamento ou por id, marca, nome) e com "system_code" no máximo 3 vezes. Reprova o código de antes.
+
+**Medido** (`mvn -B install -Dskip.installnodenpm -Dskip.npm`, `back/target/sensores/resumo.md`; linhas / vezes):
+
+| | antes (`9d1fb9d`) | depois |
+|---|---|---|
+| Achados de comando repetido | 482 | 424 |
+| `POST /api/connections/{id}/sync` | 59 / 1271 | 25 / 108 |
+| `JdbcSourceRecordRepository.save` | 7 / 157 | 0 |
+| `JdbcTransactionRepository.load` por id (`t.id = ?`) | 4 / 117 | 0 |
+| `JdbcReviewMarkRepository.findByTransaction` | 3 / 71 | 0 |
+| `JdbcAccountRepository.findSystem` | 4 / 137 | 1 / 3 |
+| `JdbcAccountRepository.findById` | 6 / 150 | 3 / 10 |
+| `JdbcTransactionRepository.removeEntriesThatLeft` | 4 / 134 | 2 / 5 |
+| `JdbcConnectionRepository`, `findLinked`, `findNameCandidates` | 6 / 14 | 0 |
+| Tempo dos `*FlowTest` (soma do Surefire) | 146,0 s | 144,9 s (com o `SyncBatchFlowTest` novo) |
+
+**O que sobra na sincronização** (as 25 linhas):
+- a âncora: `AnchorsUseCase.record` refaz a abertura e lista as âncoras (relendo a conta e as transações dela), e o
+  fim da alteração refaz a abertura de novo (âncoras, abertura, candidatas, saldos, primeiro dia, "Saldo inicial") →
+  etapa 5 deste plano (já anotado no Handoff da etapa 2);
+- a carga das transações e dos lançamentos repetida entre a conciliação (`findByAccount`), o `applyAll`, a gravação, a
+  classificação e a abertura (o `IN (?…)` normalizado conta como N+1 entre cargas) → etapa 5 deste plano;
+- a saída de cada devolução procurada uma a uma no fim da alteração (`Reclassifier.classifyArrived` →
+  `findByFact`, 12 vezes nas fixtures) → etapa 5 deste plano.
+
+**Pegadinhas.**
+- Uma conexão com mais de uma conta corrente acompanhada concilia uma conta por vez: o `applyAll`, a conta e
+  "A classificar" se repetem entre as contas. As fixtures têm uma só; o plano pede o lote "para a sincronização de uma
+  conta".
+- O `ReviewMarkRepository.deleteAll` ainda apaga uma linha por `DELETE` (escrita, fora do ADR-0052).
+
+**Code review** (`/code-review` sobre `origin/entrega/565-comando-repetido...HEAD`): o nome com espaços repetidos
+parecendo livre na conta nova (já era assim) → resolvida aqui (`normalizeName`); a chave do nome duplicada no
+`SyncApplier` → resolvida aqui (`AccountNames.key`); `findByEntryIds` devolvendo a mesma transação duas vezes →
+resolvida aqui; o `save` da conexão sem reler e o pendente tirado do último depois no `ForgetReviewOnChangeSetClose` →
+descartadas (nenhum caminho muda um vínculo, e toda escrita de transação fora do desfazer passa pelo repositório que
+anota, acima); o `DELETE` uma a uma das marcas → descartada (escrita, fora do ADR-0052).
+
 ## 5. Zerar as rotas e eventos restantes
 
 **Revisar:** não — limpeza interna das releituras e N+1 restantes; nenhum comportamento visível muda.

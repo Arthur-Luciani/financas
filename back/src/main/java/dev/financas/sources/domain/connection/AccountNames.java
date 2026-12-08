@@ -69,7 +69,8 @@ public final class AccountNames {
 		throw new IllegalArgumentException("Nenhum nome");
 	}
 
-	private static String key(String name) {
+	/** A chave de comparação de dois nomes: sem as pontas e sem caixa. */
+	public static String key(String name) {
 		return name.strip().toLowerCase(Locale.ROOT);
 	}
 }

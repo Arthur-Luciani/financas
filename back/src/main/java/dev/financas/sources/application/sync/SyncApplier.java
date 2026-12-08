@@ -8,7 +8,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -170,22 +169,24 @@ public class SyncApplier {
 	}
 
 	private Account createLedgerAccount(SourceAccount account, LocalDate openedOn) {
-		// os nomes das primeiras tentativas numa leitura só; passar delas (raro) pergunta um a um
+		// os nomes das primeiras tentativas numa leitura só; passar delas (raro) pergunta um a um. Comparados como o
+		// Livro os grava (normalizeName), para o nome que ele recusaria não parecer livre
 		List<String> tries = AccountNames.tries(account, NAME_TRIES);
 		Set<String> taken = new HashSet<>();
-		accounts.findNameCandidates(tries).forEach(other -> taken.add(nameKey(other.name())));
-		String name = AccountNames.suggest(account, candidate -> tries.contains(candidate)
-				? taken.contains(nameKey(candidate))
-				: accounts.findNameCandidates(Account.normalizeName(candidate))
-					.stream()
-					.anyMatch(other -> nameKey(other.name()).equals(nameKey(candidate))));
+		accounts.findNameCandidates(tries.stream().map(Account::normalizeName).toList())
+			.forEach(other -> taken.add(AccountNames.key(other.name())));
+		String name = AccountNames.suggest(account, candidate -> {
+			String normalized = Account.normalizeName(candidate);
+			if (tries.contains(candidate)) {
+				return taken.contains(AccountNames.key(normalized));
+			}
+			return accounts.findNameCandidates(normalized)
+				.stream()
+				.anyMatch(other -> AccountNames.key(other.name()).equals(AccountNames.key(normalized)));
+		});
 		return createAccount.execute(new CreateAccountUseCase.Command(name, AccountType.CHECKING, null, null,
 				account.institution(), account.number(), openedOn))
 			.value();
-	}
-
-	private static String nameKey(String name) {
-		return name.strip().toLowerCase(Locale.ROOT);
 	}
 
 	/**
