@@ -6,9 +6,12 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,7 +23,9 @@ import dev.financas.ledger.application.account.AccountRepository;
 import dev.financas.ledger.application.account.CreateAccountUseCase;
 import dev.financas.ledger.application.balance.AnchorsUseCase;
 import dev.financas.ledger.application.transaction.SourceFactsUseCase;
+import dev.financas.ledger.application.transaction.SourceFactsUseCase.Arrival;
 import dev.financas.ledger.application.transaction.SourceFactsUseCase.Fact;
+import dev.financas.ledger.application.transaction.SourceFactsUseCase.Revision;
 import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.account.AccountType;
 import dev.financas.ledger.domain.balance.BalanceCheck;
@@ -87,6 +92,9 @@ public class SyncApplier {
 		this.recorder = recorder;
 		this.clock = clock;
 	}
+
+	/** Quantos nomes da conta nova são conferidos numa leitura só. */
+	private static final int NAME_TRIES = 5;
 
 	/** O que foi lido de uma conta acompanhada. */
 	public record AccountFetch(Fetched<SourceAccount> account, SyncWindow window,
@@ -162,22 +170,37 @@ public class SyncApplier {
 	}
 
 	private Account createLedgerAccount(SourceAccount account, LocalDate openedOn) {
-		String name = AccountNames.suggest(account, candidate -> accounts.findNameCandidates(Account.normalizeName(candidate))
-			.stream()
-			.anyMatch(other -> other.name().strip().equalsIgnoreCase(candidate.strip())));
+		// os nomes das primeiras tentativas numa leitura só; passar delas (raro) pergunta um a um
+		List<String> tries = AccountNames.tries(account, NAME_TRIES);
+		Set<String> taken = new HashSet<>();
+		accounts.findNameCandidates(tries).forEach(other -> taken.add(nameKey(other.name())));
+		String name = AccountNames.suggest(account, candidate -> tries.contains(candidate)
+				? taken.contains(nameKey(candidate))
+				: accounts.findNameCandidates(Account.normalizeName(candidate))
+					.stream()
+					.anyMatch(other -> nameKey(other.name()).equals(nameKey(candidate))));
 		return createAccount.execute(new CreateAccountUseCase.Command(name, AccountType.CHECKING, null, null,
 				account.institution(), account.number(), openedOn))
 			.value();
 	}
 
-	/** Concilia uma conta e grava o resultado; devolve as transações traduzidas que vieram. */
+	private static String nameKey(String name) {
+		return name.strip().toLowerCase(Locale.ROOT);
+	}
+
+	/**
+	 * Concilia uma conta e grava o resultado de uma vez (#565, etapa 4): os fatos numa gravação só
+	 * ({@link SourceFactsUseCase#applyAll}) e os registros de origem depois, na ordem de antes (os sem tradução, e os
+	 * vínculos na ordem da conciliação). Devolve as transações traduzidas que vieram.
+	 */
 	private List<SourceTransaction> reconcileAccount(Connection connection, long accountId, AccountFetch fetch,
 			Instant now, Tally tally) {
 		Map<String, Fetched<SourceTransaction>> byExternalId = new HashMap<>();
 		List<SourceTransaction> arrived = new ArrayList<>();
+		List<SourceRecord> toRecord = new ArrayList<>();
 		for (Fetched<SourceTransaction> fetched : fetch.transactions()) {
 			if (fetched.translated() == null) {
-				records.save(record(connection, RecordKind.TRANSACTION, fetched, now));
+				toRecord.add(record(connection, RecordKind.TRANSACTION, fetched, now));
 			}
 			else {
 				byExternalId.put(fetched.externalId(), fetched);
@@ -187,33 +210,48 @@ public class SyncApplier {
 		arrived.sort(Comparator.comparing(SourceTransaction::date).thenComparing(SourceTransaction::externalId));
 		ReconciliationPlan plan = Reconciliation.reconcile(linkedFacts.of(connection.id(), accountId), arrived,
 				fetch.window().removalRange());
+		List<Arrival> arrivals = new ArrayList<>();
+		List<Revision> revisions = new ArrayList<>();
+		List<Long> removals = new ArrayList<>();
+		List<Link> links = new ArrayList<>();
 		for (Outcome outcome : plan.outcomes()) {
 			switch (outcome) {
 				case Created created -> {
 					SourceTransaction fact = created.fact();
-					Transaction tx = facts.arrive(accountId, factOf(fact), fact.suggestedNote());
-					link(connection, byExternalId.get(fact.externalId()), tx.facts().getFirst().id(), now);
+					links.add(new Link(byExternalId.get(fact.externalId()), null, arrivals.size()));
+					arrivals.add(new Arrival(factOf(fact), fact.suggestedNote()));
 					tally.created++;
 				}
 				case Revised revised -> {
-					facts.revise(revised.entryId(), factOf(revised.fact()));
-					link(connection, byExternalId.get(revised.fact().externalId()), revised.entryId(), now);
+					revisions.add(new Revision(revised.entryId(), factOf(revised.fact())));
+					links.add(new Link(byExternalId.get(revised.fact().externalId()), revised.entryId(), -1));
 					tally.revised++;
 				}
-				case Unchanged unchanged -> link(connection, byExternalId.get(unchanged.fact().externalId()),
-						unchanged.entryId(), now);
+				case Unchanged unchanged -> links
+					.add(new Link(byExternalId.get(unchanged.fact().externalId()), unchanged.entryId(), -1));
 				case Removed removed -> {
-					facts.remove(removed.entryId());
+					removals.add(removed.entryId());
 					tally.removed++;
 				}
 			}
 		}
+		List<Transaction> created = facts.applyAll(accountId, arrivals, revisions, removals);
+		for (Link link : links) {
+			long entryId = link.entryId() != null ? link.entryId()
+					: created.get(link.arrival()).facts().getFirst().id();
+			toRecord.add(record(connection, RecordKind.TRANSACTION, Objects.requireNonNull(link.fetched()), now)
+				.linkedTo(entryId));
+		}
+		records.saveAll(toRecord);
 		tally.removedFromJoined.addAll(plan.removedFromJoined());
 		return arrived;
 	}
 
-	private void link(Connection connection, Fetched<SourceTransaction> fetched, long entryId, Instant now) {
-		records.save(record(connection, RecordKind.TRANSACTION, Objects.requireNonNull(fetched), now).linkedTo(entryId));
+	/**
+	 * O registro de uma transação que vai ligado a um lançamento: o já conhecido ({@code entryId}) ou o fato da
+	 * chegada de índice {@code arrival}, que só tem id depois de gravado.
+	 */
+	private record Link(Fetched<SourceTransaction> fetched, Long entryId, int arrival) {
 	}
 
 	private static SourceRecord record(Connection connection, RecordKind kind, Fetched<?> fetched, Instant now) {

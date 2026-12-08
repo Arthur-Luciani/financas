@@ -201,7 +201,8 @@ public class JdbcAccountRepository implements AccountRepository {
 			.list();
 	}
 
-	/** Os candidatos de todos os nomes de uma vez: as contas com o comprimento de algum deles (o desfazer, #565). */
+	/** O desfazer e a conta nova da sincronização (#565). */
+	@Override
 	public List<Account> findNameCandidates(Collection<String> names) {
 		List<Integer> lengths = names.stream().map(name -> name.codePointCount(0, name.length())).distinct().toList();
 		return jdbc.sql(SELECT + " WHERE length(name) IN (:lengths) ORDER BY position, id")

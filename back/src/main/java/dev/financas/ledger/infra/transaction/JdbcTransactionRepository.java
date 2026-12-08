@@ -77,7 +77,8 @@ public class JdbcTransactionRepository implements TransactionRepository {
 			.findFirst();
 	}
 
-	/** As transações que têm algum dos lançamentos, numa consulta por pedaço de ids (o desfazer, #565). */
+	/** Numa consulta por pedaço de ids (o desfazer e a sincronização, #565). */
+	@Override
 	public List<Transaction> findByEntryIds(Collection<Long> entryIds) {
 		List<Long> distinct = entryIds.stream().distinct().toList();
 		List<Transaction> found = new ArrayList<>();
