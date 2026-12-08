@@ -323,8 +323,10 @@ restaurar, e registrar o "depois" sem reler agregado por agregado.
 
 ### Handoff
 
-**Parada** (a etapa não fecha o "Pronto quando" como está escrito; pergunta na issue). O código abaixo está na branch
-`perf/565-desfazer-em-lote`, com os testes verdes, sem PR.
+**Decisão da parada** (`/seguir A` na issue, 2026-12-08): o "Pronto quando" de `POST /api/history/{id}/undo` com zero
+achados vale como "sem as leituras de um agregado por vez do desfazer"; o que sobra no desfazer (a releitura das
+transações entre o antes, a gravação e o depois, o `save` relendo pelo id e o fechamento) é zerado na etapa 5. O
+"Decidido" (o "depois" lido do banco, em lote por tipo) fica como está.
 
 **Feito.**
 - `TrackedAggregate.findByIds(Collection<Long>)` (o `find(long)` virou `default` em cima dele) e
@@ -359,7 +361,7 @@ restaurar, e registrar o "depois" sem reler agregado por agregado.
 | `JdbcChangeHistory.find` / `changesOf` no desfazer (o conflito) | 1 / 1 | 1 / 1 |
 | Tempo dos `*FlowTest` (soma do Surefire) | 142,8 s | 151,9 s (com o `UndoBatchFlowTest` novo, ~5 s) |
 
-**Por que parou.** O "Pronto quando" pede `POST /api/history/{id}/undo` com **zero** achados, e o próprio contrato o
+**Por que parou** (resolvido pela decisão acima). O "Pronto quando" pede `POST /api/history/{id}/undo` com **zero** achados, e o próprio contrato o
 impede: o sensor conta o mesmo SQL normalizado duas vezes na requisição, e o "Decidido" manda ler o "depois" numa
 leitura em lote por tipo depois dos `restore`, com o mesmo SQL do "antes" (`… WHERE t.id IN (?…)`, e a carga dos
 lançamentos que toda leitura de transações faz). Além disso, o `saveAll` relê o que gravou com o mesmo SQL, o
@@ -377,7 +379,8 @@ tipo (os 50 da tabela).
 - `history` não tem invariante do jqwik (`node tools/invariantes.mjs history`); o `UndoPropertyTest` é de `boot`.
 
 **Pendências.**
-- O "Pronto quando" desta etapa → pergunta na issue (parada).
+- O "Pronto quando" desta etapa → resolvida (`/seguir A` na issue: lido como "sem as leituras um por um"; o resto
+  na etapa 5).
 - O `save` de conta, favorecido e regra relendo pelo id a cada gravação no refazer → etapa 5 deste plano (já
   anotado no Handoff da etapa 1).
 - A carga das transações e dos lançamentos repetida entre o antes, a gravação e o depois → etapa 5 deste plano.
