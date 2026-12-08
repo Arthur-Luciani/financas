@@ -384,6 +384,15 @@ tipo (os 50 da tabela).
 - O `save` de conta, favorecido e regra relendo pelo id a cada gravação no refazer → etapa 5 deste plano (já
   anotado no Handoff da etapa 1).
 - A carga das transações e dos lançamentos repetida entre o antes, a gravação e o depois → etapa 5 deste plano.
+- `JdbcReviewMarkRepository.findByTransactions` sem pedaços: o desfazer agora lê todas as marcas da alteração numa
+  consulta, e o `IN` passaria do teto do SQLite numa alteração enorme → resolvida aqui (`Chunks.of`, em ordem de id).
+- `JdbcBalanceAssertionRepository.findByAccounts` sem pedaços → descartada (o `IN` é de contas apagadas numa
+  alteração, dezenas no máximo; o `Chunks` é de `classification`, que `ledger` não alcança).
+- Desfazer que devolve a uma conta um nome que outra, criada na mesma alteração, tomou é recusado (`TrackedAccounts.restore`
+  grava antes de apagar; já era assim antes desta etapa) → #597.
+- O refazer do cadastro no `UndoBatchFlowTest` não distingue a leitura de agora um por um da releitura do `save`
+  (o filtro `SAVE_REREAD` cobre as duas) → etapa 5 deste plano (sem a releitura do `save`, o filtro sai e o teste
+  passa a pegar as duas).
 
 ## 4. Sincronização em lote
 
