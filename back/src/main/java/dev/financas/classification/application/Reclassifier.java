@@ -2,6 +2,7 @@ package dev.financas.classification.application;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -9,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -169,7 +171,8 @@ public class Reclassifier {
 
 	/**
 	 * Passa por todas as transações que {@code batches} dá, um lote de até {@code batch} por vez (#558, etapa 5): a
-	 * memória fica a de um lote, e o seguinte começa depois do maior id do anterior.
+	 * memória fica a de um lote, e o seguinte começa depois do maior id do anterior. O lote incompleto é o último: não
+	 * há o que pedir depois dele (#565, etapa 2).
 	 */
 	public static void inBatches(Batches batches, int batch, Consumer<List<Transaction>> work) {
 		if (batch < 1) {
@@ -182,36 +185,94 @@ public class Reclassifier {
 				return;
 			}
 			work.accept(lot);
+			if (lot.size() < batch) {
+				return;
+			}
 			after = lot.getLast().id();
 		}
 	}
 
+	/** Classifica o lote e grava as que mudaram numa chamada só (#565, etapa 2). */
 	private Set<Long> save(List<Transaction> txs, UnaryOperator<Transaction> classify) {
-		Set<Long> changed = new HashSet<>();
+		return ids(saveAll(moved(txs, classify), List.of()));
+	}
+
+	/** As transações que o classificador muda, já mudadas; ele devolve a mesma instância quando nada muda. */
+	@SuppressWarnings("ReferenceEquality")
+	private static List<Transaction> moved(List<Transaction> txs, UnaryOperator<Transaction> classify) {
+		List<Transaction> moved = new ArrayList<>();
 		for (Transaction tx : txs) {
 			Transaction next = classify.apply(tx);
-			// o classificador devolve a mesma instância quando nada muda
-			@SuppressWarnings("ReferenceEquality")
-			boolean moved = next != tx;
-			if (moved) {
-				changed.add(transactions.save(next).id());
+			if (next != tx) {
+				moved.add(next);
 			}
 		}
-		return changed;
+		return moved;
+	}
+
+	private List<Transaction> saveAll(List<Transaction> txs, Collection<Long> deletedIds) {
+		return txs.isEmpty() && deletedIds.isEmpty() ? List.of() : transactions.saveAll(txs, deletedIds);
+	}
+
+	private static Set<Long> ids(Collection<Transaction> txs) {
+		return txs.stream().map(Transaction::id).collect(Collectors.toCollection(LinkedHashSet::new));
 	}
 
 	/**
-	 * Classifica as transações que acabaram de chegar: a devolução marcada junta com a saída que ela
-	 * anula; as demais pendentes passam pelo cadastro. A saída de cada devolução é procurada só entre as de mesmo
-	 * valor na mesma conta ({@link TransactionRepository#findByFact}).
+	 * A classificação do fim de uma alteração ({@link ClassifyOnChangeSetClose}), com cada coisa lida uma vez (#565,
+	 * etapa 2): as transações tocadas como a alteração já as tem, um classificador para elas e as gravações em lote.
+	 *
+	 * <ol>
+	 * <li>com o cadastro mudado, passa por todas em lotes: em cada um, o mesmo classificador reaplica o cadastro nas
+	 * pendentes e refaz a resolução de todas;</li>
+	 * <li>classifica as que chegaram: a devolução marcada junta com a saída que ela anula; as demais pendentes passam
+	 * pelo cadastro ({@link Classifier#apply});</li>
+	 * <li>refaz a resolução das tocadas (com o cadastro mudado, só das que a chegada mudou: as outras já foram).</li>
+	 * </ol>
+	 *
+	 * @param touched         as transações que a alteração mexeu, como estão agora (o último depois de cada uma, que o
+	 *                        repositório que anota já releu do banco): não se relê
+	 * @param arrived         as pendentes, entre elas, com lançamento de fato novo
+	 * @param cadastroChanged se a alteração mexeu no cadastro
+	 */
+	public void classifyOnClose(Collection<Transaction> touched, Collection<Long> arrived, boolean cadastroChanged) {
+		Closing closing = new Closing();
+		if (cadastroChanged) {
+			inBatches(transactions::findBatch, BATCH, lot -> {
+				Classifier classifier = classifierFor(lot);
+				List<Transaction> current = replaced(lot, saveAll(moved(lot, classifier::reapply), List.of()));
+				refresh(current, classifier);
+				closing.knows(current, classifier);
+			});
+			Set<Long> changed = classifyArrived(arrived, closing);
+			refresh(closing.current(changed), closing.classifier);
+			return;
+		}
+		if (touched.isEmpty()) {
+			return;
+		}
+		closing.knows(List.copyOf(touched), null);
+		Set<Long> changed = classifyArrived(arrived, closing);
+		Set<Long> refreshed = new LinkedHashSet<>(ids(touched));
+		refreshed.addAll(changed);
+		List<Transaction> current = closing.current(refreshed);
+		for (List<Transaction> lot : lots(current, BATCH)) {
+			refresh(lot, closing.covers(lot) ? closing.classifier : classifierFor(lot));
+		}
+	}
+
+	/**
+	 * Classifica as que chegaram: a devolução marcada junta com a saída que ela anula; as demais pendentes passam pelo
+	 * cadastro. A saída de cada devolução é procurada só entre as de mesmo valor na mesma conta
+	 * ({@link TransactionRepository#findByFact}). Tudo numa gravação só.
 	 *
 	 * @return os ids das transações que mudaram (as absorvidas não estão mais lá)
 	 */
-	public Set<Long> classifyArrived(Collection<Long> arrivedIds) {
+	private Set<Long> classifyArrived(Collection<Long> arrivedIds, Closing closing) {
 		if (arrivedIds.isEmpty()) {
 			return Set.of();
 		}
-		List<Transaction> arrived = transactions.findByIds(arrivedIds);
+		List<Transaction> arrived = closing.load(arrivedIds);
 		Map<Long, Transaction> candidates = new LinkedHashMap<>();
 		arrived.forEach(tx -> candidates.put(tx.id(), tx));
 		for (Transaction tx : arrived) {
@@ -222,18 +283,109 @@ public class Reclassifier {
 					.forEach(original -> candidates.putIfAbsent(original.id(), original));
 			}
 		}
-		Classifier classifier = classifierFor(candidates.values());
-		Set<Long> changed = new HashSet<>();
-		Set<Long> joined = new HashSet<>();
+		Classifier classifier = closing.classifierFor(candidates.values());
+		List<Transaction> moved = new ArrayList<>();
+		Set<Long> joined = new LinkedHashSet<>();
+		Set<Long> absorbed = new LinkedHashSet<>();
 		for (RefundPair pair : RefundPairs.find(arrived, candidates.values(), classifier)) {
-			Transaction reversal = pair.joined(accounts.findSystem(SystemAccount.SUSPENSE));
-			transactions.saveAll(List.of(reversal), List.of(pair.original().id()));
-			changed.add(reversal.id());
+			moved.add(pair.joined(classifier.system(SystemAccount.SUSPENSE)));
 			joined.add(pair.refund().id());
 			joined.add(pair.original().id());
+			absorbed.add(pair.original().id());
 		}
-		changed.addAll(save(arrived.stream().filter(tx -> !joined.contains(tx.id())).toList(), classifier::apply));
-		return changed;
+		moved.addAll(moved(arrived.stream().filter(tx -> !joined.contains(tx.id())).toList(), classifier::apply));
+		List<Transaction> saved = saveAll(moved, absorbed);
+		closing.saved(saved, absorbed);
+		return ids(saved);
+	}
+
+	/**
+	 * O que o fim de uma alteração já leu: o estado atual das transações e o classificador que cobre as de
+	 * {@code covered} (montado com as candidatas delas, decide para cada uma o mesmo que o cadastro inteiro).
+	 */
+	private final class Closing {
+
+		private final Map<Long, Transaction> current = new LinkedHashMap<>();
+
+		private final Set<Long> covered = new HashSet<>();
+
+		private Classifier classifier;
+
+		/** As transações lidas, já no estado atual, e o classificador que as cobre (nulo: ainda não montado). */
+		void knows(List<Transaction> txs, Classifier covering) {
+			current.clear();
+			covered.clear();
+			txs.forEach(tx -> current.put(tx.id(), tx));
+			classifier = covering;
+			if (covering != null) {
+				covered.addAll(current.keySet());
+			}
+		}
+
+		/**
+		 * As transações destes ids, das já lidas; as que faltam, numa leitura só. Na ordem do
+		 * {@link TransactionRepository#findByIds} (data e id).
+		 */
+		List<Transaction> load(Collection<Long> ids) {
+			List<Long> missing = ids.stream().filter(id -> !current.containsKey(id)).toList();
+			if (!missing.isEmpty()) {
+				transactions.findByIds(missing).forEach(tx -> current.put(tx.id(), tx));
+			}
+			return current(ids).stream().sorted(Comparator.comparing(Transaction::date).thenComparing(Transaction::id)).toList();
+		}
+
+		/** As já lidas destes ids, no estado atual (as apagadas ficam de fora). */
+		List<Transaction> current(Collection<Long> ids) {
+			return ids.stream().map(current::get).filter(Objects::nonNull).toList();
+		}
+
+		boolean covers(Collection<Transaction> txs) {
+			return classifier != null && txs.stream().allMatch(tx -> covered.contains(tx.id()));
+		}
+
+		/**
+		 * O classificador destas transações: o que já cobre todas, ou um novo, montado com elas e com as já lidas que
+		 * cabem num lote (para a resolução delas, depois, usar o mesmo).
+		 */
+		Classifier classifierFor(Collection<Transaction> txs) {
+			if (covers(txs)) {
+				return classifier;
+			}
+			Map<Long, Transaction> all = new LinkedHashMap<>();
+			txs.forEach(tx -> all.put(tx.id(), tx));
+			if (current.size() + all.size() <= BATCH) {
+				current.values().forEach(tx -> all.putIfAbsent(tx.id(), tx));
+			}
+			classifier = Reclassifier.this.classifierFor(all.values());
+			covered.clear();
+			covered.addAll(all.keySet());
+			all.values().forEach(tx -> current.putIfAbsent(tx.id(), tx));
+			return classifier;
+		}
+
+		/** O que a classificação gravou (relido do banco) e as que ela apagou. */
+		void saved(List<Transaction> saved, Collection<Long> deleted) {
+			deleted.forEach(current::remove);
+			saved.forEach(tx -> current.put(tx.id(), tx));
+		}
+	}
+
+	/** O lote com as gravadas no lugar das que eram (pelo id). */
+	private static List<Transaction> replaced(List<Transaction> lot, List<Transaction> saved) {
+		if (saved.isEmpty()) {
+			return lot;
+		}
+		Map<Long, Transaction> byId = new HashMap<>();
+		saved.forEach(tx -> byId.put(tx.id(), tx));
+		return lot.stream().map(tx -> byId.getOrDefault(tx.id(), tx)).toList();
+	}
+
+	private static <T> List<List<T>> lots(List<T> all, int size) {
+		List<List<T>> lots = new ArrayList<>();
+		for (int from = 0; from < all.size(); from += size) {
+			lots.add(all.subList(from, Math.min(all.size(), from + size)));
+		}
+		return lots;
 	}
 
 	/** Grava a resolução das transações, se mudou (todas, com {@code ids} nulo), em lotes. */

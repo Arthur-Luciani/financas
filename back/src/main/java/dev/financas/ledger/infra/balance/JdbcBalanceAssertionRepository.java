@@ -1,8 +1,14 @@
 package dev.financas.ledger.infra.balance;
 
 import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -26,13 +32,31 @@ public class JdbcBalanceAssertionRepository implements BalanceAssertionRepositor
 				SELECT account_id, date, balance, source_record_id FROM balance_assertion
 				WHERE account_id = :account ORDER BY date""")
 			.param("account", accountId)
-			.query((rs, i) -> {
-				long source = rs.getLong("source_record_id");
-				Long sourceRecordId = rs.wasNull() ? null : source;
-				return new BalanceAssertion(rs.getLong("account_id"), LocalDate.parse(rs.getString("date")),
-						new BigDecimal(rs.getString("balance")), sourceRecordId);
-			})
+			.query((rs, i) -> assertion(rs))
 			.list();
+	}
+
+	@Override
+	public Map<Long, List<BalanceAssertion>> findByAccounts(Collection<Long> accountIds) {
+		Map<Long, List<BalanceAssertion>> byAccount = new LinkedHashMap<>();
+		if (accountIds.isEmpty()) {
+			return byAccount;
+		}
+		jdbc.sql("""
+				SELECT account_id, date, balance, source_record_id FROM balance_assertion
+				WHERE account_id IN (:accounts) ORDER BY account_id, date""")
+			.param("accounts", List.copyOf(accountIds))
+			.query((rs, i) -> assertion(rs))
+			.list()
+			.forEach(anchor -> byAccount.computeIfAbsent(anchor.accountId(), id -> new ArrayList<>()).add(anchor));
+		return byAccount;
+	}
+
+	private static BalanceAssertion assertion(ResultSet rs) throws SQLException {
+		long source = rs.getLong("source_record_id");
+		Long sourceRecordId = rs.wasNull() ? null : source;
+		return new BalanceAssertion(rs.getLong("account_id"), LocalDate.parse(rs.getString("date")),
+				new BigDecimal(rs.getString("balance")), sourceRecordId);
 	}
 
 	@Override
