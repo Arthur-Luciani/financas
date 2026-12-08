@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 565,
-  "estado": "executando",
+  "estado": "parada",
   "etapa": 6,
-  "desde": "2026-12-08T20:00:32.655Z",
+  "desde": "2026-12-08T20:27:57.823Z",
   "tentativas": 0,
   "entrega": "entrega/565-comando-repetido",
   "pr": null,
@@ -11,26 +11,26 @@
   "sessao": "https://claude.ai/code/cse_015EoPZutmAX5ckzyFXoKou9",
   "pergunta": {
     "branch": "perf/565-transacoes-sem-reler",
-    "feito": "Na branch: TransactionReads.readAll (lote por chave) e o SpringTransactionReads; JdbcTransactionRepository lendo pela peça (kind transaction: pelo id, por consulta e as somas/datas), cada carga numa consulta só com a junção dos lançamentos, saveAll conferindo e achando as contrapartidas que saem pelo estado de agora (sem as duas leituras de entry), gravações esquecendo o tipo (saveAll e markOpeningBalance). mvn test: 1527 testes, 1524 verdes; falham 3 testes que contam SQL sem a peça (RecordingTransactionRepositoryTest x2, JdbcTransactionRepositoryTest.savingManyTransactionsReadsEachThingOnceForTheWholeSave), a ajustar. Sensor: 405 -> 316 achados. Falta: o que a resposta decidir, as regras candidatas pela peça, os N+1 restantes, testes, code-review, Handoff, conferir-contrato e PR.",
+    "feito": "Na branch (commit bd20f9f): o sensor recomeça a contagem a cada gravação da tabela lida (resposta A; emenda no ADR-0052, nota no ADR-0053, testes no RepeatedStatementSensorTest e no SqlTest); TransactionReads.wrote(tipo, chaves) e as transações esquecidas só nas gravadas e apagadas (relidas numa consulta); regras candidatas pela peça por favorecido e por sujeito, com o JdbcRuleRepository esquecendo o tipo; correção, revisão e edição da revisão devolvendo a resolução lida na mesma transação; juntar, correção e edição da revisão lendo as transações numa consulta (openingBalancesAmong); as saídas das devoluções numa procura só (findByFacts). Testes novos: CandidateRulesInTransactionTest, TransactionReadsInTransactionTest, SpringTransactionReadsTest (readAll e wrote por chave), JdbcTransactionRepositoryTest (findByFacts, openingBalancesAmong); os 3 testes que falhavam corrigidos. mvn test do back: 1537 verdes, mais os novos verdes; verificar.mjs verde. Sensor: 316 -> 208 achados (Plano, Escala e Leitura completa em zero). Falta: o que a resposta decidir, o /code-review, o Handoff, o conferir-contrato e o PR.",
     "opcoes": [
       {
         "letra": "A",
         "recomendada": true,
-        "texto": "Mudar o sensor: a leitura repetida só conta entre duas gravações (uma gravação recomeça a contagem das leituras das tabelas que ela grava, ou de todas, se for mais simples), com nota no ADR-0052 e no ADR-0053; a etapa 6 segue zerando os N+1 que sobram nas rotas dela."
+        "texto": "Aceitar: abrir o PR da etapa 6 como está, com o \"Pronto quando\" lido como \"sem achado de JdbcTransactionRepository nas rotas de gravação e sem releitura do classificador\", e os N+1 das candidatas depois de uma mudança no cadastro (8 linhas) indo para a etapa 7."
       },
       {
         "letra": "B",
         "recomendada": false,
-        "texto": "Manter o sensor e tirar a releitura do depois: o depois sai do que foi gravado (ids do banco + objeto gravado), mudando o ADR-0016 e o item 4 do ADR-0053."
+        "texto": "Zerar nesta etapa: depois de uma gravação do cadastro, a requisição monta um classificador só (o fechamento da alteração passa a classificar também a transação da correção e as pendentes do \"Sempre para\", e o caso de uso usa o dele), mexendo no Reclassifier, no CorrectTransactionUseCase e no ReviewUseCase."
       },
       {
         "letra": "C",
         "recomendada": false,
-        "texto": "Manter tudo e aceitar o par antes/depois como o único achado de transação por rota de gravação; a etapa 9 não põe o sensor em falha."
+        "texto": "Tratar como lote legítimo (ADR-0052, item 6): o fechamento que passa por todas em lotes depois de uma mudança no cadastro não conta como N+1, mudando a regra do sensor de novo (nota no ADR-0052)."
       }
     ],
-    "porque": "Com a peça adotada nas transações (consulta única por carga, leituras pelo id e por consulta presas à transação do banco), o total caiu de 405 para 316, mas toda rota que lê uma transação e a grava ainda mostra a mesma consulta duas vezes: a primeira leitura (antes) e a releitura do depois, que a gravação obriga (ela esquece o tipo). Ex.: PATCH /api/transactions/{id} fica com `t.id IN (?…)` 2 vezes, e não há como tirar sem violar o Decidido. Medi um protótipo local do sensor que só compara leituras entre duas gravações (a gravação recomeça a contagem, como a peça esquece o tipo): o total cai para 149, e nas rotas da etapa sobram só N+1 de verdade que esta etapa corrige no código (findByFact da sincronização, isOpeningBalance do juntar, regras candidatas, cargas por id em sequência). Recomendo A porque é a mesma regra da peça (ADR-0053: o que a transação leu vale até uma gravação do tipo) aplicada ao sensor, sem lista de exceções e sem mudar o histórico; mudar a regra do sensor é decisão do ADR-0052, por isso pergunto.",
-    "texto": "O \"Pronto quando\" da etapa 6 pede zero achados de JdbcTransactionRepository nas gravações, mas o \"Decidido\" (e o ADR-0053, item 4) manda reler o \"depois\" do banco depois de gravar, com o mesmo SQL da primeira leitura: o sensor conta essa releitura como comando repetido por definição. Mudo a regra do sensor para que uma leitura depois de uma gravação não conte como repetição da de antes dela?"
+    "porque": "O \"Pronto quando\" da etapa 6 pede zero achados do classificador nas rotas dela, e sobram 8 linhas, todas do mesmo tipo: POST /api/review/{id} (5), POST /api/transactions/{id}/correction (2) e POST /api/history/{id}/undo (1). Ex.: a correção \"regra\" grava a regra, monta o classificador da transação (uma busca) e o fechamento da alteração, com o cadastro mudado, passa por todas em lotes e monta o de cada lote (outra busca, com sujeitos novos). A peça já não relê o que a transação leu (as candidatas ficam por favorecido e por sujeito), mas sujeitos novos depois da gravação são outra consulta. Zerar pede que a requisição saiba, logo depois da gravação do cadastro, todas as transações que vai classificar, o que mexe no Reclassifier (fechamento), no CorrectTransactionUseCase e no ReviewUseCase (o reapply do \"Sempre para\"): é decisão de desenho que o contrato não cobre. Recomendo A: o resto da etapa está feito (JdbcTransactionRepository sem achado em nenhuma rota de gravação da etapa; total 316 -> 208), e a etapa 7 já é a das regras e diz \"o que sobrar delas nas rotas da etapa 6\", então o desenho do classificador depois da mudança no cadastro fica junto do resto das regras, com o contrato dela.",
+    "texto": "Depois de uma mudança no cadastro, a mesma requisição monta o classificador para conjuntos de transações que crescem (a corrigida, as pendentes que a revisão reaplica e o fechamento que passa por todas em lotes), e cada montagem busca só as regras candidatas novas: o sensor conta isso como N+1 de JdbcCandidateRuleRepository. Aceito a etapa 6 com esses achados indo para a etapa 7 (regras), ou zero aqui reestruturando o fechamento?"
   },
   "resposta": "A",
   "anterior": null,
@@ -273,6 +273,13 @@
       "de": "disparada",
       "para": "executando",
       "evento": "comecei",
+      "nota": "etapa 6"
+    },
+    {
+      "em": "2026-12-08T20:27:57.823Z",
+      "de": "executando",
+      "para": "parada",
+      "evento": "parei",
       "nota": "etapa 6"
     }
   ]
