@@ -591,7 +591,7 @@ real (as contas de sistema), sem ainda adotá-la nas outras áreas.
 | Linhas das contas de sistema (`findSystem`, `findSystemAccounts`, agora `systemAccounts`) | 28 | 8 |
 | Leituras das contas de sistema numa sincronização (`SyncBatchFlowTest`) | até 3 | 1 |
 | Plano, Escala, Leitura completa | 0 / 0 / 0 | 0 / 0 / 0 |
-| Tempo dos `*FlowTest` (soma do Surefire) | 149,9 s | 155,1 s |
+| Tempo dos `*FlowTest` (soma do Surefire) | 149,9 s | 155,2 s |
 
 O tempo varia entre execuções na mesma máquina (as etapas anteriores mediram de 144,9 s a 158,8 s); nada nesta etapa
 lê mais.
