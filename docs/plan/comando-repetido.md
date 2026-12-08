@@ -615,7 +615,7 @@ lê mais.
   `NESTED`; anotado no Javadoc do `SpringTransactionReads`).
 - O contrato das etapas 6 a 9 que o `piloto.yml` lê da `main` (o portão confere o `Revisar` pelo plano da `main`, que
   ainda tem as etapas 1 a 6 antigas): sem o plano novo na `main`, o portão das etapas 7 a 9 não acha o contrato e
-  espera o usuário → anotado no PR desta etapa para o usuário decidir (um PR `docs:` com o plano na `main`).
+  espera o usuário → #601.
 
 **Code review** (`/code-review` sobre `origin/entrega/565-comando-repetido...HEAD`): os testes do desfazer e da
 sincronização procurando o SQL antigo das contas de sistema → resolvida aqui; a gravação num `REQUIRES_NEW` sem
