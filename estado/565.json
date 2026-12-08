@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 565,
-  "estado": "disparada",
+  "estado": "executando",
   "etapa": 3,
-  "desde": "2026-12-08T11:54:41.398Z",
+  "desde": "2026-12-08T11:55:33.265Z",
   "tentativas": 0,
   "entrega": "entrega/565-comando-repetido",
   "pr": null,
@@ -114,6 +114,13 @@
       "de": "parada",
       "para": "disparada",
       "evento": "seguir",
+      "nota": "etapa 3"
+    },
+    {
+      "em": "2026-12-08T11:55:33.265Z",
+      "de": "disparada",
+      "para": "executando",
+      "evento": "comecei",
       "nota": "etapa 3"
     }
   ]
