@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 565,
-  "estado": "parada",
+  "estado": "disparada",
   "etapa": 5,
-  "desde": "2026-12-08T13:29:27.681Z",
+  "desde": "2026-12-08T13:45:40.121Z",
   "tentativas": 0,
   "entrega": "entrega/565-comando-repetido",
   "pr": null,
@@ -32,7 +32,7 @@
     "porque": "Medido em origin/entrega/565-comando-repetido (mvn -B test, 1519 testes verdes): 425 achados em 47 rotas e eventos (correção 72, revisão 54, desfazer 49, sync 25, GET /api/payees 19, merge e padronizar favorecidos 17 cada…). Quase todos são a mesma leitura feita por camadas diferentes da mesma requisição: o caso de uso lê a transação, o RecordingTransactionRepository relê o antes do banco (ADR-0016), o saveAll relê o depois, e o fechamento monta outro classificador relendo contas de sistema, favorecidos (JdbcPayeeRepository.load, 86 linhas), regras candidatas (34), contas (findByIds 34, findById 25) e empresas. Toda carga de transações também repete a consulta dos lançamentos (JdbcTransactionRepository.load, 111 linhas). O sensor conta o mesmo SQL normalizado duas vezes, então o antes e o depois lidos do banco com o mesmo SQL (o Decidido do plano e o da etapa 3) já são achado por definição: sem mudar essa regra ou sem um lugar comum para o que a requisição já leu, o zero é impossível. Passar cada leitura adiante à mão, rota por rota, mexe na assinatura de dezenas de casos de uso, do Classifier e dos repositórios Recording*, e ainda esbarra no antes/depois. Recomendo A: uma peça só (infra, por transação do Spring, invalidada a cada gravação do mesmo agregado; não é cache entre requisições, que o Decidido proíbe) tira a maior parte dos achados sem mexer nos casos de uso, mantém o antes e o depois vindos do banco na primeira leitura da transação, e cabe num ADR; o resto (lançamentos numa consulta com junção, N+1 legítimos) sai por área em etapas menores, porque 425 achados não cabem numa sessão.",
     "texto": "Zerar os 425 achados que sobram de comando repetido pede um redesenho estrutural (o \"Parar se\" da etapa 5): adoto um contexto de leitura por transação do banco (os repositórios não releem, na mesma transação, o que já leram e não mudou), com ADR novo e a etapa 5 dividida em etapas por área?"
   },
-  "resposta": null,
+  "resposta": "A",
   "anterior": null,
   "artefatos": [],
   "provaDoDebrief": null,
@@ -210,6 +210,13 @@
       "de": "executando",
       "para": "parada",
       "evento": "parei",
+      "nota": "etapa 5"
+    },
+    {
+      "em": "2026-12-08T13:45:40.121Z",
+      "de": "parada",
+      "para": "disparada",
+      "evento": "seguir",
       "nota": "etapa 5"
     }
   ]
