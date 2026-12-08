@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import dev.financas.classification.application.ClassificationAggregates;
 import dev.financas.classification.domain.review.ReviewMark;
 import dev.financas.history.application.ChangeRecorder;
+import dev.financas.history.domain.AggregateChange;
 import dev.financas.history.domain.AggregateKey;
 
 /**
@@ -53,16 +54,25 @@ public class RecordingReviewMarkRepository implements ReviewMarkRepository {
 
 	@Override
 	public void save(ReviewMark mark) {
-		ReviewMark before = delegate.findByTransaction(mark.transactionId()).orElse(null);
+		ReviewMark before = before(mark.transactionId());
 		delegate.save(mark);
 		recorder.changed(key(mark.transactionId()), before, mark);
 	}
 
 	@Override
 	public void delete(long transactionId) {
-		ReviewMark before = delegate.findByTransaction(transactionId).orElse(null);
+		ReviewMark before = before(transactionId);
 		delegate.delete(transactionId);
 		recorder.changed(key(transactionId), before, null);
+	}
+
+	/**
+	 * O antes: o último depois que a alteração aberta já tem, ou, se ele ainda não mudou nela, o que está no banco (o
+	 * primeiro antes sempre vem do banco, ADR-0016; #565).
+	 */
+	private ReviewMark before(long id) {
+		Optional<AggregateChange> open = recorder.openChange(key(id));
+		return open.isPresent() ? (ReviewMark) open.get().after() : delegate.findByTransaction(id).orElse(null);
 	}
 
 	private static AggregateKey key(long transactionId) {

@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -157,15 +158,14 @@ public class JdbcTransactionRepository implements TransactionRepository {
 	 * Em duas passadas: primeiro grava cada transação e os seus lançamentos (o fato que veio de
 	 * outra muda de {@code transaction_id}); depois apaga, em cada uma, as contrapartidas que saíram,
 	 * e por fim as transações apagadas com o que sobrou nelas. Entre as passadas uma transação pode
-	 * não fechar; por isso nada é lido no meio.
+	 * não fechar; por isso nada é lido no meio. Cada leitura é uma consulta só para a gravação inteira (#565): o dono
+	 * dos lançamentos antes, os lançamentos das transações gravadas depois, e a releitura do que foi gravado no fim.
 	 */
 	@Override
 	public List<Transaction> saveAll(List<Transaction> transactions, Collection<Long> deletedIds) {
 		Set<Long> involved = new HashSet<>(deletedIds);
 		transactions.stream().map(Transaction::id).filter(Objects::nonNull).forEach(involved::add);
-		for (Transaction tx : transactions) {
-			requireNoEntryFromOutside(tx, involved);
-		}
+		requireNoEntryFromOutside(transactions, involved);
 		Map<Long, Set<Long>> kept = new LinkedHashMap<>();
 		for (Transaction tx : transactions) {
 			long id = saveHeader(tx);
@@ -175,47 +175,70 @@ public class JdbcTransactionRepository implements TransactionRepository {
 			}
 			kept.put(id, entryIds);
 		}
-		kept.forEach(this::removeEntriesThatLeft);
-		for (long id : deletedIds) {
-			jdbc.sql("DELETE FROM entry WHERE transaction_id = :id").param("id", id).update();
-			jdbc.sql("DELETE FROM ledger_transaction WHERE id = :id").param("id", id).update();
+		removeEntriesThatLeft(kept);
+		List<Long> deleted = deletedIds.stream().distinct().toList();
+		for (int from = 0; from < deleted.size(); from += IDS_PER_QUERY) {
+			List<Long> chunk = deleted.subList(from, Math.min(deleted.size(), from + IDS_PER_QUERY));
+			jdbc.sql("DELETE FROM entry WHERE transaction_id IN (:ids)").param("ids", chunk).update();
+			jdbc.sql("DELETE FROM ledger_transaction WHERE id IN (:ids)").param("ids", chunk).update();
 		}
-		return kept.keySet().stream().map(id -> findById(id).orElseThrow()).toList();
+		// relidas numa consulta só, na ordem em que vieram
+		Map<Long, Transaction> saved = new HashMap<>();
+		findByIds(kept.keySet()).forEach(tx -> saved.put(tx.id(), tx));
+		return kept.keySet().stream().map(id -> Objects.requireNonNull(saved.get(id), "transação gravada")).toList();
 	}
 
 	/** O lançamento que já está gravado em outra transação só muda se ela também está nesta gravação. */
-	private void requireNoEntryFromOutside(Transaction tx, Set<Long> involved) {
-		for (Entry entry : tx.entries()) {
-			if (entry.id() == null) {
-				continue;
-			}
-			Optional<Long> owner = jdbc.sql("SELECT transaction_id FROM entry WHERE id = :id")
-				.param("id", entry.id())
-				.query(Long.class)
-				.optional();
-			if (owner.isPresent() && !owner.get().equals(tx.id()) && !involved.contains(owner.get())) {
-				throw new IllegalStateException("O lançamento " + entry.id() + " está na transação " + owner.get()
+	private void requireNoEntryFromOutside(List<Transaction> transactions, Set<Long> involved) {
+		Map<Long, Transaction> byEntry = new LinkedHashMap<>();
+		for (Transaction tx : transactions) {
+			tx.entries().stream().map(Entry::id).filter(Objects::nonNull).forEach(entryId -> byEntry.put(entryId, tx));
+		}
+		Map<Long, Long> owners = new HashMap<>();
+		List<Long> entryIds = List.copyOf(byEntry.keySet());
+		for (int from = 0; from < entryIds.size(); from += IDS_PER_QUERY) {
+			List<Long> chunk = entryIds.subList(from, Math.min(entryIds.size(), from + IDS_PER_QUERY));
+			jdbc.sql("SELECT id, transaction_id FROM entry WHERE id IN (:ids)")
+				.param("ids", chunk)
+				.query((rs, i) -> owners.put(rs.getLong("id"), rs.getLong("transaction_id")))
+				.list();
+		}
+		byEntry.forEach((entryId, tx) -> {
+			Long owner = owners.get(entryId);
+			if (owner != null && !owner.equals(tx.id()) && !involved.contains(owner)) {
+				throw new IllegalStateException("O lançamento " + entryId + " está na transação " + owner
 						+ ", que não faz parte desta gravação");
 			}
-		}
+		});
 	}
 
-	/** Apaga as contrapartidas que saíram da transação; um fato nunca sai sem ir para outra. */
-	private void removeEntriesThatLeft(long transactionId, Set<Long> kept) {
-		Map<Long, EntryRole> current = new LinkedHashMap<>();
-		jdbc.sql("SELECT id, role FROM entry WHERE transaction_id = :tx")
-			.param("tx", transactionId)
-			.query((rs, i) -> current.put(rs.getLong("id"), EntryRole.valueOf(rs.getString("role"))))
-			.list();
-		for (Map.Entry<Long, EntryRole> row : current.entrySet()) {
-			if (kept.contains(row.getKey())) {
-				continue;
-			}
-			if (row.getValue() == EntryRole.FACT) {
-				throw new IllegalStateException("O lançamento de fato " + row.getKey() + " sairia da transação "
-						+ transactionId + " sem ir para outra: fatos não se apagam");
-			}
-			jdbc.sql("DELETE FROM entry WHERE id = :id").param("id", row.getKey()).update();
+	/** Apaga as contrapartidas que saíram de cada transação; um fato nunca sai sem ir para outra. */
+	private void removeEntriesThatLeft(Map<Long, Set<Long>> kept) {
+		List<Long> left = new ArrayList<>();
+		List<Long> transactionIds = List.copyOf(kept.keySet());
+		for (int from = 0; from < transactionIds.size(); from += IDS_PER_QUERY) {
+			List<Long> chunk = transactionIds.subList(from, Math.min(transactionIds.size(), from + IDS_PER_QUERY));
+			jdbc.sql("SELECT id, transaction_id, role FROM entry WHERE transaction_id IN (:ids)")
+				.param("ids", chunk)
+				.query((rs, i) -> {
+					long id = rs.getLong("id");
+					long transactionId = rs.getLong("transaction_id");
+					if (kept.get(transactionId).contains(id)) {
+						return id;
+					}
+					if (EntryRole.valueOf(rs.getString("role")) == EntryRole.FACT) {
+						throw new IllegalStateException("O lançamento de fato " + id + " sairia da transação "
+								+ transactionId + " sem ir para outra: fatos não se apagam");
+					}
+					left.add(id);
+					return id;
+				})
+				.list();
+		}
+		for (int from = 0; from < left.size(); from += IDS_PER_QUERY) {
+			jdbc.sql("DELETE FROM entry WHERE id IN (:ids)")
+				.param("ids", left.subList(from, Math.min(left.size(), from + IDS_PER_QUERY)))
+				.update();
 		}
 	}
 
@@ -335,10 +358,9 @@ public class JdbcTransactionRepository implements TransactionRepository {
 			.single() > 0;
 	}
 
-	/** Grava a linha da transação e devolve o id. */
+	/** Grava a linha da transação e devolve o id; com id, como o lançamento ({@link #saveEntry}), o {@code UPDATE} primeiro. */
 	private long saveHeader(Transaction tx) {
-		if (tx.id() != null && exists("ledger_transaction", tx.id())) {
-			jdbc.sql("""
+		if (tx.id() != null && jdbc.sql("""
 					UPDATE ledger_transaction SET date = :date, title = :title, note = :note,
 					    extraordinary = :extraordinary, source = :source
 					WHERE id = :id""")
@@ -348,7 +370,7 @@ public class JdbcTransactionRepository implements TransactionRepository {
 				.param("note", tx.note())
 				.param("extraordinary", tx.extraordinary() ? 1 : 0)
 				.param("source", tx.source() == null ? null : tx.source().name())
-				.update();
+				.update() > 0) {
 			return tx.id();
 		}
 		KeyHolder key = new GeneratedKeyHolder();
@@ -365,26 +387,34 @@ public class JdbcTransactionRepository implements TransactionRepository {
 		return tx.id() != null ? tx.id() : key.getKey().longValue();
 	}
 
-	/** Grava o lançamento na transação (movendo-o, se estava em outra) e devolve o id. */
+	/**
+	 * Grava o lançamento na transação (movendo-o, se estava em outra) e devolve o id. Com id, tenta o {@code UPDATE}
+	 * primeiro e só insere se ele não achou a linha: sem uma leitura por lançamento para saber se ele existe (#565).
+	 */
 	private long saveEntry(long transactionId, Entry entry) {
-		boolean update = entry.id() != null && exists("entry", entry.id());
-		String sql = update ? """
+		if (entry.id() != null && entryParams(jdbc.sql("""
 				UPDATE entry SET transaction_id = :tx, account_id = :account, amount = :amount, posted_on = :postedOn,
 				    status = :status, role = :role, channel = :channel, description = :description,
 				    counterparty_name = :cpName, counterparty_document = :cpDocument,
 				    counterparty_person_type = :cpPersonType, counterparty_bank = :cpBank,
 				    counterparty_branch = :cpBranch, counterparty_account_number = :cpNumber
-				WHERE id = :id""" : """
+				WHERE id = :id"""), transactionId, entry).update() > 0) {
+			return entry.id();
+		}
+		KeyHolder key = new GeneratedKeyHolder();
+		entryParams(jdbc.sql("""
 				INSERT INTO entry (id, transaction_id, account_id, amount, posted_on, status, role, channel, description,
 				    counterparty_name, counterparty_document, counterparty_person_type, counterparty_bank,
 				    counterparty_branch, counterparty_account_number)
 				VALUES (:id, :tx, :account, :amount, :postedOn, :status, :role, :channel, :description, :cpName,
-				    :cpDocument, :cpPersonType, :cpBank, :cpBranch, :cpNumber)""";
+				    :cpDocument, :cpPersonType, :cpBank, :cpBranch, :cpNumber)"""), transactionId, entry).update(key);
+		return entry.id() != null ? entry.id() : key.getKey().longValue();
+	}
+
+	private static StatementSpec entryParams(StatementSpec spec, long transactionId, Entry entry) {
 		ReportedCounterparty cp = entry.counterparty();
 		CounterpartyAccount cpAccount = cp == null ? null : cp.account();
-		KeyHolder key = new GeneratedKeyHolder();
-		StatementSpec spec = jdbc.sql(sql)
-			.param("id", entry.id())
+		return spec.param("id", entry.id())
 			.param("tx", transactionId)
 			.param("account", entry.account().id())
 			.param("amount", entry.amount().toPlainString())
@@ -399,19 +429,6 @@ public class JdbcTransactionRepository implements TransactionRepository {
 			.param("cpBank", cpAccount == null ? null : cpAccount.bank())
 			.param("cpBranch", cpAccount == null ? null : cpAccount.branch())
 			.param("cpNumber", cpAccount == null ? null : cpAccount.number());
-		if (update) {
-			spec.update();
-			return entry.id();
-		}
-		spec.update(key);
-		return entry.id() != null ? entry.id() : key.getKey().longValue();
-	}
-
-	private boolean exists(String table, long id) {
-		return jdbc.sql("SELECT count(*) FROM " + table + " WHERE id = :id")
-			.param("id", id)
-			.query(Integer.class)
-			.single() > 0;
 	}
 
 	/** As transações que satisfazem {@code where} (sobre {@code ledger_transaction t}), por data e id. */
