@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 565,
-  "estado": "parada",
+  "estado": "disparada",
   "etapa": 4,
-  "desde": "2026-12-08T12:40:18.471Z",
+  "desde": "2026-12-08T13:07:31.873Z",
   "tentativas": 0,
   "entrega": "entrega/565-comando-repetido",
   "pr": null,
@@ -27,7 +27,7 @@
     "porque": "O sensor conta o mesmo SQL normalizado duas vezes na requisição: toda carga de transações repete a consulta dos lançamentos, e a sincronização carrega transações na conciliação, no lote das revisões, na releitura do saveAll, no fim da alteração (classificação) e na abertura. Além disso, o AnchorsUseCase.record refaz a abertura e lista as âncoras, e o fim da alteração refaz a abertura de novo; e a saída de cada devolução é procurada uma a uma (findByFact) na classificação do fim. Os Handoffs das etapas 1 a 3 põem isso na etapa 5. Zerar aqui pede decidir como a carga de transações deixa de se repetir numa requisição (arquitetura) e mexer na âncora e na classificação, que é a etapa 5. Recomendo A: os N+1 que a etapa nomeia (load por transação, findById e findSystem por fato, source_record.save) saíram, e o SyncBatchFlowTest prova.",
     "texto": "O \"Pronto quando\" da etapa 4 pede `POST /api/connections/{id}/sync` com zero achados de comando repetido, e o que sobra é do mesmo tipo da parada da etapa 3 (cargas de transações repetidas entre etapas da requisição e a âncora refazendo a abertura): aceito a etapa com esses achados indo para a etapa 5?"
   },
-  "resposta": null,
+  "resposta": "A",
   "anterior": null,
   "artefatos": [],
   "provaDoDebrief": null,
@@ -156,6 +156,13 @@
       "de": "executando",
       "para": "parada",
       "evento": "parei",
+      "nota": "etapa 4"
+    },
+    {
+      "em": "2026-12-08T13:07:31.873Z",
+      "de": "parada",
+      "para": "disparada",
+      "evento": "seguir",
       "nota": "etapa 4"
     }
   ]
