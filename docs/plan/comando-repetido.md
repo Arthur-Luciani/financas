@@ -1,0 +1,348 @@
+# Comando repetido nas gravações: uma leitura por operação e o sensor em falha
+
+Issue: [#565](https://github.com/Arthur-Luciani/financas/issues/565). Decisões: [ADR-0052](../adr/0052-sensores-do-acesso-ao-banco.md)
+(itens 1 e 3) e [ADR-0016](../adr/0016-historico-generico-por-fotografia.md). Processo: [`processo.md`](processo.md),
+itens 4 (contrato e entrega) e 7 (o Piloto).
+
+Depois da [#558](https://github.com/Arthur-Luciani/financas/issues/558), os sensores de leitura completa, plano e escala
+já reprovam o CI e saem zerados, mas o sensor de **comando repetido** segue em aviso com **779 achados** no
+`back/target/sensores/resumo.md` (medido em `ed2b53f`). Quase tudo está no caminho das gravações: os repositórios
+`Recording*` releem o "antes" e o "depois" um por um (e de novo quando o mesmo agregado muda mais de uma vez na mesma
+alteração), o `JdbcTransactionRepository.saveAll` consulta lançamento a lançamento em laço, o
+`ClassifyOnChangeSetClose` remonta o classificador e relê as mesmas transações mais de uma vez, o desfazer
+(`UndoChangeSetUseCase`) relê cada agregado até 4 vezes um por um, e a sincronização (`SyncApplier` /
+`SourceFactsUseCase`) lê conta e grava transação uma por vez. Esta entrega elimina todas as releituras e N+1 apontados
+pelo relatório e vira o sensor de comando repetido (`SensorMode.REPEATED`) para **falha**, fechando 100% dos sensores do
+ADR-0052 no CI. As etapas andam na branch `entrega/565-comando-repetido`.
+
+**Decidido no discovery** (comentário na issue): nenhuma das áreas tocadas (`history`, `ledger`, `classification`,
+`sources`, `boot/sensors`) é quente pelo `area-quente.mjs`; o **"antes" continua vindo do banco na primeira gravação**
+de cada agregado na alteração (ADR-0016 preservado), lido em lote com `IN`, e o `OpenChangeSet` / `ChangeRecorder` evita
+reler o "antes" nas gravações seguintes do mesmo agregado na mesma alteração; o "depois" sai do retorno de `saveAll`
+(já relido em lote do banco), sem segundo `findById` em laço; o sensor de comando repetido passa a `FAIL` **sem lista
+de exceções**; nenhuma etapa tem `Revisar: sim`, pois nenhum comportamento visível muda (o histórico e o desfazer seguem
+iguais).
+
+**Fora do escopo:** mudanças no comportamento visível das telas ou da API; o modelo de leitura dedicado da lista de
+Favorecidos → [#574](https://github.com/Arthur-Luciani/financas/issues/574) (aqui só se tira eventual releitura
+residual, sem redesenhar o `GET /api/payees`); a gravação em laço (`INSERT`/`UPDATE`) e `USE TEMP B-TREE` (fora do
+ADR-0052); `deploy/` e `installer/`.
+
+**Em toda etapa:** o PR cola o total de achados do `back/target/sensores/resumo.md` antes e depois (com o detalhamento
+das rotas/sites que a etapa zerou), anota o tempo dos fluxos (soma das classes `*FlowTest` no Surefire) antes e depois,
+mantém `domain` Java puro (sem dependência de Spring ou JDBC) e não cria lista de exceções no sensor.
+
+| # | Etapa | Revisar |
+|---|---|---|
+| 1 | [O "antes" da alteração e a gravação em lote dos repositórios](#1-o-antes-da-alteração-e-a-gravação-em-lote-dos-repositórios) | não |
+| 2 | [Fechamento da alteração sem remontar classificador nem reler lotes](#2-fechamento-da-alteração-sem-remontar-classificador-nem-reler-lotes) | não |
+| 3 | [Desfazer em lote](#3-desfazer-em-lote) | não |
+| 4 | [Sincronização em lote](#4-sincronização-em-lote) | não |
+| 5 | [Zerar as rotas e eventos restantes](#5-zerar-as-rotas-e-eventos-restantes) | não |
+| 6 | [Sensor de comando repetido em falha e orçamento das gravações na escala](#6-sensor-de-comando-repetido-em-falha-e-orçamento-das-gravações-na-escala) | não |
+
+## 1. O "antes" da alteração e a gravação em lote dos repositórios
+
+**Revisar:** não — refatoração interna de persistência e histórico; o comportamento e as fotografias do ADR-0016 não mudam.
+
+### Objetivo
+Eliminar os N+1 e releituras gerados pelos repositórios `Recording*` e pelo `JdbcTransactionRepository.saveAll` ao gravar
+agregados numa alteração.
+
+### Onde mexe
+- `back/src/main/java/dev/financas/history/domain/OpenChangeSet.java` e
+  `back/src/main/java/dev/financas/history/application/ChangeRecorder.java`: expor consulta para saber se um
+  `AggregateKey` já tem "antes" anotado na alteração aberta (e, quando útil, o último "depois" gravado).
+- `back/src/main/java/dev/financas/ledger/application/transaction/RecordingTransactionRepository.java`: ler os "antes"
+  ainda não registrados no `ChangeRecorder` numa única chamada `delegate.findByIds(...)` em vez de um `findById` por id;
+  registrar o "depois" a partir da lista devolvida por `delegate.saveAll(...)` (já carregada do banco), sem um segundo
+  laço de `delegate.findById`.
+- `back/src/main/java/dev/financas/ledger/infra/transaction/JdbcTransactionRepository.java`: em `saveAll`, trocar os
+  laços de `requireNoEntryFromOutside`, `exists` (cabeçalho e lançamento), `removeEntriesThatLeft` e a leitura final
+  (`kept.keySet().stream().map(this::findById)`) por consultas em lote com `IN` (preservando a ordem de `kept`).
+- `back/src/main/java/dev/financas/ledger/application/account/RecordingAccountRepository.java`,
+  `back/src/main/java/dev/financas/classification/application/payee/RecordingPayeeRepository.java`,
+  `back/src/main/java/dev/financas/classification/application/rule/RecordingRuleRepository.java` e
+  `back/src/main/java/dev/financas/classification/application/review/RecordingReviewMarkRepository.java`: pular a leitura
+  do "antes" quando o `ChangeRecorder` já tem o primeiro "antes" daquela chave (exceto quando o `before` é necessário
+  para o `stamped(...)` de `Payee`/`Rule`, caso em que o último estado conhecido na alteração aberta evita reler do
+  banco).
+- `back/src/main/java/dev/financas/ledger/infra/account/JdbcAccountRepository.java`,
+  `back/src/main/java/dev/financas/classification/infra/payee/JdbcPayeeRepository.java` e
+  `back/src/main/java/dev/financas/classification/infra/rule/JdbcRuleRepository.java`: eliminar `exists` / releituras
+  repetidas dentro de `save` onde o relatório apontar.
+
+### Comportamentos
+- `OpenChangeSetTest`, `UndoPropertyTest`, `SnapshotRoundTripTest` e todos os `*FlowTest` continuam verdes sem mudar
+  expectativa.
+- Novas asserções unitárias em `OpenChangeSetTest` cobrindo a consulta de chave já anotada (inclusive quando um agregado
+  volta ao estado inicial e sai da alteração).
+- Em `saveAll` com várias transações e lançamentos, o `JdbcTransactionRepository` faz no máximo uma consulta por etapa
+  (`requireNoEntryFromOutside`, `exists`, `removeEntriesThatLeft`, carga final), e o `RecordingTransactionRepository` não
+  relê o que já tem "antes" na alteração.
+
+### Decidido
+- O primeiro "antes" de cada agregado na alteração **sempre vem do banco** (ADR-0016 preservado), nunca do objeto passado
+  pelo chamador. Nas gravações seguintes do mesmo agregado dentro da mesma alteração, o `OpenChangeSet` já guarda o
+  primeiro "antes" (e o último "depois"), evitando a releitura.
+- `domain` (`OpenChangeSet`) continua Java puro.
+
+### Parar se
+- Algum caso de `saveAll` em `JdbcTransactionRepository` precisar de consulta por linha que o sensor de comando repetido
+  acuse e não dê para expressar com `IN` sem quebrar a invariante de "fatos não se apagam".
+- Algum teste de `UndoPropertyTest` ou `SnapshotRoundTripTest` divergir no estado gravado de `before`/`after`.
+
+### Pronto quando
+- `cd back && mvn -B test -Dskip.installnodenpm -Dskip.npm` verde (incluindo os sensores que já estão em `FAIL`).
+- No `back/target/sensores/resumo.md`, os achados de `JdbcTransactionRepository.exists`,
+  `JdbcTransactionRepository.requireNoEntryFromOutside` e `JdbcTransactionRepository.removeEntriesThatLeft` caem a zero
+  em gravações em lote, e o total de achados cai de forma clara (PR cola antes/depois e o tempo dos `*FlowTest`).
+- `node tools/verificar.mjs` verde.
+
+### Handoff
+
+## 2. Fechamento da alteração sem remontar classificador nem reler lotes
+
+**Revisar:** não — refatoração interna do fechamento da alteração e do `Reclassifier`; nenhum comportamento visível muda.
+
+### Objetivo
+Evitar que o fechamento de uma alteração (`ClassifyOnChangeSetClose` e o recálculo de saldo de abertura) remonte o
+`Classifier` mais de uma vez, releia transações já carregadas na alteração ou execute uma segunda leitura vazia no
+`Reclassifier.inBatches`.
+
+### Onde mexe
+- `back/src/main/java/dev/financas/classification/application/Reclassifier.java`:
+  - em `inBatches`, encerrar imediatamente quando `lot.size() < batch` (evitando a segunda chamada desnecessária que
+    devolve lista vazia e dispara N+1 no sensor);
+  - em `save(List<Transaction>, UnaryOperator<Transaction>)`, juntar as transações alteradas numa lista e chamar
+    `transactions.saveAll(moved, List.of())` uma única vez por lote em vez de `transactions.save(next)` no laço;
+  - aceitar/reaproveitar transações já lidas e `Classifier` já montado entre `reapply`, `classifyArrived` e
+    `refreshResolutions` no fechamento da alteração, evitando remontar `classifierFor(...)` (e repetir `findOwners`,
+    `findCandidates`, `findSystemAccounts`, `findByIds`, `byCnpj`) para o mesmo conjunto.
+- `back/src/main/java/dev/financas/classification/application/ClassifyOnChangeSetClose.java`: coordenar `reapply`,
+  `classifyArrived` e `refreshResolutions` reutilizando as transações tocadas (do `OpenChangeSet` ou lidas uma vez) e o
+  `Classifier` montado para o fechamento.
+- `back/src/main/java/dev/financas/ledger/application/balance/OpeningBalances.java` (e o `ChangeSetClosing` de saldo de
+  abertura): ler `findByAccount` (âncoras), `findOpeningCandidates` e `balances` uma única vez por conta tocada no
+  fechamento, sem repetir na mesma unidade.
+
+### Comportamentos
+- Todas as propriedades de classificação (`ClassificationPropertyTest`, `PayeeRulesEquivalenceTest`, `ScaleFlowTest`,
+  `ScaleManyFlowTest`) e todos os `*FlowTest` continuam verdes.
+- `Reclassifier.inBatches` com menos itens que `batch` chama `batches.after` apenas uma vez (teste unitário cobrindo o
+  caso `< batch`, `== batch` e `> batch`).
+- Uma alteração que cria ou edita transação/favorecido/regra não executa `JdbcCandidateRuleRepository.findCandidates`,
+  `JdbcPayeeRepository.load`, `JdbcAccountRepository.findSystemAccounts` nem `JdbcCompanyEntryRepository.findByCnpjs`
+  duas vezes para o mesmo conjunto no fechamento.
+
+### Decidido
+- O `inBatches` continua com a mesma assinatura e tamanho de lote (`BATCH = 500`), apenas parando quando o lote vem
+  incompleto (`lot.size() < batch`), já que não há próxima página.
+- Se o orçamento de comandos em `ScaleFlowTest.BUDGET` diminuir (por exemplo em `POST /api/review/{id}`), atualizar o
+  número para o valor menor medido (como previsto no Javadoc do `BUDGET`).
+
+### Parar se
+- Algum fluxo de `reapply` + `refreshResolutions` com mais de 500 transações (mais de um lote real) disparar o sensor de
+  comando repetido nos testes de escala ou de fluxo e exigir decisão sobre paginação de lote no `RepeatedStatementSensor`.
+
+### Pronto quando
+- `cd back && mvn -B test -Dskip.installnodenpm -Dskip.npm` verde (sensores em `FAIL` zerados).
+- O `back/target/sensores/resumo.md` mostra queda expressiva nos achados de `JdbcCandidateRuleRepository.findCandidates`,
+  `JdbcPayeeRepository.load`, `JdbcAccountRepository.findSystemAccounts`, `JdbcCompanyEntryRepository.findByCnpjs` e
+  `JdbcBalanceAssertionRepository.findByAccount` (PR cola antes/depois e o tempo dos `*FlowTest`).
+- `node tools/verificar.mjs` verde.
+
+### Handoff
+
+## 3. Desfazer em lote
+
+**Revisar:** não — otimização interna do desfazer; a semântica de conflito e restauração (ADR-0016) permanece idêntica.
+
+### Objetivo
+Fazer o `UndoChangeSetUseCase` ler todos os agregados envolvidos uma única vez em lote por tipo (com `IN`) antes de
+restaurar, e registrar o "depois" sem reler agregado por agregado.
+
+### Onde mexe
+- `back/src/main/java/dev/financas/history/application/TrackedAggregate.java`: adicionar método em lote
+  `Map<Long, T> findByIds(Collection<Long> ids)` (mantendo `find(long id)` para compatibilidade ou delegando).
+- `back/src/main/java/dev/financas/ledger/infra/transaction/TrackedTransactions.java`,
+  `back/src/main/java/dev/financas/ledger/infra/account/TrackedAccounts.java`,
+  `back/src/main/java/dev/financas/classification/infra/payee/TrackedPayees.java`,
+  `back/src/main/java/dev/financas/classification/infra/rule/TrackedRules.java` e
+  `back/src/main/java/dev/financas/classification/infra/review/TrackedReviewMarks.java`: implementar `findByIds` usando
+  os métodos em lote dos respectivos repositórios (`findByIds` / `findByTransactions`).
+- `back/src/main/java/dev/financas/history/application/UndoChangeSetUseCase.java`:
+  - carregar o estado atual de todos os `AggregateKey` dos passos uma única vez em lote por tipo;
+  - reutilizar esse mapa na verificação de conflitos (`asLeft`), no registro do `before` e na montagem do `restore(run)`
+    (eliminando 3 passadas de `find(id)` um por um);
+  - após os `restore`, carregar o "depois" em lote por tipo (uma consulta por tipo, com `IN`) para `recorder.changed`;
+  - no caminho de conflito (`stillHasEffect` / `onlyRevisedFacts`), evitar reler o mesmo `changeSetId` em laço no
+    `ChangeHistory`.
+
+### Comportamentos
+- `UndoPropertyTest`, `DemoUndoFlowTest`, `OldPayeeChangeSetUndoFlowTest`, `UndoAfterSyncFlowTest` e todos os demais
+  `*FlowTest` continuam verdes sem mudança de expectativa.
+- `POST /api/history/{id}/undo` não aparece mais com N+1 ou releitura de `JdbcTransactionRepository.load`,
+  `JdbcAccountRepository.findById`, `JdbcPayeeRepository.load`, `JdbcRuleRepository.findById` nem
+  `JdbcReviewMarkRepository.findByTransaction`.
+
+### Decidido
+- O "depois" do desfazer continua vindo do banco (em uma leitura em lote por tipo após `restore`), preservando o
+  ADR-0016 de comparar estados lidos do mesmo jeito.
+- A ordem de execução dos `runsOfTheSameType(steps)` no `restore` não muda.
+
+### Parar se
+- Algum `TrackedAggregate.restore(...)` depender de efeito colateral entre dois passos do mesmo tipo que impeça ler o
+  "antes" de todos os tipos de uma vez antes dos `restore`.
+
+### Pronto quando
+- `cd back && mvn -B test -Dskip.installnodenpm -Dskip.npm` verde.
+- No `back/target/sensores/resumo.md`, `POST /api/history/{id}/undo` sai com zero achados (PR cola antes/depois e o tempo
+  dos `*FlowTest`).
+- `node tools/verificar.mjs` verde.
+
+### Handoff
+
+## 4. Sincronização em lote
+
+**Revisar:** não — otimização interna da sincronização; o resultado de conciliação, registros de origem e âncoras não muda.
+
+### Objetivo
+Eliminar as releituras e N+1 da sincronização (`POST /api/connections/{id}/sync`): leitura repetida de conta, conta
+`SUSPENSE`, conexão e registros de origem, e gravação de transações uma a uma dentro do laço de conciliação.
+
+### Onde mexe
+- `back/src/main/java/dev/financas/ledger/application/transaction/SourceFactsUseCase.java`: adicionar método em lote
+  (para a sincronização de uma conta) que recebe os novos fatos, revisões e remoções, lê `Account` e `SUSPENSE` uma única
+  vez, lê as transações revisadas/removidas em lote (com `IN` por `entryId`), e grava tudo numa única chamada
+  `transactions.saveAll(...)` (preservando os métodos unitários `arrive`/`revise`/`remove` para chamadores avulsos).
+- `back/src/main/java/dev/financas/ledger/application/transaction/TransactionRepository.java` e
+  `back/src/main/java/dev/financas/ledger/infra/transaction/JdbcTransactionRepository.java` (e
+  `RecordingTransactionRepository.java`): se necessário, método `findByEntryIds(Collection<Long> entryIds)` com `IN`.
+- `back/src/main/java/dev/financas/sources/application/record/SourceRecordRepository.java` e
+  `back/src/main/java/dev/financas/sources/infra/record/JdbcSourceRecordRepository.java`: método em lote `saveAll(...)`
+  que busca os registros existentes por chave/digest em lote (em vez de um `SELECT * FROM source_record WHERE ...` por
+  registro).
+- `back/src/main/java/dev/financas/sources/application/sync/SyncApplier.java`:
+  - usar a gravação em lote de fatos e de registros de origem em `reconcileAccount`;
+  - evitar reler `Connection` / `source_account` e `findNameCandidates` repetidas vezes no mesmo `applyInChangeSet`.
+
+### Comportamentos
+- Todos os testes de sincronização (`UndoAfterSyncFlowTest`, `ScaleFlowTest`, `ScaleManyFlowTest` e demais `*Sync*Test`)
+  continuam verdes.
+- `POST /api/connections/{id}/sync` não faz mais N+1 de `JdbcTransactionRepository.load`, `JdbcAccountRepository.findById`,
+  `JdbcAccountRepository.findSystem` nem `JdbcSourceRecordRepository.save`.
+
+### Decidido
+- A ordem determinística das transações criadas (`Comparator.comparing(SourceTransaction::date).thenComparing(SourceTransaction::externalId)`)
+  e o vínculo de cada `SourceRecord` ao `entryId` gerado continuam idênticos.
+- A contagem no `Tally` e o resumo da alteração `SYNC` não mudam.
+
+### Parar se
+- A busca em lote de `source_record` precisar de índice novo que o sensor do plano reprove sem migração prevista — nesse
+  caso, criar a migração Flyway nova em `back/src/main/resources/db/cofre` com o índice (como previsto no ADR-0052) ou
+  parar se houver dúvida de modelagem.
+
+### Pronto quando
+- `cd back && mvn -B test -Dskip.installnodenpm -Dskip.npm` verde.
+- No `back/target/sensores/resumo.md`, `POST /api/connections/{id}/sync` sai com zero achados (PR cola antes/depois e o
+  tempo dos `*FlowTest`).
+- `node tools/verificar.mjs` verde.
+
+### Handoff
+
+## 5. Zerar as rotas e eventos restantes
+
+**Revisar:** não — limpeza interna das releituras e N+1 restantes; nenhum comportamento visível muda.
+
+### Objetivo
+Zerar todos os achados remanescentes da seção "Comando repetido" do `back/target/sensores/resumo.md` nas demais rotas de
+gravação, nas rotas de leitura com releitura residual e nos eventos em segundo plano (`eventos-pedidos`, `eventos-cnpj`).
+
+### Onde mexe
+- Casos de uso de gravação que ainda aparecerem no relatório após as etapas 1 a 4 (conferir no `resumo.md` real ao
+  começar a etapa): `POST /api/transactions/{id}/correction`, `POST /api/review/{id}` (e `/edit`), `POST /api/payees`
+  (e `/merge`, `/standardize`, `/separate`, `PUT /api/payees/{id}`), `POST /api/rules` (e `PUT`, `DELETE`, `/order`,
+  `/move`), `POST /api/transactions/{id}/split-bill`, `/join`, `/separate`, `/classify`, `/split`, `PATCH /api/transactions/{id}`,
+  `POST /api/accounts/{id}/anchors`, `/close`, `/move`, `PATCH /api/accounts/{id}`.
+- Eventos e busca de pedidos: `eventos-pedidos`, `POST /api/orders/{transactionId}/search` e `eventos-cnpj`
+  (`JdbcOrderSearchRepository.findByTransactionId` / `findFoundByMessageId` e ouvintes de evento).
+- Rotas de leitura com releitura residual: `GET /api/payees`, `GET /api/receivables`, `GET /api/net-worth`,
+  `GET /api/review`, `GET /api/overview`, `GET /api/rules`, `GET /api/history`, `GET /api/month/{period}`,
+  `GET /api/accounts`, `GET /api/connections`, `GET /api/recurring`, `GET /api/health` (ler uma vez e passar adiante,
+  sem redesenhar o modelo de leitura de Favorecidos da #574).
+
+### Comportamentos
+- Todos os testes existentes continuam verdes, sem mudança de resposta da API nem de comportamento visível.
+- A seção "Comando repetido" do `back/target/sensores/resumo.md` sai **completamente vazia** ("Nenhum achado") ao rodar a
+  suíte inteira de testes do back.
+
+### Decidido
+- Corrigir na origem ("leia uma vez e passe adiante" ou "uma consulta só, com `IN` ou junção"), nunca adicionando cache
+  global entre requisições nem lista de exceções no sensor.
+- `GET /api/payees` só elimina releituras/N+1 dentro da implementação atual; o modelo de leitura dedicado continua na
+  #574.
+
+### Parar se
+- Algum achado restante exigir mudança de comportamento visível, quebra de contrato da API ou redesenho estrutural (como
+  o modelo de leitura da #574).
+- Algum laço legítimo de paginação em lotes (com mais de 500 registros reais em teste) for acusado como N+1 pelo
+  `RepeatedStatementSensor` sem jeito limpo de distinguir sem exceção arbitrária.
+
+### Pronto quando
+- `cd back && mvn -B test -Dskip.installnodenpm -Dskip.npm` verde.
+- `back/target/sensores/resumo.md` tem **zero achados** na seção "Comando repetido" (e continua zerado nas outras três).
+- O PR cola o `resumo.md` e o tempo dos `*FlowTest` antes e depois.
+- `node tools/verificar.mjs` verde.
+
+### Handoff
+
+## 6. Sensor de comando repetido em falha e orçamento das gravações na escala
+
+**Revisar:** não — ativa o último sensor do ADR-0052 em `FAIL` e fixa os orçamentos das gravações quentes na escala.
+
+### Objetivo
+Passar `SensorMode.REPEATED` para `FAIL` (sem lista de exceções), incluir as gravações quentes no fluxo de escala com
+orçamento fixo de comandos, e atualizar a documentação e o resumo do CI para refletir que todos os sensores do banco
+reprovam o build.
+
+### Onde mexe
+- `back/src/test/java/dev/financas/boot/support/sensors/SensorMode.java`: mudar `REPEATED` de `WARN` para `FAIL` e
+  atualizar o Javadoc.
+- `back/src/test/java/dev/financas/boot/web/scale/ScaleFlowTest.java`:
+  - atualizar `BUDGET` de `POST /api/review/{id}` (e de qualquer outra rota cujo número caiu nas etapas 1 a 5);
+  - acrescentar as gravações quentes ao fluxo de escala com orçamento fixo de comandos e linhas iguais com muito
+    histórico: `POST /api/transactions/{id}/correction`, `POST /api/history/{id}/undo` e `POST /api/rules` (além de
+    `POST /api/review/{id}`, que já está lá).
+- `docs/adr/0052-sensores-do-acesso-ao-banco.md`: anotar no Status e no item 3 que a #565 passou o sensor de comando
+  repetido para falha (todos os sensores em falha, sem exceções).
+- `docs/desenvolvimento.md`, seção "Sensores do banco": atualizar o modo do sensor de comando repetido e a lista de rotas
+  do fluxo de escala.
+- `.github/workflows/ci.yml`: atualizar o texto do passo "Sensores do banco" se ainda disser que algum sensor só avisa.
+
+### Comportamentos
+- Com `SensorMode.REPEATED = FAIL`, qualquer releitura ou N+1 numa requisição HTTP ou execução em segundo plano reprova o
+  teste que a gerou e o CI.
+- `RepeatedStatementSensorTest` continua provando que o sensor detecta releitura, N+1 e `IN` repetido.
+- `ScaleFlowTest` e `ScaleManyFlowTest` passam com os orçamentos estáveis em duas execuções seguidas, incluindo as
+  gravações quentes.
+
+### Decidido
+- **Sem lista de exceções** para o sensor de comando repetido (mesma regra da #558).
+- Orçamento fixo de comandos para as gravações quentes no fluxo de escala, com linhas iguais entre pouco e muito
+  histórico (uma consulta a mais reprova mesmo sem crescer).
+- `POST /api/connections/{id}/sync` não precisa entrar em `ScaleFlowTest` se depender do tamanho do histórico sincronizado
+  (por definição, sincronizar 12 meses grava mais transações do que 1 mês); ele já fica protegido pelo sensor de comando
+  repetido em `FAIL`.
+
+### Parar se
+- Alguma gravação quente adicionada ao `ScaleFlowTest` variar de contagem de comandos entre execuções (orçamento instável)
+  ou crescer em linhas com mais histórico fora do período sem motivo legítimo.
+
+### Pronto quando
+- `cd back && mvn -B clean install` verde com todos os sensores em `FAIL` (incluindo `REPEATED`).
+- `back/target/sensores/resumo.md` sai sem nenhum achado em todas as seções; o PR cola o `resumo.md` inteiro e o tempo
+  dos `*FlowTest` antes e depois da entrega inteira.
+- `node tools/verificar.mjs` e `node --test tools/*.test.mjs` verdes.
+
+### Handoff
