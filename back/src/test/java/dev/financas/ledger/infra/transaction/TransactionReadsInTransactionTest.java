@@ -93,19 +93,21 @@ class TransactionReadsInTransactionTest {
 	}
 
 	@Test
-	void theBatchesAreNotKeptSoWhoWalksTheWholeLedgerDoesNotHoldIt() {
+	void onlyTheLastLotIsKeptSoWhoWalksTheWholeLedgerDoesNotHoldIt() {
 		Transaction first = save("-10.00");
-		save("-20.00");
+		Transaction second = save("-20.00");
 
 		List<String> sql = inTransaction.execute(status -> {
 			WorkUnit unit = WorkUnit.open("lotes");
 			try {
 				transactions.findBatch(Long.MIN_VALUE, 1);
-				transactions.findBatch(Long.MIN_VALUE, 1);
-				transactions.findPendingBatch(Long.MIN_VALUE, 1);
+				// o lote de agora fica para a leitura pelo id (o "antes" do histórico)
+				assertThat(transactions.findById(first.id())).contains(first);
+				transactions.findBatch(first.id(), 1);
+				assertThat(transactions.findById(second.id())).contains(second);
+				// o lote seguinte esqueceu o anterior: a transação dele volta ao banco
+				assertThat(transactions.findById(first.id())).contains(first);
 				transactions.findAll();
-				// o lote não enche a leitura por id: a transação dele vem do banco
-				transactions.findById(first.id());
 			}
 			finally {
 				unit.close();
@@ -113,7 +115,8 @@ class TransactionReadsInTransactionTest {
 			return unit.executions().stream().map(WorkUnit.Execution::sql).toList();
 		});
 
-		assertThat(sql).filteredOn(statement -> statement.startsWith(LOAD)).hasSize(5);
+		// os dois lotes, a releitura da que o lote seguinte esqueceu e o livro inteiro
+		assertThat(sql).filteredOn(statement -> statement.startsWith(LOAD)).hasSize(4);
 	}
 
 	private Transaction save(String amount) {

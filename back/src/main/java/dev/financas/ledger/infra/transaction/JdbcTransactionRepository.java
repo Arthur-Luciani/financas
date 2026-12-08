@@ -90,6 +90,13 @@ public class JdbcTransactionRepository implements TransactionRepository {
 	 */
 	private static final String QUERY_KIND = "transaction-query";
 
+	/**
+	 * O lote de quem passa por todas ({@link #findBatch}, {@link #findPendingBatch}): as transações dele ficam para as
+	 * leituras pelo id (o "antes" do histórico, a gravação do lote), e o lote seguinte esquece as do anterior, para que
+	 * quem passa pelo livro inteiro numa transação do banco não o segure todo (#565, etapa 6).
+	 */
+	private static final String LOT_KIND = "transaction-lot";
+
 	private final JdbcClient jdbc;
 
 	private final TransactionReads reads;
@@ -209,26 +216,40 @@ public class JdbcTransactionRepository implements TransactionRepository {
 
 	@Override
 	public List<Transaction> findAll() {
-		// lotes e o livro inteiro não ficam na transação do banco: quem passa por todas não guarda o livro (#565)
+		// o livro inteiro não fica na transação do banco (#565)
 		return load("1 = 1", spec -> spec);
+	}
+
+	/** O lote que acabou de vir do banco fica para as leituras pelo id, no lugar do anterior ({@link #LOT_KIND}). */
+	private List<Transaction> lot(List<Transaction> loaded) {
+		List<ById> previous = reads.read(LOT_KIND, LOT_KIND, List::<ById>of);
+		reads.wrote(KIND, previous);
+		reads.wrote(LOT_KIND);
+		Map<ById, Transaction> byId = new LinkedHashMap<>();
+		loaded.forEach(tx -> byId.put(new ById(tx.id()), tx));
+		List<ById> ids = List.copyOf(byId.keySet());
+		reads.read(LOT_KIND, LOT_KIND, () -> ids);
+		reads.readAll(KIND, ids, missing -> byId);
+		return loaded;
 	}
 
 	@Override
 	public List<Transaction> findBatch(long afterId, int limit) {
-		return byId(load("t.id IN (SELECT b.id FROM ledger_transaction b WHERE b.id > :after ORDER BY b.id LIMIT :limit)",
-				spec -> spec.param("after", afterId).param("limit", limit)));
+		return lot(byId(load(
+				"t.id IN (SELECT b.id FROM ledger_transaction b WHERE b.id > :after ORDER BY b.id LIMIT :limit)",
+				spec -> spec.param("after", afterId).param("limit", limit))));
 	}
 
 	@Override
 	public List<Transaction> findPendingBatch(long afterId, int limit) {
 		// parte da conta "A classificar" (cadastro) para os lançamentos dela, pelo índice da conta
-		return byId(load("""
+		return lot(byId(load("""
 				t.id IN (SELECT DISTINCT x.transaction_id FROM account a CROSS JOIN entry x ON x.account_id = a.id
 				    WHERE a.system_code = :suspense AND x.transaction_id > :after
 				    ORDER BY x.transaction_id LIMIT :limit)""",
 				spec -> spec.param("suspense", SystemAccount.SUSPENSE.name())
 					.param("after", afterId)
-					.param("limit", limit)));
+					.param("limit", limit))));
 	}
 
 	/** Procuras por consulta: três parâmetros cada, abaixo do teto do SQLite. */
