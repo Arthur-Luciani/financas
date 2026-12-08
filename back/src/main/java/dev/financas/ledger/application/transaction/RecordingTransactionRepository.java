@@ -2,6 +2,7 @@ package dev.financas.ledger.application.transaction;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Component;
 
 import dev.financas.history.application.ChangeRecorder;
 import dev.financas.history.application.DomainEventPublisher;
+import dev.financas.history.domain.AggregateChange;
 import dev.financas.history.domain.AggregateKey;
 import dev.financas.ledger.application.LedgerAggregates;
 import dev.financas.ledger.domain.balance.BalanceMode;
@@ -24,9 +26,10 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * O repositório de transações que os casos de uso recebem: grava pelo de verdade e anota no
- * histórico o antes e o depois de cada transação envolvida (ADR-0010, ADR-0016). O antes e o
- * depois são relidos do banco, nunca tirados do objeto em memória, para o desfazer comparar
- * estados lidos do mesmo jeito. Depois de gravar, publica os eventos das transações que chegaram (ADR-0045); as
+ * histórico o antes e o depois de cada transação envolvida (ADR-0010, ADR-0016). O primeiro antes de cada
+ * transação na alteração e o depois são lidos do banco, nunca tirados do objeto que o chamador passou, para o desfazer
+ * comparar estados lidos do mesmo jeito: o antes numa leitura só para a gravação inteira, o depois da releitura que o
+ * delegate faz ao gravar. O antes de uma transação que já mudou na alteração aberta vem dela, sem reler (#565). Depois de gravar, publica os eventos das transações que chegaram (ADR-0045); as
  * devolvidas vêm sem eles.
  */
 @Primary
@@ -51,14 +54,14 @@ public class RecordingTransactionRepository implements TransactionRepository {
 		Set<Long> involved = new LinkedHashSet<>();
 		transactions.stream().map(Transaction::id).filter(Objects::nonNull).forEach(involved::add);
 		involved.addAll(deletedIds);
-		Map<Long, Transaction> before = new LinkedHashMap<>();
-		for (long id : involved) {
-			before.put(id, delegate.findById(id).orElse(null));
-		}
+		Map<Long, Transaction> before = before(involved);
 		List<Transaction> saved = delegate.saveAll(transactions, deletedIds);
+		// o depois é o que o delegate releu do banco ao gravar; as apagadas ficam sem depois
+		Map<Long, Transaction> after = new LinkedHashMap<>();
+		saved.forEach(tx -> after.put(tx.id(), tx));
 		saved.forEach(tx -> involved.add(tx.id()));
 		for (long id : involved) {
-			recorder.changed(key(id), before.get(id), delegate.findById(id).orElse(null));
+			recorder.changed(key(id), before.get(id), after.get(id));
 		}
 		// o delegate devolve na ordem em que recebeu
 		for (int i = 0; i < transactions.size(); i++) {
@@ -67,9 +70,31 @@ public class RecordingTransactionRepository implements TransactionRepository {
 		return saved;
 	}
 
+	/**
+	 * O antes de cada transação envolvida: o que a alteração aberta já tem (o último depois anotado) ou, para as que
+	 * ainda não mudaram nela, uma leitura só do banco (#565). O primeiro antes sempre vem do banco (ADR-0016).
+	 */
+	private Map<Long, Transaction> before(Set<Long> involved) {
+		Map<Long, Transaction> before = new LinkedHashMap<>();
+		List<Long> unknown = new ArrayList<>();
+		for (long id : involved) {
+			Optional<AggregateChange> open = recorder.openChange(key(id));
+			if (open.isPresent()) {
+				before.put(id, (Transaction) open.get().after());
+			}
+			else {
+				unknown.add(id);
+			}
+		}
+		if (!unknown.isEmpty()) {
+			delegate.findByIds(unknown).forEach(tx -> before.put(tx.id(), tx));
+		}
+		return before;
+	}
+
 	@Override
 	public Transaction saveOpeningBalance(long accountId, Transaction opening) {
-		Transaction before = opening.id() == null ? null : delegate.findById(opening.id()).orElse(null);
+		Transaction before = opening.id() == null ? null : before(Set.of(opening.id())).get(opening.id());
 		Transaction saved = delegate.saveOpeningBalance(accountId, opening);
 		recorder.changed(key(saved.id()), before, saved);
 		return saved;

@@ -101,6 +101,66 @@ agregados numa alteração.
 
 ### Handoff
 
+**Feito.**
+- `OpenChangeSet.changeOf(key)` e `ChangeRecorder.openChange(key)`: a mudança já anotada de um agregado na alteração
+  aberta (primeiro antes, último depois), vazia se ele ainda não mudou nela ou voltou ao que era. Testes novos no
+  `OpenChangeSetTest` (ainda não está, está, apagado, voltou ao que era, gravou sem mudar).
+- Os cinco `Recording*` (transação, conta, favorecido, regra, marca de revisão) tomam o antes do `ChangeRecorder`
+  quando o agregado já mudou na alteração; senão, do banco. O `RecordingTransactionRepository.saveAll` lê os antes que
+  faltam num `findByIds` só e tira o depois do retorno do `delegate.saveAll` (que já relê do banco), sem o segundo laço
+  de `findById`.
+- `JdbcTransactionRepository.saveAll`: o dono dos lançamentos (`requireNoEntryFromOutside`), os lançamentos que saíram
+  (`removeEntriesThatLeft`) e a releitura final são uma consulta com `IN` cada (em pedaços de 400), na ordem de
+  `kept`; os `DELETE` também em lote. O `exists` de cabeçalho e lançamento sumiu: com id, o `UPDATE` vai primeiro e
+  só se insere se ele não achou a linha. O mesmo `UPDATE` primeiro tirou o `exists` do `save` das contas, favorecidos e
+  regras.
+- Teste novo `JdbcTransactionRepositoryTest.savingManyTransactionsReadsEachThingOnceForTheWholeSave`: um `saveAll`
+  com junção, duas classificações, uma recriação e uma exclusão, sob uma `WorkUnit`, sem achado do
+  `RepeatedStatementSensor` e sem `SELECT count(*)`. Para isso, `TestDatabase.observedCopyIn` (o banco-modelo com o
+  `JdbcObserver`).
+- Teste novo `RecordingTransactionRepositoryTest` (sem Spring, com o `JdbcObserver`): a segunda gravação da mesma
+  transação numa alteração não relê o antes (só a releitura do delegate), o primeiro antes de várias transações vem
+  numa leitura só, e o registro fica com o primeiro antes (do banco) e o último depois. Reprova o
+  `RecordingTransactionRepository` antigo (3 leituras em vez de 1; 5 em vez de 2).
+- ADR-0016: o Status e o Contexto dizem que o "relido do banco" vale para o primeiro antes de cada agregado no lote.
+
+**Medido** (`mvn -B test -Dskip.installnodenpm -Dskip.npm`, `back/target/sensores/resumo.md`):
+
+| | antes (`1b0b5c7`) | depois |
+|---|---|---|
+| Achados de comando repetido | 779 | 740 |
+| `JdbcTransactionRepository.exists` | 40 | 0 |
+| `JdbcAccountRepository` / `JdbcPayeeRepository` / `JdbcRuleRepository.exists` | 4 / 4 / 5 | 0 / 0 / 0 |
+| `JdbcTransactionRepository.requireNoEntryFromOutside` | 23 | 15 |
+| `JdbcTransactionRepository.removeEntriesThatLeft` | 21 | 18 |
+| Tempo dos `*FlowTest` (soma do Surefire) | 152,4 s | 144,9 s |
+
+**Pegadinhas.**
+- Os achados que sobram de `requireNoEntryFromOutside` e `removeEntriesThatLeft` são todos de **várias chamadas** de
+  `saveAll` na mesma requisição (uma transação por chamada): o `Reclassifier.save` em laço (etapa 2), o desfazer
+  (etapa 3), a sincronização (etapa 4) e o resto (etapa 5). Dentro de um `saveAll`, cada leitura já é uma só (o teste
+  novo prova). Somem quando o chamador grava em lote.
+- O sensor normaliza `IN (?…)`: duas consultas com `IN` na mesma requisição contam como N+1 mesmo com listas
+  diferentes. Por isso o lote tem de vir do chamador.
+- O antes tirado do lote é o último depois que passou por um repositório que anota. Uma escrita que não passa por
+  eles (a cascata de `review_mark` ao apagar a transação, o `releaseIdentifiersFor` do desfazer) não o atualiza. Para o
+  registro não muda nada (o lote guarda o primeiro antes); só o carimbo de favorecido e regra usa esse estado (Javadoc
+  do `ChangeRecorder.openChange`).
+
+**Pendências.**
+- Os laços de `saveAll` uma transação por vez nos chamadores → etapas 2 a 5 deste plano.
+- `JdbcRuleRepository.existsWithPayee` em N+1 no desfazer (7 vezes) → etapa 3 deste plano.
+- O `findById` depois do `save` em conta, favorecido e regra (o depois relido) continua um por gravação; vira N+1
+  quando o chamador grava vários em laço → etapa 5 deste plano (onde o relatório apontar).
+
+**Code review** (`/code-review` sobre `origin/entrega/565-comando-repetido...HEAD`): quatro notas, nenhum defeito.
+O antes em memória que fica velho numa escrita fora dos repositórios → resolvida aqui (documentado no
+`ChangeRecorder.openChange`; não muda o registro); ADR-0016 dizendo "relidos do banco" → resolvida aqui; o Javadoc do
+`RecordingTransactionRepository` → resolvida aqui; a ordem do import no `TestDatabase` → resolvida aqui.
+
+**Parecer do `conferir-contrato`** (`f7752e8`, reprovado): faltava o teste de que o `RecordingTransactionRepository`
+não relê o antes que a alteração já tem → resolvida aqui (`RecordingTransactionRepositoryTest`).
+
 ## 2. Fechamento da alteração sem remontar classificador nem reler lotes
 
 **Revisar:** não — refatoração interna do fechamento da alteração e do `Reclassifier`; nenhum comportamento visível muda.

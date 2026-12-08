@@ -82,16 +82,16 @@ public class JdbcPayeeRepository implements PayeeRepository {
 	@Override
 	public Payee save(Payee payee) {
 		long id;
-		if (payee.id() != null && exists(payee.id())) {
+		// com id, o UPDATE primeiro: sem uma leitura para saber se o favorecido existe (#565)
+		if (payee.id() != null && jdbc.sql("""
+				UPDATE payee SET nickname = :nickname, created_at = :createdAt, updated_at = :updatedAt
+				WHERE id = :id""")
+			.param("id", payee.id())
+			.param("nickname", payee.nickname())
+			.param("createdAt", StampColumns.createdAt(payee.stamp()))
+			.param("updatedAt", StampColumns.updatedAt(payee.stamp()))
+			.update() > 0) {
 			id = payee.id();
-			jdbc.sql("""
-					UPDATE payee SET nickname = :nickname, created_at = :createdAt, updated_at = :updatedAt
-					WHERE id = :id""")
-				.param("id", id)
-				.param("nickname", payee.nickname())
-				.param("createdAt", StampColumns.createdAt(payee.stamp()))
-				.param("updatedAt", StampColumns.updatedAt(payee.stamp()))
-				.update();
 			jdbc.sql("DELETE FROM payee_identifier WHERE payee_id = :id").param("id", id).update();
 		}
 		else {
@@ -134,10 +134,6 @@ public class JdbcPayeeRepository implements PayeeRepository {
 				.param("payee", payee.id())
 				.update();
 		}
-	}
-
-	private boolean exists(long id) {
-		return jdbc.sql("SELECT count(*) FROM payee WHERE id = :id").param("id", id).query(Integer.class).single() > 0;
 	}
 
 	private List<Payee> load(String where, Map<String, ?> params) {

@@ -3,6 +3,7 @@ package dev.financas.history.domain;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Uma alteração em andamento (ADR-0010): as mudanças anotadas até agora. Imutável; cada anotação
@@ -55,6 +56,15 @@ public record OpenChangeSet(ChangeCause cause, String summary, Long undoes, List
 	/** Marca esta alteração como o desfazer de {@code changeSetId}. */
 	public OpenChangeSet undoing(long changeSetId) {
 		return new OpenChangeSet(cause, summary, changeSetId, changes);
+	}
+
+	/**
+	 * A mudança anotada do agregado {@code key}: o primeiro antes e o último depois (nulo se foi apagado). Vazia se ele
+	 * ainda não mudou nesta alteração, ou se voltou ao que era (aí o antes, se preciso, vem de novo do banco).
+	 */
+	public Optional<AggregateChange> changeOf(AggregateKey key) {
+		int index = indexOf(key);
+		return index < 0 ? Optional.empty() : Optional.of(changes.get(index));
 	}
 
 	public boolean isEmpty() {

@@ -15,6 +15,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import dev.financas.boot.support.TestDatabase;
+import dev.financas.boot.support.sensors.RepeatedStatementSensor;
+import dev.financas.boot.support.sensors.WorkUnit;
 import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.account.AccountClass;
 import dev.financas.ledger.domain.account.AccountType;
@@ -52,7 +54,7 @@ class JdbcTransactionRepositoryTest {
 
 	@BeforeEach
 	void setUp() {
-		jdbc = TestDatabase.copyIn(dir);
+		jdbc = TestDatabase.observedCopyIn(dir);
 		JdbcAccountRepository accounts = new JdbcAccountRepository(jdbc, TestDatabase.JSON);
 		transactions = new JdbcTransactionRepository(jdbc);
 		suspense = accounts.findSystem(SystemAccount.SUSPENSE);
@@ -113,6 +115,34 @@ class JdbcTransactionRepositoryTest {
 		assertThat(second.facts()).extracting(Entry::id).containsExactly(inFactId);
 		assertThat(first.facts()).extracting(Entry::id).containsExactly(out.facts().getFirst().id());
 		assertThat(first.id()).isEqualTo(out.id());
+	}
+
+	@Test
+	void savingManyTransactionsReadsEachThingOnceForTheWholeSave() {
+		Transaction out = save(checking, "-500.00", DAY);
+		Transaction in = save(savings, "500.00", DAY.plusDays(1));
+		Transaction other = save(checking, "-87.40", DAY);
+		Transaction another = save(checking, "-12.00", DAY);
+		Transaction gone = save(savings, "30.00", DAY);
+		transactions.delete(gone.id());
+
+		List<Transaction> saved;
+		WorkUnit unit = WorkUnit.open("saveAll");
+		try {
+			saved = transactions.saveAll(List.of(out.join(in, MANUAL), other.classify(market, MANUAL),
+					another.classify(market, MANUAL), gone), List.of(in.id()));
+		}
+		finally {
+			unit.close();
+		}
+
+		assertThat(RepeatedStatementSensor.findings(unit)).isEmpty();
+		assertThat(unit.executions()).extracting(WorkUnit.Execution::sql)
+			.noneMatch(sql -> sql.startsWith("SELECT count(*)"));
+		assertThat(saved).extracting(Transaction::id).containsExactly(out.id(), other.id(), another.id(), gone.id());
+		assertThat(saved.get(1).counters()).extracting(entry -> entry.account().id()).containsExactly(market.id());
+		assertThat(transactions.findById(gone.id())).contains(saved.get(3));
+		assertThat(transactions.findById(in.id())).isEmpty();
 	}
 
 	@Test

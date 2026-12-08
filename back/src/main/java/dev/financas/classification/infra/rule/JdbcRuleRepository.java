@@ -210,8 +210,8 @@ public class JdbcRuleRepository implements RuleRepository {
 
 	@Override
 	public Rule save(Rule rule) {
-		if (rule.id() != null && exists(rule.id())) {
-			params(jdbc.sql("""
+		// com id, o UPDATE primeiro: sem uma leitura para saber se a regra existe (#565)
+		if (rule.id() != null && params(jdbc.sql("""
 					UPDATE rule SET priority = :priority, enabled = :enabled, payee_id = :payeeId,
 					    counterparty_op = :counterpartyOp, counterparty_text = :counterpartyText,
 					    description_op = :descriptionOp, description_text = :descriptionText, channels = :channels,
@@ -219,7 +219,7 @@ public class JdbcRuleRepository implements RuleRepository {
 					    day_max = :dayMax, account_id = :accountId, document = :document, title = :title,
 					    counter_account_id = :counterAccountId, extraordinary = :extraordinary,
 					    created_at = :createdAt, updated_at = :updatedAt
-					WHERE id = :id"""), rule).update();
+					WHERE id = :id"""), rule).update() > 0) {
 			return findById(rule.id()).orElseThrow();
 		}
 		KeyHolder key = new GeneratedKeyHolder();
@@ -233,10 +233,6 @@ public class JdbcRuleRepository implements RuleRepository {
 	@Override
 	public void delete(long id) {
 		jdbc.sql("DELETE FROM rule WHERE id = :id").param("id", id).update();
-	}
-
-	private boolean exists(long id) {
-		return jdbc.sql("SELECT count(*) FROM rule WHERE id = :id").param("id", id).query(Integer.class).single() > 0;
 	}
 
 	private static StatementSpec params(StatementSpec spec, Rule rule) {

@@ -15,6 +15,7 @@ import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.history.application.ChangeRecorder;
 import dev.financas.history.application.DomainEventPublisher;
+import dev.financas.history.domain.AggregateChange;
 import dev.financas.history.domain.AggregateKey;
 
 /**
@@ -45,7 +46,7 @@ public class RecordingPayeeRepository implements PayeeRepository {
 
 	@Override
 	public Payee save(Payee payee) {
-		Payee before = payee.id() == null ? null : delegate.findById(payee.id()).orElse(null);
+		Payee before = payee.id() == null ? null : before(payee.id());
 		Payee saved = delegate.save(stamped(payee, before));
 		recorder.changed(key(saved.id()), before, saved);
 		events.publishAll(payee, saved.id());
@@ -54,7 +55,7 @@ public class RecordingPayeeRepository implements PayeeRepository {
 
 	@Override
 	public void delete(long id) {
-		Payee before = delegate.findById(id).orElse(null);
+		Payee before = before(id);
 		delegate.delete(id);
 		recorder.changed(key(id), before, null);
 	}
@@ -94,6 +95,15 @@ public class RecordingPayeeRepository implements PayeeRepository {
 			return payee.withStamp(Stamp.createdAt(clock.instant()));
 		}
 		return payee.withStamp(before.decidesTheSameAs(payee) ? before.stamp() : Stamp.changed(before.stamp(), clock.instant()));
+	}
+
+	/**
+	 * O antes: o último depois que a alteração aberta já tem, ou, se ele ainda não mudou nela, o que está no banco (o
+	 * primeiro antes sempre vem do banco, ADR-0016; #565).
+	 */
+	private Payee before(long id) {
+		Optional<AggregateChange> open = recorder.openChange(key(id));
+		return open.isPresent() ? (Payee) open.get().after() : delegate.findById(id).orElse(null);
 	}
 
 	private static AggregateKey key(long id) {

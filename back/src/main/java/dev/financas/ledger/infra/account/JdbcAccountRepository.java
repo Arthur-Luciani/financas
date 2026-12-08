@@ -304,8 +304,8 @@ public class JdbcAccountRepository implements AccountRepository {
 
 	@Override
 	public Account save(Account account) {
-		if (account.id() != null && exists(account.id())) {
-			jdbc.sql("""
+		// com id, o UPDATE primeiro: sem uma leitura para saber se a conta existe (#565)
+		if (account.id() != null && jdbc.sql("""
 					UPDATE account SET name = :name, position = :position, archived = :archived,
 					    opened_on = :openedOn, closed_on = :closedOn, details = :details
 					WHERE id = :id""")
@@ -316,7 +316,7 @@ public class JdbcAccountRepository implements AccountRepository {
 				.param("openedOn", text(account.openedOn()))
 				.param("closedOn", text(account.closedOn()))
 				.param("details", detailsJson(account.details()))
-				.update();
+				.update() > 0) {
 			return findById(account.id()).orElseThrow();
 		}
 		KeyHolder key = new GeneratedKeyHolder();
@@ -344,10 +344,6 @@ public class JdbcAccountRepository implements AccountRepository {
 	@Override
 	public void delete(long id) {
 		jdbc.sql("DELETE FROM account WHERE id = :id").param("id", id).update();
-	}
-
-	private boolean exists(long id) {
-		return jdbc.sql("SELECT count(*) FROM account WHERE id = :id").param("id", id).query(Integer.class).single() > 0;
 	}
 
 	private Account map(ResultSet rs) throws SQLException {
