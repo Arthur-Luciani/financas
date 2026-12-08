@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 565,
-  "estado": "parada",
+  "estado": "disparada",
   "etapa": 7,
-  "desde": "2026-12-08T21:47:45.180Z",
+  "desde": "2026-12-08T23:52:03.175Z",
   "tentativas": 0,
   "entrega": "entrega/565-comando-repetido",
   "pr": null,
@@ -32,7 +32,7 @@
     "porque": "O sensor chama de N+1 o mesmo SQL com parâmetros diferentes entre duas gravações da tabela, venha de onde vier. Medido na branch (mvn install do back, 1547 testes verdes): total 209 → 146; nas rotas de gravação, as linhas dos repositórios da etapa caíram de 136 para 71. Das 66 combinações que sobram, 44 envolvem o classificador (Reclassifier.classifierFor), montado de novo para outras transações depois de uma gravação do cadastro (as 8 linhas das candidatas que a parada 2 da etapa 6 mandou para cá são desse tipo), ou lendo conta, favorecido ou regra diferente da que o caso de uso leu (ex.: PATCH /api/accounts/{id} lê a conta 8 e o classificador a 6; POST /api/transactions lê a conta de origem e a de destino uma a uma). As outras 22 são laços nos casos de uso (desfazer: Tracked*.restore um por um; padronizar e juntar favorecidos; reordenar e mover regras; contas mãe e filha), que se corrigem no código. Ler a tabela inteira (o plano de contas) quebra o ADR-0052, item 6, e zerar sem mudar o sensor pede que cada requisição saiba de antemão tudo o que vai ler de cada tipo, mexendo em dezenas de casos de uso e no Reclassifier: é desenho que o contrato não cobre. Recomendo A: é a mesma família da emenda da etapa 6 (o sensor medindo o que a peça promete: nenhuma chave relida na transação), sem lista de exceções, e o laço, que é o N+1 de verdade, continua reprovando; os 22 laços eu corrijo nesta etapa.",
     "texto": "Com favorecidos, regras, contas, empresas e âncoras já lidos pela peça, o que sobra nas rotas da etapa 7 é N+1 entre camadas: o caso de uso, o \"antes\" do histórico e o classificador (o do caso de uso e o do fechamento) leem cada um chaves diferentes do mesmo tipo, e a peça só evita reler a mesma chave. Mudo a regra do sensor para que o N+1 só conte quando as leituras saem do mesmo ponto do código (um laço), com a releitura contando sempre?"
   },
-  "resposta": null,
+  "resposta": "A",
   "anterior": null,
   "artefatos": [],
   "provaDoDebrief": null,
@@ -329,6 +329,13 @@
       "de": "executando",
       "para": "parada",
       "evento": "parei",
+      "nota": "etapa 7"
+    },
+    {
+      "em": "2026-12-08T23:52:03.175Z",
+      "de": "parada",
+      "para": "disparada",
+      "evento": "seguir",
       "nota": "etapa 7"
     }
   ]
