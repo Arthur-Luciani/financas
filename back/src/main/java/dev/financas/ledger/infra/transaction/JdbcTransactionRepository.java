@@ -209,26 +209,26 @@ public class JdbcTransactionRepository implements TransactionRepository {
 
 	@Override
 	public List<Transaction> findAll() {
-		return cached(new Query("all"), () -> load("1 = 1", spec -> spec));
+		// lotes e o livro inteiro não ficam na transação do banco: quem passa por todas não guarda o livro (#565)
+		return load("1 = 1", spec -> spec);
 	}
 
 	@Override
 	public List<Transaction> findBatch(long afterId, int limit) {
-		return cached(new Query("batch", afterId, limit), () -> byId(load(
-				"t.id IN (SELECT b.id FROM ledger_transaction b WHERE b.id > :after ORDER BY b.id LIMIT :limit)",
-				spec -> spec.param("after", afterId).param("limit", limit))));
+		return byId(load("t.id IN (SELECT b.id FROM ledger_transaction b WHERE b.id > :after ORDER BY b.id LIMIT :limit)",
+				spec -> spec.param("after", afterId).param("limit", limit)));
 	}
 
 	@Override
 	public List<Transaction> findPendingBatch(long afterId, int limit) {
 		// parte da conta "A classificar" (cadastro) para os lançamentos dela, pelo índice da conta
-		return cached(new Query("pendingBatch", afterId, limit), () -> byId(load("""
+		return byId(load("""
 				t.id IN (SELECT DISTINCT x.transaction_id FROM account a CROSS JOIN entry x ON x.account_id = a.id
 				    WHERE a.system_code = :suspense AND x.transaction_id > :after
 				    ORDER BY x.transaction_id LIMIT :limit)""",
 				spec -> spec.param("suspense", SystemAccount.SUSPENSE.name())
 					.param("after", afterId)
-					.param("limit", limit))));
+					.param("limit", limit)));
 	}
 
 	/** Procuras por consulta: três parâmetros cada, abaixo do teto do SQLite. */

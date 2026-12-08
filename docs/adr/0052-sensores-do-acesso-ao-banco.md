@@ -64,7 +64,9 @@ O comando repetido não exige que a repetição seja em sequência, como o jOOQ:
 depois de `FROM` e `JOIN`). Só a mesma leitura entre duas gravações da tabela dela é achado. É a regra do
 [ADR-0053](0053-leituras-da-transacao-do-banco.md) (o que a transação leu vale até uma gravação do tipo) aplicada ao
 sensor: o "depois" do histórico, relido do banco depois da gravação (ADR-0016), não é repetição do "antes". Continua sem
-lista de exceções.
+lista de exceções. O sensor lê as tabelas pelo texto do SQL: a tabela apagada em cascata (`ON DELETE CASCADE`) e a que
+vem depois de vírgula no `FROM` não recomeçam a contagem, e um achado assim é falso; hoje nenhuma leitura das rotas cai
+nisso.
 
 ### 2. O observador JDBC é nosso, no suporte de teste
 Um proxy do JDK sobre o `DataSource`, a `Connection`, o `Statement`/`PreparedStatement` e o `ResultSet`, ligado só no

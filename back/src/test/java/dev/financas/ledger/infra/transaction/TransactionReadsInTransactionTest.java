@@ -92,6 +92,30 @@ class TransactionReadsInTransactionTest {
 		assertThat(sql).filteredOn(statement -> statement.startsWith(LOAD)).hasSize(1);
 	}
 
+	@Test
+	void theBatchesAreNotKeptSoWhoWalksTheWholeLedgerDoesNotHoldIt() {
+		Transaction first = save("-10.00");
+		save("-20.00");
+
+		List<String> sql = inTransaction.execute(status -> {
+			WorkUnit unit = WorkUnit.open("lotes");
+			try {
+				transactions.findBatch(Long.MIN_VALUE, 1);
+				transactions.findBatch(Long.MIN_VALUE, 1);
+				transactions.findPendingBatch(Long.MIN_VALUE, 1);
+				transactions.findAll();
+				// o lote não enche a leitura por id: a transação dele vem do banco
+				transactions.findById(first.id());
+			}
+			finally {
+				unit.close();
+			}
+			return unit.executions().stream().map(WorkUnit.Execution::sql).toList();
+		});
+
+		assertThat(sql).filteredOn(statement -> statement.startsWith(LOAD)).hasSize(5);
+	}
+
 	private Transaction save(String amount) {
 		Entry fact = Entry.fact(checking, new BigDecimal(amount), DAY, EntryStatus.POSTED, Channel.PIX, "PIX", null);
 		return transactions.save(Transaction.pending(DAY, fact, suspense));

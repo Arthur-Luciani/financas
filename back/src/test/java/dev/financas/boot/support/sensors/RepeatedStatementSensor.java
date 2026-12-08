@@ -44,7 +44,7 @@ public final class RepeatedStatementSensor {
 		bySql.forEach((sql, reads) -> {
 			List<WorkUnit.Execution> executions = reads.repeated();
 			if (!executions.isEmpty()) {
-				boolean sameParameters = executions.stream().map(WorkUnit.Execution::parameters).distinct().count() == 1;
+				boolean sameParameters = !reads.nPlusOne();
 				WorkUnit.Execution repeated = executions.get(1);
 				findings.add(new Finding(NAME, unit.name() + ", " + repeated.site(),
 						(sameParameters ? "releitura" : "N+1") + ": `" + sql + "` " + executions.size() + " vezes",
@@ -66,6 +66,8 @@ public final class RepeatedStatementSensor {
 
 		private List<WorkUnit.Execution> segment = new ArrayList<>();
 
+		private boolean nPlusOne;
+
 		Reads(Set<String> tables) {
 			this.tables = tables;
 		}
@@ -85,9 +87,15 @@ public final class RepeatedStatementSensor {
 			return repeated;
 		}
 
+		/** Algum trecho repetiu com parâmetros diferentes: o N+1 é por trecho, não entre trechos. */
+		boolean nPlusOne() {
+			return nPlusOne;
+		}
+
 		private void close() {
 			if (segment.size() > 1) {
 				repeated.addAll(segment);
+				nPlusOne |= segment.stream().map(WorkUnit.Execution::parameters).distinct().count() > 1;
 			}
 			segment = new ArrayList<>();
 		}

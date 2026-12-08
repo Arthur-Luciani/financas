@@ -121,6 +121,21 @@ class RepeatedStatementSensorTest {
 			.isEqualTo("N+1: `SELECT name FROM item WHERE id = ?` 2 vezes");
 	}
 
+	@Test
+	void twoRereadsOfOtherParametersInSeparateSegmentsAreStillRereads() {
+		List<Finding> findings = findingsOf(db -> {
+			db.sql("SELECT name FROM item WHERE id = ?").param(1).query(String.class).single();
+			db.sql("SELECT name FROM item WHERE id = ?").param(1).query(String.class).single();
+			db.sql("UPDATE item SET name = ? WHERE id = ?").params("c", 1).update();
+			db.sql("SELECT name FROM item WHERE id = ?").param(2).query(String.class).single();
+			db.sql("SELECT name FROM item WHERE id = ?").param(2).query(String.class).single();
+		});
+
+		assertThat(findings).singleElement()
+			.extracting(Finding::what)
+			.isEqualTo("releitura: `SELECT name FROM item WHERE id = ?` 4 vezes");
+	}
+
 	private List<Finding> findingsOf(Consumer<JdbcClient> work) {
 		WorkUnit unit = WorkUnit.open("fixture");
 		try {

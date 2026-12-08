@@ -46,7 +46,8 @@ guarda o que é imutável: as entidades do domínio (CLAUDE.md) e listas imutáv
 quando a gravação sabe quais muda: as transações pelo id são esquecidas só nas gravadas e nas apagadas, e o que depende
 de outras (as consultas, as somas) fica num tipo à parte, esquecido inteiro em toda gravação. As regras candidatas
 (`JdbcCandidateRuleRepository`) são lidas pela peça no tipo `rule`, que o `JdbcRuleRepository`, o único que grava a
-tabela, esquece em toda gravação.
+tabela, esquece em toda gravação. Os lotes de quem passa por todas (`findBatch`, `findPendingBatch`, `findAll`) não
+passam pela peça: guardá-los faria a transação segurar o livro inteiro, e um lote não se lê duas vezes.
 
 ### 4. O antes e o depois do ADR-0016 continuam vindo do banco
 O "antes" de um agregado é o que o banco tinha na **primeira leitura dele na transação**; o "depois", o que o banco
