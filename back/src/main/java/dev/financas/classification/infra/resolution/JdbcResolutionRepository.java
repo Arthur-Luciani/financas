@@ -80,6 +80,54 @@ public class JdbcResolutionRepository implements ResolutionRepository {
 	}
 
 	@Override
+	public Map<Long, PayeeUse> payeeUses(Collection<Long> payeeIds) {
+		// a contagem pelo índice da V22; o nome, o da transação mais recente que o traz
+		Map<Long, PayeeUse> uses = new LinkedHashMap<>();
+		for (List<Long> chunk : Chunks.of(new LinkedHashSet<>(payeeIds))) {
+			jdbc.sql("""
+					SELECT r.payee_id, count(*) AS n, (
+					    SELECT r2.payee_name FROM transaction_resolution r2
+					        CROSS JOIN ledger_transaction t ON t.id = r2.transaction_id
+					    WHERE r2.payee_id = r.payee_id AND r2.payee_name IS NOT NULL
+					    ORDER BY t.date DESC, r2.transaction_id DESC LIMIT 1) AS last_name
+					FROM transaction_resolution r WHERE r.payee_id IN (:ids) GROUP BY r.payee_id""")
+				.param("ids", chunk)
+				.query((rs, i) -> uses.put(rs.getLong("payee_id"), new PayeeUse(rs.getInt("n"), rs.getString("last_name"))))
+				.list();
+		}
+		return uses;
+	}
+
+	@Override
+	public Map<Long, String> lastPayeeNames(Collection<Long> payeeIds) {
+		// o nome da transação mais recente de cada um, numa passada pelas resoluções deles (o índice da V22)
+		Map<Long, String> names = new LinkedHashMap<>();
+		for (List<Long> chunk : Chunks.of(new LinkedHashSet<>(payeeIds))) {
+			jdbc.sql("""
+					SELECT payee_id, payee_name FROM (
+					    SELECT r.payee_id, r.payee_name, row_number() OVER (
+					        PARTITION BY r.payee_id ORDER BY t.date DESC, r.transaction_id DESC) AS n
+					    FROM transaction_resolution r CROSS JOIN ledger_transaction t ON t.id = r.transaction_id
+					    WHERE r.payee_id IN (:ids) AND r.payee_name IS NOT NULL)
+					WHERE n = 1""")
+				.param("ids", chunk)
+				.query((rs, i) -> names.put(rs.getLong("payee_id"), rs.getString("payee_name")))
+				.list();
+		}
+		return names;
+	}
+
+	@Override
+	public List<Long> mostUsedPayees(int limit) {
+		return jdbc.sql("""
+				SELECT payee_id FROM transaction_resolution WHERE payee_id IS NOT NULL
+				GROUP BY payee_id ORDER BY count(*) DESC, payee_id LIMIT :limit""")
+			.param("limit", limit)
+			.query(Long.class)
+			.list();
+	}
+
+	@Override
 	public Map<Long, Resolution> findByTransactions(Collection<Long> transactionIds) {
 		Map<Long, Resolution> found = new LinkedHashMap<>();
 		for (List<Long> chunk : Chunks.of(new LinkedHashSet<>(transactionIds))) {

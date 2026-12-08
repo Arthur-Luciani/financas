@@ -153,6 +153,12 @@ export type PayeeEntry = S['dev.financas.classification.web.payee.PayeeControlle
 /** Uma página de Favorecidos, com as regras de cada um e as regras gerais. */
 export type PayeePage = S['dev.financas.classification.web.payee.PayeeController.PayeePage'];
 
+/** Uma opção do seletor de favorecido (#573): o nome mostrado, o outro nome (com apelido) e quantas transações tem. */
+export type PayeeOption = S['dev.financas.classification.web.payee.PayeeController.PayeeOption'];
+
+/** As opções do seletor de favorecido e quantos favorecidos o cadastro tem. */
+export type PayeeOptions = S['dev.financas.classification.web.payee.PayeeController.PayeeOptions'];
+
 /** Um identificador do favorecido com quantas transações chegaram por ele. */
 export type PayeeIdentifierCount = PayeeEntry['identifiers'][number];
 

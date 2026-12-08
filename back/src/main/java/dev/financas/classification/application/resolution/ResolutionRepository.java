@@ -37,4 +37,23 @@ public interface ResolutionRepository {
 
 	/** O uso de cada regra seguida por alguma transação, pela regra; agregado no banco (#558, etapa 3). */
 	Map<Long, RuleUse> ruleUses();
+
+	/**
+	 * O uso de um favorecido: quantas transações a resolução gravada dá a ele e o nome mostrado na mais recente
+	 * (nulo se nenhuma o tem).
+	 */
+	record PayeeUse(int count, String lastName) {
+	}
+
+	/** O uso destes favorecidos, pelo favorecido (os sem transação ficam de fora); agregado no banco (#573). */
+	Map<Long, PayeeUse> payeeUses(Collection<Long> payeeIds);
+
+	/**
+	 * O nome mostrado na transação mais recente de cada um destes favorecidos, pelo favorecido (os sem nome gravado
+	 * ficam de fora); para a busca do seletor (#573).
+	 */
+	Map<Long, String> lastPayeeNames(Collection<Long> payeeIds);
+
+	/** Os favorecidos com mais transações na resolução gravada, do mais usado ao menos; até {@code limit} (#573). */
+	List<Long> mostUsedPayees(int limit);
 }

@@ -8,6 +8,7 @@ import { outcome } from '../api/testing';
 import { Preview, PreviewChange } from '../api/types';
 import { RuleDraftChange, RuleEditor } from './rule-editor';
 import { RuleForm, emptyForm } from '../shared/rule-form';
+import { flushPayeeRequests } from '../shared/payee-options.testing';
 
 const PREVIEW: Preview = { draftId: 1, changes: [], classified: [], takenFrom: [], shadowedBy: [], manual: [], matchCount: 2 };
 
@@ -257,15 +258,26 @@ describe('app-rule-editor', () => {
     expect(document.activeElement).toBe(el.querySelector('.conds select'));
   });
 
+  it('a frase e o campo mostram o favorecido escolhido pelo id, pedido ao servidor', async () => {
+    const el = create(form({ payeeOp: 'payee', payeeId: 8, payeeText: '', title: 'Jantar' }));
+    await later(0);
+    const ask = http.expectOne((r) => r.url === '/api/payees/options' && r.params.get('ids') === '8');
+    ask.flush({ items: [{ id: 8, name: 'Primor', count: 1, alias: null }], total: 2 });
+    fixture.detectChanges();
+    expect(el.querySelector('app-payee-picker .field b')!.textContent).toBe('Primor');
+    expect(text(el)).toContain('Primor');
+  });
+
   it('o favorecido cadastrado se escolhe na lista com busca, e a frase acompanha', async () => {
     const payees = [
       { id: 7, name: 'Aurora', count: 3, alias: null },
       { id: 8, name: 'Primor', count: 1, alias: null },
     ];
-    const el = create(form({ payeeOp: 'payee', payeeText: '', title: 'Jantar' }), { payees });
+    const el = create(form({ payeeOp: 'payee', payeeText: '', title: 'Jantar' }));
     expect(el.querySelector('select[aria-label="Favorecido cadastrado"]')).toBeNull();
     el.querySelector<HTMLButtonElement>('app-payee-picker .field')!.click();
     fixture.detectChanges();
+    flushPayeeRequests(http, payees);
     await fixture.whenStable();
     fixture.detectChanges();
     [...el.querySelectorAll<HTMLElement>('app-payee-picker .row')].find((r) => r.textContent!.includes('Primor'))!.click();

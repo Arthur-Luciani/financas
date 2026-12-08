@@ -2125,6 +2125,53 @@
         }
       }
     },
+    "/api/payees/options" : {
+      "get" : {
+        "tags" : [ "payee-controller" ],
+        "operationId" : "options",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "name" : "ids",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 10
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.payee.PayeeController.PayeeOptions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/overview" : {
       "get" : {
         "tags" : [ "overview-controller" ],
@@ -6028,6 +6075,46 @@
           }
         },
         "required" : [ "from", "payeeId", "to" ]
+      },
+      "dev.financas.classification.web.payee.PayeeController.PayeeOption" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "alias" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "alias", "count", "id", "name" ]
+      },
+      "dev.financas.classification.web.payee.PayeeController.PayeeOptions" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.classification.web.payee.PayeeController.PayeeOption"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "total" ]
       },
       "dev.financas.insights.domain.overview.Divergence" : {
         "type" : "object",

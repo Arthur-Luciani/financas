@@ -266,6 +266,8 @@ jornada('a cafeteria em O que o Cofre aprendeu: a etiqueta "Regra sugerida" e o 
   const editor = page.locator('.editor').last();
   await editor.waitFor();
   // a cafeteria é cadastrada (sem categoria, para ter o nome do CNPJ): a condição é "é o cadastrado", com o favorecido no seletor
+  // o nome do escolhido vem do servidor pelo id (#573)
+  await editor.locator('.cond', { hasText: 'Favorecido' }).locator('app-payee-picker .field b').waitFor();
   const nome = await editor.locator('.cond', { hasText: 'Favorecido' }).locator('app-payee-picker .field-value').innerText();
   assert.match(nome, /cafeteria gr[aã]o dourado/i, 'o editor abre com o favorecido na condição');
   assert.equal(await editor.locator('.cond', { hasText: 'Valor' }).locator('input').first().inputValue(), '8,50', 'e com a faixa da proposta');

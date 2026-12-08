@@ -44,6 +44,11 @@ public class JdbcPayeeRepository implements PayeeRepository {
 	}
 
 	@Override
+	public int count() {
+		return jdbc.sql("SELECT count(*) FROM payee").query(Integer.class).single();
+	}
+
+	@Override
 	public Optional<Payee> findById(long id) {
 		return load("p.id = :id", Map.of("id", id)).stream().findFirst();
 	}

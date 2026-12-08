@@ -868,6 +868,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/payees/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/overview": {
         parameters: {
             query?: never;
@@ -1931,6 +1947,19 @@ export interface components {
             payeeId: number;
             from: string;
             to: string;
+        };
+        "dev.financas.classification.web.payee.PayeeController.PayeeOption": {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            alias: string | null;
+            /** Format: int32 */
+            count: number;
+        };
+        "dev.financas.classification.web.payee.PayeeController.PayeeOptions": {
+            items: components["schemas"]["dev.financas.classification.web.payee.PayeeController.PayeeOption"][];
+            /** Format: int32 */
+            total: number;
         };
         "dev.financas.insights.domain.overview.Divergence": {
             /** Format: int64 */
@@ -3735,6 +3764,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["dev.financas.history.web.ChangeSetView"][];
+                };
+            };
+        };
+    };
+    options: {
+        parameters: {
+            query?: {
+                q?: string;
+                ids?: number[] | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.classification.web.payee.PayeeController.PayeeOptions"];
                 };
             };
         };

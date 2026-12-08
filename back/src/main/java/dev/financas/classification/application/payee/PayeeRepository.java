@@ -27,6 +27,9 @@ public interface PayeeRepository {
 
 	Optional<Payee> findById(long id);
 
+	/** Quantos favorecidos o cadastro tem. */
+	int count();
+
 	/** Os favorecidos donos de algum destes identificadores (ADR-0052, item 6: limitado pelas chaves). */
 	List<Payee> findOwners(Collection<PayeeIdentifier> identifiers);
 

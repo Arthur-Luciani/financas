@@ -29,6 +29,7 @@ erros no formato `{code, message}`.
 | `GET` · `POST` | `/api/review` · `/api/review/{id}` | O mês na revisão (pendentes e revisadas; `month` é obrigatório) · classificar na revisão |
 | `POST` | `/api/review/{id}/edit` · `/api/review/{id}/edit/preview` | Mudar uma revisada na própria revisão · o que a mudança faz |
 | `GET` `POST` | `/api/payees` | Uma página dos favorecidos (`limit`, `offset`, `q`, `filter` = `ALL`/`WITH_RULE`/`NO_RULE`/`MERGE`, `focus` = a página que tem esse favorecido), cada um com o movimento, a ficha da empresa, as contagens por identificador, as sugestões de juntar e as regras dele; com o total, quantos têm juntar? e as primeiras regras gerais · cadastra |
+| `GET` | `/api/payees/options` | O seletor de favorecido: sem nada, os mais usados (`limit`, até 50); com `q`, os que casam por parte do nome ou do apelido; com `ids` (até 100), esses; cada um com o nome, o outro nome e quantas transações tem, e o total do cadastro |
 | `PUT` | `/api/payees/{id}` | Apelido e a conta do favorecido (a regra dele) |
 | `POST` | `/api/payees/{id}/merge` · `/separate` | Junta · separa um identificador |
 | `POST` | `/api/payees/merge-suggestions/dismissed` | "São diferentes": dispensa a sugestão de juntar pela assinatura |

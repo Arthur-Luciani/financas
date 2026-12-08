@@ -38,7 +38,9 @@
     <span class="hint">↑↓ ↵</span>
   </div>
   <div class="options" #list [attr.id]="listId" role="listbox" aria-label="Favorecidos">
-    @for (r of rows(); track r.key) { @if (r.heading) {
+    @for (r of rows(); track r.key) { @if (r.note) {
+    <div class="none" role="presentation">{{ r.label }}</div>
+    } @else if (r.heading) {
     <div class="heading section-title" role="presentation">{{ r.label }}</div>
     } @else {
     <button

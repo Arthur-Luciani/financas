@@ -20,7 +20,7 @@ import { SidePanel } from './side-panel';
 import { Skeleton } from './skeleton';
 import { UnsavedChoice } from './unsaved-choice';
 import { CategoryPicker } from './category-picker';
-import { PayeeOption, PayeePicker } from './payee-picker';
+import { PayeePicker } from './payee-picker';
 import { RuleList } from './rule-list';
 import { RuleEntry } from '../../api/types';
 import { AccountStore } from '../../ledger/account-store';
@@ -147,12 +147,6 @@ export class ComponentsPage {
   protected readonly popOpen = signal(false);
   /** a categoria escolhida no seletor de exemplo (as categorias são as do livro) */
   protected readonly category = signal<number | null>(null);
-  /** os favorecidos de exemplo do seletor de favorecido */
-  protected readonly demoPayees: PayeeOption[] = [
-    { id: 1, name: 'Ana', count: 12, alias: null },
-    { id: 2, name: 'Bruno', count: 3, alias: 'BRUNO S SILVA' },
-    { id: 3, name: 'Padaria Primor', count: 0, alias: null },
-  ];
   protected readonly payee = signal<number | null>(null);
   /** as regras de exemplo da lista de regras (a ordem em que valem) */
   protected readonly demoRules: RuleEntry[] = [1, 2].map((id) => ({

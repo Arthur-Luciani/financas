@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { ACCOUNTS, MERCADO, counter, fact, outcome, payeePage, transaction } from '../api/testing';
+import { ACCOUNTS, MERCADO, counter, fact, outcome, transaction } from '../api/testing';
 import { Preview, Resolution, Rule, RuleDraft, RuleEntry, RuleSuggestion } from '../api/types';
 import { UndoService } from '../shared/undo';
 import { ToastStore } from '../shared/toast';
@@ -223,7 +223,7 @@ describe('diálogo de regra (tela)', () => {
       else if (/^\/api\/rules\/\d+$/.test(url)) {
         const id = Number(url.split('/').at(-1));
         req.flush((rulesAnswer as { rule: { id: number } }[]).find((r) => r.rule.id === id) ?? null);
-      } else if (url === '/api/payees') req.flush(payeePage());
+      } else if (url === '/api/payees/options') req.flush({ items: [], total: 0 });
     }
   }
 
