@@ -118,6 +118,10 @@ agregados numa alteração.
   com junção, duas classificações, uma recriação e uma exclusão, sob uma `WorkUnit`, sem achado do
   `RepeatedStatementSensor` e sem `SELECT count(*)`. Para isso, `TestDatabase.observedCopyIn` (o banco-modelo com o
   `JdbcObserver`).
+- Teste novo `RecordingTransactionRepositoryTest` (sem Spring, com o `JdbcObserver`): a segunda gravação da mesma
+  transação numa alteração não relê o antes (só a releitura do delegate), o primeiro antes de várias transações vem
+  numa leitura só, e o registro fica com o primeiro antes (do banco) e o último depois. Reprova o
+  `RecordingTransactionRepository` antigo (3 leituras em vez de 1; 5 em vez de 2).
 - ADR-0016: o Status e o Contexto dizem que o "relido do banco" vale para o primeiro antes de cada agregado no lote.
 
 **Medido** (`mvn -B test -Dskip.installnodenpm -Dskip.npm`, `back/target/sensores/resumo.md`):
@@ -153,6 +157,9 @@ agregados numa alteração.
 O antes em memória que fica velho numa escrita fora dos repositórios → resolvida aqui (documentado no
 `ChangeRecorder.openChange`; não muda o registro); ADR-0016 dizendo "relidos do banco" → resolvida aqui; o Javadoc do
 `RecordingTransactionRepository` → resolvida aqui; a ordem do import no `TestDatabase` → resolvida aqui.
+
+**Parecer do `conferir-contrato`** (`f7752e8`, reprovado): faltava o teste de que o `RecordingTransactionRepository`
+não relê o antes que a alteração já tem → resolvida aqui (`RecordingTransactionRepositoryTest`).
 
 ## 2. Fechamento da alteração sem remontar classificador nem reler lotes
 
