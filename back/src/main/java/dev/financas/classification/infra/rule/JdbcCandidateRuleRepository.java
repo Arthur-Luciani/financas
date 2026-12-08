@@ -68,10 +68,6 @@ public class JdbcCandidateRuleRepository implements CandidateRuleRepository {
 		this.reads = reads;
 	}
 
-	/** As regras de um favorecido, no {@link TransactionReads}. */
-	private record OfPayee(long payeeId) {
-	}
-
 	/** As regras sem favorecido que um sujeito admite, no {@link TransactionReads}. */
 	private record OfSubject(Candidates.Subject subject) {
 	}
@@ -79,7 +75,7 @@ public class JdbcCandidateRuleRepository implements CandidateRuleRepository {
 	@Override
 	public List<Rule> findCandidates(Collection<Candidates.Subject> subjects, Collection<Long> payeeIds) {
 		Map<Long, Rule> found = new LinkedHashMap<>();
-		reads.readAll(KIND, payeeIds.stream().map(OfPayee::new).toList(), this::ofPayees)
+		JdbcRuleRepository.rulesOfPayees(jdbc, reads, payeeIds)
 			.values()
 			.forEach(rules -> rules.forEach(rule -> found.put(rule.id(), rule)));
 		reads.readAll(KIND, subjects.stream().map(OfSubject::new).toList(), this::ofSubjects)
@@ -88,22 +84,6 @@ public class JdbcCandidateRuleRepository implements CandidateRuleRepository {
 		List<Rule> rules = new ArrayList<>(found.values());
 		rules.sort(Comparator.comparingInt(Rule::priority).thenComparing(Rule::id));
 		return rules;
-	}
-
-	/** As regras de cada favorecido, numa consulta por pedaço de ids; o favorecido sem regra fica com a lista vazia. */
-	private Map<OfPayee, List<Rule>> ofPayees(List<OfPayee> keys) {
-		Map<OfPayee, List<Rule>> byPayee = new LinkedHashMap<>();
-		keys.forEach(key -> byPayee.put(key, new ArrayList<>()));
-		for (List<Long> chunk : Chunks.of(keys.stream().map(OfPayee::payeeId).toList())) {
-			jdbc.sql("SELECT * FROM rule WHERE payee_id IN (:ids)")
-				.param("ids", chunk)
-				.query((rs, i) -> JdbcRuleRepository.map(rs))
-				.list()
-				.forEach(rule -> byPayee.get(new OfPayee(rule.when().payeeId())).add(rule));
-		}
-		Map<OfPayee, List<Rule>> immutable = new LinkedHashMap<>();
-		byPayee.forEach((key, rules) -> immutable.put(key, List.copyOf(rules)));
-		return immutable;
 	}
 
 	/**
