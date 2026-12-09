@@ -190,6 +190,34 @@ class DomainEventsFlowTest extends FlowTest {
 
 	@Test
 	@Order(5)
+	void aPublicationLeftResubmittedByACrashIsDeliveredOnStartup() throws InterruptedException {
+		String listener = (String) publication("commit").get("listener_id");
+		jdbc.sql("""
+				INSERT INTO event_publication (id, listener_id, event_type, serialized_event, publication_date, status,
+				                               item_failures, last_failure)
+				VALUES (:id, :listener, :type, :json, :at, 'RESUBMITTED', 1, 'ITEM')
+				""")
+			.param("id", UUID.randomUUID().toString())
+			.param("listener", listener)
+			.param("type", TestEvent.class.getName())
+			.param("json", "{\"name\":\"reenvio\",\"value\":11}")
+			.param("at", Instant.now().minusSeconds(60).toString())
+			.update();
+
+		retry.start();
+		assertThat(publication("reenvio").get("status")).isEqualTo("FAILED");
+		jdbc.sql("UPDATE event_publication SET next_retry_at = :past WHERE id = :id")
+			.param("past", Instant.now().minusSeconds(5).toString())
+			.param("id", publication("reenvio").get("id"))
+			.update();
+		retry.fire();
+
+		await(() -> recorder.received().contains(new TestEvent("reenvio", 11)));
+		await(() -> "COMPLETED".equals(publication("reenvio").get("status")));
+	}
+
+	@Test
+	@Order(6)
 	void publishingOutsideATransactionIsRefused() {
 		assertThatThrownBy(() -> publisher.publish(new TestEvent("solto", 3))).isInstanceOf(IllegalStateException.class)
 			.hasMessageStartingWith("Evento publicado fora de uma transação");

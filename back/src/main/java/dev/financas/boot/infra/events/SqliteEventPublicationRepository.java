@@ -243,6 +243,17 @@ class SqliteEventPublicationRepository implements EventPublicationRepository {
 			.list();
 	}
 
+	/**
+	 * Na subida, o que ficou incompleto sem estar {@code FAILED} (o Cofre caiu antes de tratar, no meio ou antes de o
+	 * reenvio terminar) passa a {@code FAILED}, o único estado que o {@code FailedEventPublications} reenvia. Não mexe
+	 * nas contagens nem na hora marcada.
+	 */
+	void markStaleFailed() {
+		jdbc.sql("UPDATE event_publication SET status = :failed WHERE completion_date IS NULL AND status <> :failed")
+			.param("failed", Status.FAILED.name())
+			.update();
+	}
+
 	/** As publicações à espera de reenvio com a hora marcada até {@code now}. */
 	List<RetryState> due(Instant now) {
 		return jdbc.sql(retrySelect() + " WHERE completion_date IS NULL AND next_retry_at IS NOT NULL "
