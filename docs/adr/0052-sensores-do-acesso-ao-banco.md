@@ -10,7 +10,8 @@ modo aviso; a [#558](https://github.com/Arthur-Luciani/financas/issues/558) corr
 reprovar o CI. Item 3 emendado em 2026-11-14, no discovery da #558: a chave passa a ser **por sensor**, a lista de
 exceções fica vazia e a leitura completa vira "lista sem limite" (item 6); o comando repetido nas gravações ficou para a
 [#565](https://github.com/Arthur-Luciani/financas/issues/565). Item 1 emendado na #565 (etapas 6 e 7): a gravação
-recomeça a contagem, e o N+1 é por ponto do código.
+recomeça a contagem, e o N+1 é por ponto do código. Item 3 emendado na #565 (etapa 9): o comando repetido também
+reprova, e todos os sensores estão em falha, sem exceções.
 
 ## Contexto
 O código lê tabelas inteiras para usar uma parte (`findAll()` seguido de filtro em memória ou de `anyMatch`), repete a
@@ -99,6 +100,10 @@ build, e a exceção legítima fica numa lista com o motivo, como as outras regr
 escala; o comando repetido fica em aviso até a #565, porque quase tudo o que ele aponta está no caminho das gravações (o
 "antes" da alteração, o desfazer, a sincronização). A lista de exceções existe e fica **vazia**: nenhuma leitura completa
 é legítima (item 6).
+
+**Emenda (#565):** a #565 tira as releituras e os N+1 das gravações, do desfazer, da sincronização e dos eventos e passa
+o comando repetido para falha, sem lista de exceções: os quatro sensores reprovam o build. As gravações quentes (a
+revisão, a correção e o desfazer) entram no fluxo de escala com orçamento fixo de comandos.
 
 ### 4. A mensagem diz o que fazer
 Cada achado traz onde está (a classe, a rota ou o SQL), o que é e a correção esperada ("um método filtrado no port",

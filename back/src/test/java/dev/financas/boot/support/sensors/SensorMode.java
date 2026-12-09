@@ -18,10 +18,10 @@ public enum SensorMode {
 	public static final SensorMode SCALE = FAIL;
 
 	/**
-	 * Comando repetido: continua em aviso, porque quase todos os achados são das gravações (o "antes" da alteração, o
-	 * desfazer, a sincronização). A #565 os corrige e vira esta chave para {@link #FAIL}.
+	 * Comando repetido: nenhuma releitura nem N+1 numa requisição ou execução em segundo plano, sem exceções (#565, que
+	 * tirou os das gravações, do desfazer, da sincronização e dos eventos).
 	 */
-	public static final SensorMode REPEATED = WARN;
+	public static final SensorMode REPEATED = FAIL;
 
 	/** A chave do sensor de nome dado (o nome da seção do relatório). */
 	public static SensorMode of(String sensor) {

@@ -1009,3 +1009,13 @@ reprovam o build.
 - `node tools/verificar.mjs` e `node --test tools/*.test.mjs` verdes.
 
 ### Handoff
+
+**Por que parou** (a sessão de 2026-12-09). O `POST /api/rules` no fluxo de escala, com a regra do favorecido do
+painel, executa 33 comandos com pouco histórico e 88 com muito, e lê 49 linhas contra 346. As leituras são as mesmas
+nas duas medidas (24 comandos); o que cresce são as gravações da regra nova em cada transação do favorecido (o
+`UPDATE` do cabeçalho, o `INSERT`/`UPDATE` dos lançamentos, a resolução e a linha do histórico, 5 por transação: 2
+transações com pouco histórico, 13 com muito). A regra vale para o histórico inteiro, então crescer é legítimo, como o
+"Decidido" já diz da sincronização; mas o "Decidido" desta etapa pede orçamento fixo e linhas iguais para o
+`POST /api/rules`, e o `ScaleSensor` conta toda gravação como comando. Está na branch: o `REPEATED` em `FAIL`, os
+orçamentos baixados ao medido, a correção e o desfazer no fluxo de escala (24 e 25 comandos, iguais com pouco e muito
+histórico) e as docs; o `POST /api/rules` ficou fora até a decisão.

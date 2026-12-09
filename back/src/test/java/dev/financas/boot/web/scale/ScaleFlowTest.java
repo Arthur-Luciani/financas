@@ -41,7 +41,8 @@ import dev.financas.sources.infra.pluggy.PluggyFixtures;
 /**
  * O fluxo de escala (ADR-0052, sensores de comandos e de linhas por rota), com pouco histórico: só o mês modelo
  * ({@link HistoryGenerator}) chega na primeira sincronização, pelo {@link FakePluggy}. As rotas quentes pedem esse mês,
- * a transação, o favorecido e a pendente dele, e cada uma é medida na sua unidade de trabalho. O
+ * a transação, o favorecido e a pendente dele, e cada uma é medida na sua unidade de trabalho; as gravações quentes
+ * (a revisão da pendente, a correção da transação e o desfazer dessa correção) também (#565). O
  * {@link ScaleManyFlowTest} repete tudo com os onze meses anteriores também, num banco seu; a classe que terminar por
  * último compara as duas medidas ({@link ScaleSensor}).
  *
@@ -67,13 +68,14 @@ class ScaleFlowTest extends FlowTest {
 	 * O orçamento de comandos de cada rota quente (#558): o que ela executa hoje, com as linhas iguais com muito histórico.
 	 * Uma consulta a mais reprova mesmo sem crescer; quem tira uma consulta baixa o número aqui.
 	 */
-	static final Map<String, Long> BUDGET = Map.ofEntries(Map.entry("GET /api/transactions/{id}", 2L),
-			Map.entry("GET /api/transactions/{id}/resolution", 10L), Map.entry("GET /api/rules/suggestions", 15L),
-			Map.entry("GET /api/review", 13L), Map.entry("GET /api/month/{period}", 8L),
-			Map.entry("GET /api/transactions", 2L), Map.entry("GET /api/transactions/search", 6L),
-			Map.entry("GET /api/payees", 19L), Map.entry("GET /api/rules", 4L),
+	static final Map<String, Long> BUDGET = Map.ofEntries(Map.entry("GET /api/transactions/{id}", 1L),
+			Map.entry("GET /api/transactions/{id}/resolution", 9L), Map.entry("GET /api/rules/suggestions", 12L),
+			Map.entry("GET /api/review", 11L), Map.entry("GET /api/month/{period}", 7L),
+			Map.entry("GET /api/transactions", 1L), Map.entry("GET /api/transactions/search", 5L),
+			Map.entry("GET /api/payees", 15L), Map.entry("GET /api/rules", 4L),
 			Map.entry("GET /api/join-suggestions", 2L), Map.entry("GET /api/overview", 5L),
-			Map.entry("POST /api/review/{id}", 51L));
+			Map.entry("POST /api/review/{id}", 24L), Map.entry("POST /api/transactions/{id}/correction", 24L),
+			Map.entry("POST /api/history/{id}/undo", 25L));
 
 	/**
 	 * As rotas cujas linhas lidas crescem com o histórico, cada uma com o motivo (ADR-0052, item 6): o que devolvem é
@@ -166,6 +168,12 @@ class ScaleFlowTest extends FlowTest {
 			measure(measures, seen, "GET /api/overview", () -> api().get("/api/overview"));
 			measure(measures, seen, "POST /api/review/{id}", () -> api()
 				.post(Map.of("scope", "ONLY_THIS", "accountId", category), "/api/review/{id}", toReview));
+			measure(measures, seen, "POST /api/transactions/{id}/correction", () -> api().post(
+					Map.of("scope", "ONLY_THIS", "accountId", category), "/api/transactions/{id}/correction",
+					transaction));
+			long correction = api().get("/api/history?limit=1").ok().get("changeSets").get(0).get("id").asLong();
+			measure(measures, seen, "POST /api/history/{id}/undo",
+					() -> api().post(Map.of(), "/api/history/{id}/undo", correction));
 		}
 		finally {
 			// as unidades voltam para os outros sensores, que o FlowTest chama depois do teste
