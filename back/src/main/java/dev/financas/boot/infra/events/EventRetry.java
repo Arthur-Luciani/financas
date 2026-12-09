@@ -129,7 +129,12 @@ class EventRetry {
 	synchronized void start() {
 		Instant now = clock.instant();
 		// O que o Cofre largou no meio (PUBLISHED, PROCESSING ou RESUBMITTED) vira FAILED: só o FAILED é reenviável.
-		repository.markStaleFailed();
+		try {
+			repository.markStaleFailed();
+		}
+		catch (RuntimeException e) {
+			log.warn("Não foi possível marcar as publicações largadas como falhas: {}", e.toString(), e);
+		}
 		Set<UUID> untouched = new java.util.LinkedHashSet<>();
 		for (RetryState state : repository.incomplete()) {
 			if (state.sourceFailures() == 0 && state.itemFailures() == 0) {
