@@ -3,12 +3,20 @@ package dev.financas.classification.application.payee;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+
+import org.jspecify.annotations.Nullable;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.tally.CounterpartyTally;
 import dev.financas.classification.application.tally.TallyRepository;
 import dev.financas.classification.application.rule.RuleRepository;
@@ -50,14 +58,37 @@ public class EditPayeesUseCase {
 
 	private final TallyRepository tallies;
 
+	private final CompanyNames companyNames;
+
 	public EditPayeesUseCase(PayeeRepository payees, RuleRepository rules, AccountRepository accounts,
-			TransactionRepository transactions, ChangeRecorder recorder, TallyRepository tallies) {
+			TransactionRepository transactions, ChangeRecorder recorder, TallyRepository tallies,
+			CompanyNames companyNames) {
+		this.companyNames = companyNames;
 		this.payees = payees;
 		this.rules = rules;
 		this.accounts = accounts;
 		this.transactions = transactions;
 		this.recorder = recorder;
 		this.tallies = tallies;
+	}
+
+	/**
+	 * O favorecido editado e o que a tela mostra dele: quando o que ele decide mudou e os nomes dos CNPJs dele.
+	 *
+	 * @param updatedAt nulo se nunca mudou
+	 */
+	public record Shown(Recorded<Payee> recorded, @Nullable Instant updatedAt, Map<String, String> companies) {
+	}
+
+	/**
+	 * Faz a edição ({@code edit}, um dos casos de uso desta classe chamado pelo proxy, que entra nesta transação) e lê
+	 * o que a tela mostra do favorecido na mesma transação do banco: as regras e as empresas que o fechamento da
+	 * alteração já leu não se releem (ADR-0053).
+	 */
+	@Transactional
+	public Shown shown(Supplier<Recorded<Payee>> edit) {
+		Recorded<Payee> recorded = edit.get();
+		return new Shown(recorded, updatedAt(recorded.value()), companyNames.of(recorded.value()));
 	}
 
 	/**
@@ -185,8 +216,15 @@ public class EditPayeesUseCase {
 			return;
 		}
 		List<Long> facts = factAccountIdsOf(payee);
+		// as contas das regras numa leitura só (#565, etapa 7), na ordem das regras
+		Map<Long, Account> byId = accounts.findByIds(mine.stream().map(rule -> rule.then().counterAccountId()).toList())
+			.stream()
+			.collect(Collectors.toMap(Account::id, Function.identity()));
 		for (Rule rule : mine) {
-			Account account = accounts.findExisting(rule.then().counterAccountId());
+			Account account = byId.get(rule.then().counterAccountId());
+			if (account == null) {
+				throw new NoSuchElementException("A conta " + rule.then().counterAccountId() + " não existe");
+			}
 			if (!account.isCategory() && facts.contains(account.id())) {
 				throw new IllegalArgumentException("\"" + account.name() + "\" é a conta das transações de " + payee.label()
 						+ ": uma regra do favorecido para ela seria uma transferência para ela mesma");

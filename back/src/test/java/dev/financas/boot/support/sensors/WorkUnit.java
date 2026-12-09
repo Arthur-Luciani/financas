@@ -17,13 +17,18 @@ import org.jspecify.annotations.Nullable;
  */
 public final class WorkUnit implements AutoCloseable {
 
-	/** Um comando executado: o SQL como o driver o recebeu, os parâmetros e onde, no código do Cofre, ele saiu. */
-	public record Execution(String sql, List<@Nullable Object> parameters, String site) {
+	/**
+	 * Um comando executado: o SQL como o driver o recebeu, os parâmetros, onde, no código do Cofre, ele saiu (o site) e
+	 * a pilha do código do Cofre até ali, de dentro para fora (classe, método e linha de cada quadro). Duas execuções
+	 * com a mesma pilha saíram do mesmo ponto do código, como as voltas de um laço.
+	 */
+	public record Execution(String sql, List<@Nullable Object> parameters, String site, List<String> stack) {
 
 		public Execution {
 			Objects.requireNonNull(sql, "sql");
 			parameters = Collections.unmodifiableList(new ArrayList<>(parameters));
 			Objects.requireNonNull(site, "site");
+			stack = List.copyOf(stack);
 		}
 
 		/** O SQL normalizado, para comparar dois comandos ({@link Sql#normalize}). */

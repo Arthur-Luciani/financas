@@ -747,6 +747,9 @@ depois do `save`, o favorecido e as contas relidos pelo classificador e pelo fec
 ### Decidido
 - A peça do ADR-0053, sem cache entre requisições e sem lista de exceções.
 - `GET /api/payees` não muda aqui (etapa 8; o modelo de leitura dedicado é a #574).
+- Decisão da parada (`/seguir A` na issue, 2026-12-08): o N+1 do sensor só conta entre leituras que saem do mesmo
+  ponto do código (a mesma pilha, como num laço); a releitura da mesma chave conta sempre (emenda ao ADR-0052, item 1;
+  nota no ADR-0053). Os laços que sobram nas rotas desta etapa se corrigem no código.
 
 ### Parar se
 - Alguma escrita nessas tabelas acontecer fora do repositório do tipo sem jeito de esquecer o tipo nela.
@@ -758,6 +761,68 @@ depois do `save`, o favorecido e as contas relidos pelo classificador e pelo fec
 - `node tools/verificar.mjs` verde.
 
 ### Handoff
+
+**Feito.**
+- Favorecidos (pelo id e pelo dono do identificador), regras (pelo id e por favorecido, a mesma chave das candidatas),
+  contas pelo id, empresas pelo CNPJ e âncoras por conta pela peça do ADR-0053, cada repositório esquecendo o seu tipo
+  em toda gravação; o classificador lê as regras citadas numa consulta (`JdbcPayeeRepository`, `JdbcRuleRepository`,
+  `JdbcCandidateRuleRepository`, `JdbcAccountRepository`, `JdbcCompanyEntryRepository`,
+  `JdbcBalanceAssertionRepository`, `Reclassifier`).
+- O sensor de comando repetido (resposta A da parada): cada execução guarda a pilha do código do Cofre
+  (`WorkUnit.Execution.stack`, o `JdbcObserver`), e o N+1 é por pilha; a releitura, como antes. Emenda no ADR-0052
+  (item 1 e Status), nota no ADR-0053, `docs/desenvolvimento.md`.
+- Os laços que sobravam: a junção de favorecidos confere as contas das regras numa leitura
+  (`EditPayeesUseCase.requireRulesServe`); a divisão lê as contas das partes numa leitura
+  (`ClassifyTransactionUseCase.split`); o desfazer lê as contas de todas as regras que voltam antes do primeiro trecho
+  de regras (`TrackedAggregate.prepare`, novo, padrão vazio; `TrackedRules.prepare`); o "Padronizar nomes" para no
+  lote incompleto e grava só o apelido, sem a conferência das regras que relia o agrupamento das contrapartes a cada
+  favorecido (`StandardizePayeeNamesUseCase`).
+- As rotas de favorecido (`POST /api/payees`, `PUT /api/payees/{id}`, `/merge`, `/separate`) leem o "atualizado em" e
+  as empresas do favorecido na mesma transação da edição (`EditPayeesUseCase.shown`), sem a segunda leitura das regras
+  e das empresas no controller; a resposta não muda.
+- Testes: `RepeatedStatementSensorTest` (o N+1 por ponto do código, a releitura de outro ponto),
+  `RegistryEditsReadOnceFlowTest` (novo: criar e mostrar o favorecido, juntar, dividir e padronizar sem achado),
+  `UndoBatchFlowTest` (refazer um cadastro com favorecido e regra alternados sem N+1 de contas),
+  `RegistryReadsInTransactionTest`, `JdbcAccountRepositoryTest` e `JdbcBalanceAssertionRepositoryTest` (a peça).
+
+**Medido** (`mvn -B install -Dskip.installnodenpm -Dskip.npm`, `back/target/sensores/resumo.md`):
+
+| | antes (entrega, `b301c5a`) | só a peça (`a233da2`) | só o sensor novo | depois |
+|---|---|---|---|---|
+| Achados de comando repetido | 209 | 146 | 60 | 51 |
+| Linhas dos repositórios da etapa nas rotas de gravação | 136 | 71 | 10 | 2 (as prévias, → etapa 8) |
+| Plano, Escala, Leitura completa | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| Testes do back | 1542 | 1547 | 1550 | 1555 |
+
+Os repositórios da etapa são os de favorecido, regra, regra candidata, conta, empresa e âncora; as duas primeiras
+colunas vêm da medição da parada. Nas rotas da etapa (favorecidos, regras, contas e o que sobrava delas nas da etapa 6)
+não sobra achado. Tempo dos `*FlowTest` (soma do Surefire): 137,5 s nesta máquina; a etapa 6 anotou 162,8 s em outra.
+Nada aqui lê mais: as leituras só caem.
+
+**Decisões.**
+- Parada (`/seguir A`): o N+1 por ponto do código, a releitura sempre (acima).
+- A pilha inteira do código do Cofre é a chave do ponto (classe, método e linha de cada quadro), sem o suporte de
+  teste: duas voltas do mesmo laço têm a mesma pilha; o caso de uso e o classificador, não.
+- A edição e o que a tela mostra do favorecido numa transação: `EditPayeesUseCase.shown` recebe a edição como
+  `Supplier` chamado pelo proxy (a transação de dentro entra na de fora), em vez de seis métodos novos.
+- "Padronizar nomes" grava pelo repositório: só o apelido muda, os identificadores ficam, e a conferência das regras não
+  tem o que achar (a mesma da edição do apelido, que já gravava direto).
+
+**Pegadinhas.**
+- O `prepare` do desfazer roda antes do **primeiro trecho do tipo**, não antes de tudo: um trecho de contas restaurado
+  antes esquece as contas lidas (ADR-0053), e a leitura preparada se perderia.
+- Nos testes do próprio sensor que usam o banco, a pilha sai vazia (o suporte de teste não conta) e tudo é "o mesmo
+  ponto": os testes do N+1 por ponto montam as execuções à mão.
+- O relatório mostra só o site (o primeiro quadro, quase sempre o repositório); para saber de onde um achado vem, a
+  `stack` do `WorkUnit.Execution` tem a pilha inteira.
+
+**Pendências.**
+- `POST /api/review/{id}/edit`: a marca da revisão e a resolução relidas (o "antes" do histórico e a resposta) → etapa 8
+  deste plano (o que sobra; os tipos não são desta etapa, e a marca é apagada em cascata com a transação, pegadinha da
+  etapa 5).
+- As prévias (`POST /api/rules/preview`, `POST /api/transactions/{id}/correction/preview`) relendo as contas de sistema
+  fora de transação → etapa 8 deste plano (leituras, como o Handoff da etapa 5 mandou).
+- `POST /api/orders/{transactionId}/search`, os eventos e as rotas de leitura → etapa 8 deste plano.
 
 ## 8. Leituras e eventos sem comando repetido
 

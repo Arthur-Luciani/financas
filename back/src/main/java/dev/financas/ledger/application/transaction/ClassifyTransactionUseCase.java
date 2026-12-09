@@ -2,6 +2,9 @@ package dev.financas.ledger.application.transaction;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
@@ -57,9 +60,17 @@ public class ClassifyTransactionUseCase {
 		return recorder.recorded(ChangeCause.TRANSACTION, () -> {
 			Transaction tx = transactions.findExisting(id);
 			transactions.requireNotOpeningBalance(id);
-			List<Allocation> allocations = parts.stream()
-				.map(part -> new Allocation(accounts.findExisting(part.accountId()), part.amount()))
-				.toList();
+			// as contas das partes numa leitura só (#565, etapa 7)
+			Map<Long, Account> byId = accounts.findByIds(parts.stream().map(Part::accountId).toList())
+				.stream()
+				.collect(Collectors.toMap(Account::id, Function.identity()));
+			List<Allocation> allocations = parts.stream().map(part -> {
+				Account account = byId.get(part.accountId());
+				if (account == null) {
+					throw new NoSuchElementException("A conta " + part.accountId() + " não existe");
+				}
+				return new Allocation(account, part.amount());
+			}).toList();
 			recorder.describe("Dividir: "
 					+ allocations.stream().map(a -> a.account().name()).collect(Collectors.joining(", ")));
 			return transactions.save(tx.split(allocations, ClassificationSource.MANUAL));

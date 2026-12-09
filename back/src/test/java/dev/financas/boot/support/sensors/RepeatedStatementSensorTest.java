@@ -16,7 +16,8 @@ import org.sqlite.SQLiteDataSource;
 
 /**
  * O sensor de comando repetido prova que detecta (ADR-0052, item 3), sempre no modo falha: a releitura e o N+1 numa
- * unidade de fixture reprovam, e duas leituras diferentes não; a gravação da tabela lida recomeça a contagem (#565).
+ * unidade de fixture reprovam, e duas leituras diferentes não; a gravação da tabela lida recomeça a contagem (#565), e o
+ * N+1 só conta entre leituras que saem do mesmo ponto do código (#565, etapa 7).
  */
 class RepeatedStatementSensorTest {
 
@@ -134,6 +135,57 @@ class RepeatedStatementSensorTest {
 		assertThat(findings).singleElement()
 			.extracting(Finding::what)
 			.isEqualTo("releitura: `SELECT name FROM item WHERE id = ?` 4 vezes");
+	}
+
+	@Test
+	void otherParametersFromAnotherPointOfTheCodeAreNotAnNPlusOne() {
+		List<Finding> findings = findingsOf(
+				execution("SELECT name FROM item WHERE id = ?", 1, "Repository.load:5", "UseCase.run:10"),
+				execution("SELECT name FROM item WHERE id = ?", 2, "Repository.load:5", "Classifier.build:20"));
+
+		assertThat(findings).isEmpty();
+	}
+
+	@Test
+	void otherParametersFromTheSamePointOfTheCodeAreAnNPlusOne() {
+		List<Finding> findings = findingsOf(
+				execution("SELECT name FROM item WHERE id = ?", 1, "Repository.load:5", "UseCase.run:10"),
+				execution("SELECT name FROM item WHERE id = ?", 9, "Repository.load:5", "Classifier.build:20"),
+				execution("SELECT name FROM item WHERE id = ?", 2, "Repository.load:5", "UseCase.run:10"));
+
+		assertThat(findings).singleElement()
+			.satisfies(finding -> assertThat(finding.what())
+				.isEqualTo("N+1: `SELECT name FROM item WHERE id = ?` 2 vezes"))
+			.satisfies(finding -> assertThat(finding.where()).isEqualTo("fixture, Repository.load:5"));
+	}
+
+	@Test
+	void theSameParametersFromAnotherPointOfTheCodeAreStillAReread() {
+		List<Finding> findings = findingsOf(
+				execution("SELECT name FROM item WHERE id = ?", 1, "Repository.load:5", "UseCase.run:10"),
+				execution("SELECT name FROM item WHERE id = ?", 1, "Repository.load:5", "Classifier.build:20"));
+
+		assertThat(findings).singleElement()
+			.extracting(Finding::what)
+			.isEqualTo("releitura: `SELECT name FROM item WHERE id = ?` 2 vezes");
+	}
+
+	/** Uma execução com a pilha do código do Cofre, de dentro para fora: o primeiro é o site. */
+	private static WorkUnit.Execution execution(String sql, Object parameter, String... stack) {
+		return new WorkUnit.Execution(sql, List.of(parameter), stack[0], List.of(stack));
+	}
+
+	private static List<Finding> findingsOf(WorkUnit.Execution... executions) {
+		WorkUnit unit = WorkUnit.open("fixture");
+		try {
+			for (WorkUnit.Execution execution : executions) {
+				unit.executed(execution);
+			}
+		}
+		finally {
+			unit.close();
+		}
+		return RepeatedStatementSensor.findings(unit);
 	}
 
 	private List<Finding> findingsOf(Consumer<JdbcClient> work) {
