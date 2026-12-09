@@ -1019,3 +1019,35 @@ transações com pouco histórico, 13 com muito). A regra vale para o histórico
 `POST /api/rules`, e o `ScaleSensor` conta toda gravação como comando. Está na branch: o `REPEATED` em `FAIL`, os
 orçamentos baixados ao medido, a correção e o desfazer no fluxo de escala (24 e 25 comandos, iguais com pouco e muito
 histórico) e as docs; o `POST /api/rules` ficou fora até a decisão.
+
+**Decisão da parada** (`/seguir A`, 2026-12-09): o `POST /api/rules` fica fora do `ScaleFlowTest`, como a
+sincronização, protegido pelo sensor de comando repetido em falha; o motivo está no Javadoc do `ScaleFlowTest` e em
+`docs/desenvolvimento.md`, "Sensores do banco".
+
+**Feito.**
+- `SensorMode.REPEATED` em `FAIL`, sem lista de exceções: os quatro sensores reprovam o build.
+- `ScaleFlowTest.BUDGET` baixado ao que cada rota executa hoje e com as gravações quentes: `POST /api/review/{id}`
+  (51 → 24), `POST /api/transactions/{id}/correction` (24) e `POST /api/history/{id}/undo` (25), medidas nos dois
+  bancos com os mesmos comandos e as mesmas linhas; as mesmas contagens em duas execuções seguidas do `ScaleFlowTest` e
+  do `ScaleManyFlowTest`.
+- ADR-0052 (Status e item 3), `docs/desenvolvimento.md` ("Sensores do banco") e o texto do passo "Sensores do banco"
+  do `ci.yml` dizendo que todos os sensores reprovam.
+
+**Medido** (a entrega inteira; `main` = `2154c8c`, medido nesta máquina com `mvn -B install -Dskip.installnodenpm
+-Dskip.npm`; depois, `mvn -B clean install`):
+
+| | antes (`main`) | depois |
+|---|---|---|
+| Achados de comando repetido | 779 | 0 ("Nenhum achado") |
+| Plano, Escala, Leitura completa | 0 / 0 / 0 | 0 / 0 / 0 |
+| Tempo dos `*FlowTest` (soma do Surefire) | 129,3 s (66 classes) | 126,9 s (70 classes) |
+| Testes do back | 1503 | 1561 |
+
+A etapa 1 anotou 152,4 s antes da entrega em outra máquina; o tempo varia entre máquinas e execuções.
+
+**Pegadinhas.**
+- O `POST /api/rules` executa as mesmas 24 leituras com pouco e muito histórico; o que cresce são 5 comandos de
+  gravação por transação do favorecido. Medir uma rota que grava o histórico inteiro no fluxo de escala pede outra
+  medida (só leituras), que o "Decidido" desta etapa não pediu.
+
+**Pendências.** Nenhuma.
