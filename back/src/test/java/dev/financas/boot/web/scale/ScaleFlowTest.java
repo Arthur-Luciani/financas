@@ -43,6 +43,9 @@ import dev.financas.sources.infra.pluggy.PluggyFixtures;
  * ({@link HistoryGenerator}) chega na primeira sincronização, pelo {@link FakePluggy}. As rotas quentes pedem esse mês,
  * a transação, o favorecido e a pendente dele, e cada uma é medida na sua unidade de trabalho; as gravações quentes
  * (a revisão da pendente, a correção da transação e o desfazer dessa correção) também (#565). O
+ * {@code POST /api/rules} e a sincronização ficam fora, protegidos pelo sensor de comando repetido em falha: a regra nova
+ * vale para o histórico inteiro do favorecido, e sincronizar grava o que a fonte trouxe, então as gravações crescem com
+ * o histórico por definição (as leituras da regra são as mesmas nas duas medidas; #565, etapa 9). O
  * {@link ScaleManyFlowTest} repete tudo com os onze meses anteriores também, num banco seu; a classe que terminar por
  * último compara as duas medidas ({@link ScaleSensor}).
  *

@@ -141,7 +141,8 @@ próprio `FlowTest`) não é observado. E os de **escala**, comandos e linhas po
 sincroniza só um mês pelo `FakePluggy` (o mês modelo do `HistoryGenerator`, as transações efetivadas de setembro das
 fixtures) e o `ScaleManyFlowTest`, o mesmo mês com os onze anteriores, num banco seu; as rotas quentes pedem o mesmo
 mês nos dois (e as gravações quentes, a revisão de uma pendente, a correção da transação e o desfazer dela, gravam
-nos dois), e a classe que terminar por último compara. Cada rota tem um orçamento fixo de comandos
+nos dois; o `POST /api/rules` e a sincronização ficam fora, porque gravam mais com mais histórico por definição, e
+o sensor de comando repetido os protege), e a classe que terminar por último compara. Cada rota tem um orçamento fixo de comandos
 (`ScaleFlowTest.BUDGET`, o que ela executa): uma consulta a mais reprova mesmo sem crescer, e a rota sem orçamento
 também; baixar o número é tirar uma consulta. A rota que executa mais comandos com muito histórico é achado de
 comandos (o N+1), a que lê mais linhas, de linhas (a leitura sem limite), salvo as de `ScaleFlowTest.ROWS_MAY_GROW`, cada
