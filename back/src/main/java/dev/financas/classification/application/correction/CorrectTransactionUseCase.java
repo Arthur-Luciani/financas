@@ -184,6 +184,7 @@ public class CorrectTransactionUseCase {
 	}
 
 	/** O que salvar faria (só nos escopos que mexem no cadastro), sem gravar nada. */
+	@Transactional(readOnly = true)
 	public PreviewReport preview(Command command) {
 		return preview(command, Reclassifier.BATCH);
 	}
@@ -192,6 +193,7 @@ public class CorrectTransactionUseCase {
 	 * A prévia passando pelo histórico em lotes de {@code batch} (#558, etapa 5): cada lote com o classificador das
 	 * transações dele e da origem, e a mudança simulada sobre ele; o relatório é o mesmo para qualquer tamanho.
 	 */
+	@Transactional(readOnly = true)
 	public PreviewReport preview(Command command, int batch) {
 		Transaction tx = transactions.findExisting(command.transactionId());
 		if (command.scope() == Scope.ONLY_THIS) {

@@ -83,20 +83,70 @@ public class SearchOrderUseCase {
 			return Result.SKIPPED;
 		}
 		Optional<Transaction> found = transactions.findById(transactionId);
-		if (found.isEmpty() || !found.get().isConfirmedExpense() || found.get().date().isBefore(config.get().since())) {
+		if (found.isEmpty()) {
 			return Result.SKIPPED;
 		}
-		if (!again && results.findByTransactionId(transactionId).isPresent()) {
+		return execute(found.get(), again, config.get());
+	}
+
+	/**
+	 * Como {@link #execute(long, boolean)}, com a transação já lida por quem chama (a busca de novo, #565: sem reler a
+	 * transação).
+	 */
+	public Result execute(Transaction transaction, boolean again) {
+		Optional<OrderSettings.Search> config = settings.current();
+		return config.isEmpty() ? Result.SKIPPED : execute(transaction, again, config.get());
+	}
+
+	/**
+	 * Busca o pedido de cada transação ainda não buscada, uma a uma, com as já buscadas achadas numa consulta só (a
+	 * busca de um período, #565: sem reler cada transação nem perguntar uma a uma se já foi buscada).
+	 *
+	 * @throws OrderSourceUnavailable se a caixa ou o modelo está fora (as buscadas antes ficam guardadas)
+	 */
+	public void executeAll(List<Transaction> all) {
+		Optional<OrderSettings.Search> config = settings.current();
+		if (config.isEmpty()) {
+			return;
+		}
+		List<Transaction> reached = all.stream().filter(transaction -> reaches(transaction, config.get())).toList();
+		if (reached.isEmpty()) {
+			return;
+		}
+		java.util.Set<Long> searched = results.searchedAmong(reached.stream().map(Transaction::id).toList());
+		for (Transaction transaction : reached) {
+			if (!searched.contains(transaction.id())) {
+				search(transaction, false, config.get());
+			}
+		}
+	}
+
+	/** O gasto confirmado com id, a partir do "desde": o que a busca alcança. */
+	private static boolean reaches(Transaction transaction, OrderSettings.Search config) {
+		return transaction.id() != null && transaction.isConfirmedExpense()
+				&& !transaction.date().isBefore(config.since());
+	}
+
+	private Result execute(Transaction transaction, boolean again, OrderSettings.Search config) {
+		if (!reaches(transaction, config)) {
 			return Result.SKIPPED;
 		}
-		Transaction transaction = found.get();
+		// a pergunta "já foi buscada?" não lê o resultado: quem o lê é a gravação, na transação dela (#565)
+		if (!again && !results.searchedAmong(List.of(transaction.id())).isEmpty()) {
+			return Result.SKIPPED;
+		}
+		return search(transaction, again, config);
+	}
+
+	private Result search(Transaction transaction, boolean again, OrderSettings.Search config) {
+		long transactionId = transaction.id();
 		java.math.BigDecimal value = transaction.expenseAmount();
 		LocalDate date = transaction.date();
 		Mailbox.Result inbox = mailbox.search(value, date.minusDays(DAYS_BEFORE), date.plusDays(DAYS_AFTER));
 		if (inbox instanceof Mailbox.Result.Failed failed) {
 			throw new OrderSourceUnavailable(failed.reason());
 		}
-		Reading reading = read(((Mailbox.Result.Messages) inbox).messages(), value, config.get().ignore());
+		Reading reading = read(((Mailbox.Result.Messages) inbox).messages(), value, config.ignore());
 		if (reading.failure() != null) {
 			throw new OrderSourceUnavailable(reading.failure());
 		}
@@ -161,22 +211,44 @@ public class SearchOrderUseCase {
 		List<Claim> all = new ArrayList<>();
 		all.add(new Claim(transactionId, date, fresh));
 		if (fresh instanceof SearchOutcome.Found found) {
-			for (OrderSearchRepository.Stored stored : results.findFoundByMessageId(found.read().messageId())) {
-				if (stored.transactionId() == transactionId) {
-					continue;
+			List<OrderSearchRepository.Stored> others = results.findFoundByMessageId(found.read().messageId())
+				.stream()
+				.filter(stored -> stored.transactionId() != transactionId)
+				.toList();
+			// as datas das outras numa leitura só (#565)
+			java.util.Map<Long, Transaction> byId = new java.util.HashMap<>();
+			if (!others.isEmpty()) {
+				transactions.findByIds(others.stream().map(OrderSearchRepository.Stored::transactionId).toList())
+					.forEach(other -> byId.put(other.id(), other));
+			}
+			for (OrderSearchRepository.Stored stored : others) {
+				Transaction other = byId.get(stored.transactionId());
+				if (other != null) {
+					all.add(new Claim(stored.transactionId(), other.date(), new SearchOutcome.Found(stored.read())));
 				}
-				transactions.findById(stored.transactionId())
-					.ifPresent(other -> all.add(new Claim(stored.transactionId(), other.date(),
-							new SearchOutcome.Found(stored.read()))));
 			}
 		}
 		List<SearchOutcome> resolved = OrderMatching.resolve(all);
+		// o resultado guardado de cada uma que muda: o desta já foi lido; o das outras, numa leitura só (#565)
+		java.util.Map<Long, OrderSearch> current = new java.util.HashMap<>();
+		if (existing != null) {
+			current.put(transactionId, existing);
+		}
+		List<Long> othersChanging = new ArrayList<>();
+		for (int i = 1; i < all.size(); i++) {
+			if (!resolved.get(i).equals(all.get(i).outcome())) {
+				othersChanging.add(all.get(i).transactionId());
+			}
+		}
+		if (!othersChanging.isEmpty()) {
+			current.putAll(results.findByTransactionIds(othersChanging));
+		}
 		for (int i = 0; i < all.size(); i++) {
 			SearchOutcome outcome = resolved.get(i);
 			if (i == 0 || !outcome.equals(all.get(i).outcome())) {
 				long id = all.get(i).transactionId();
-				OrderSearch current = results.findByTransactionId(id).orElse(null);
-				OrderSearch next = current == null ? OrderSearch.of(id, outcome) : current.record(outcome);
+				OrderSearch stored = current.get(id);
+				OrderSearch next = stored == null ? OrderSearch.of(id, outcome) : stored.record(outcome);
 				results.save(next, clock.instant());
 			}
 		}

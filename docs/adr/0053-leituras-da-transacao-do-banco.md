@@ -71,6 +71,13 @@ código: junta as chaves antes (as contas das regras de quem junta favorecidos, 
 uma vez o que os trechos seguintes vão conferir (`TrackedAggregate.prepare`, no desfazer). E o que a tela mostra depois
 de uma edição se lê na mesma transação dela, para a peça valer (`EditPayeesUseCase.shown`).
 
+**Nota (#565, etapa 8):** a cascata do banco (item 3) tem um caminho só, explícito: o tipo
+`TransactionReads.GONE_WITH_TRANSACTION`, pela chave do id da transação, é o das linhas que somem com a transação do livro
+apagada (a resolução, `JdbcResolutionRepository`), e o `JdbcTransactionRepository` o esquece nos ids que apaga, no mesmo
+`saveAll`. A marca da revisão (`JdbcReviewMarkRepository`, tipo `review_mark`) não tem cascata e é gravada só pelo
+repositório dela. As rotas que só leem (a lista de favorecidos, a de regras, a Revisar, as sugestões e as prévias) abrem
+uma transação só de leitura no caso de uso, para a peça valer nelas (Consequências).
+
 ## Alternativas consideradas
 
 - **Passar o que foi lido adiante à mão, caso de uso por caso de uso** (opção B da parada): muda dezenas de

@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -20,23 +21,36 @@ import dev.financas.classification.domain.classifier.NameSource;
 import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.payee.PayeeNameSource;
 import dev.financas.classification.infra.Chunks;
+import dev.financas.history.application.TransactionReads;
 
 /** A resolução gravada, uma linha por transação; some junto com ela (FK em cascata). */
 @Repository
 public class JdbcResolutionRepository implements ResolutionRepository {
 
+	/**
+	 * As resoluções lidas na transação do banco, pelo id da transação (ADR-0053): o tipo que some com a transação
+	 * apagada, que o repositório das transações esquece (#565, etapa 8).
+	 */
+	private static final String KIND = TransactionReads.GONE_WITH_TRANSACTION;
+
 	private final JdbcClient jdbc;
 
+	private final TransactionReads reads;
+
+	/** Sem o {@link TransactionReads}: toda leitura vai ao banco (os testes de repositório sem Spring). */
 	public JdbcResolutionRepository(JdbcClient jdbc) {
+		this(jdbc, TransactionReads.NONE);
+	}
+
+	@Autowired
+	public JdbcResolutionRepository(JdbcClient jdbc, TransactionReads reads) {
 		this.jdbc = jdbc;
+		this.reads = reads;
 	}
 
 	@Override
 	public Optional<Resolution> find(long transactionId) {
-		return jdbc.sql("SELECT * FROM transaction_resolution WHERE transaction_id = :id")
-			.param("id", transactionId)
-			.query((rs, i) -> map(rs))
-			.optional();
+		return Optional.ofNullable(findByTransactions(List.of(transactionId)).get(transactionId));
 	}
 
 	@Override
@@ -127,10 +141,15 @@ public class JdbcResolutionRepository implements ResolutionRepository {
 			.list();
 	}
 
+	/** Pela peça (ADR-0053): as que esta transação do banco já leu não voltam a ele. */
 	@Override
 	public Map<Long, Resolution> findByTransactions(Collection<Long> transactionIds) {
+		return reads.readAll(KIND, new LinkedHashSet<>(transactionIds), this::load);
+	}
+
+	private Map<Long, Resolution> load(List<Long> transactionIds) {
 		Map<Long, Resolution> found = new LinkedHashMap<>();
-		for (List<Long> chunk : Chunks.of(new LinkedHashSet<>(transactionIds))) {
+		for (List<Long> chunk : Chunks.of(transactionIds)) {
 			jdbc.sql("SELECT * FROM transaction_resolution WHERE transaction_id IN (:ids)")
 				.param("ids", chunk)
 				.query((rs, i) -> found.put(rs.getLong("transaction_id"), map(rs)))
@@ -141,6 +160,7 @@ public class JdbcResolutionRepository implements ResolutionRepository {
 
 	@Override
 	public void save(long transactionId, Resolution r) {
+		reads.wrote(KIND, List.of(transactionId));
 		jdbc.sql("""
 				INSERT INTO transaction_resolution (transaction_id, payee_id, payee_name, payee_name_source, name, name_source,
 				    name_rule_id, account_rule_id, extraordinary_rule_id)

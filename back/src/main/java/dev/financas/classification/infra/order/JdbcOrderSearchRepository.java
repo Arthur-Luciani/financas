@@ -2,9 +2,15 @@ package dev.financas.classification.infra.order;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -34,18 +40,68 @@ public class JdbcOrderSearchRepository implements OrderSearchRepository {
 		this.events = events;
 	}
 
+	private static final String COLUMNS = "transaction_id, result, order_date, items, reader, message_id, named_at";
+
 	@Override
 	public Optional<OrderSearch> findByTransactionId(long transactionId) {
-		return jdbc.sql("""
-				SELECT transaction_id, result, order_date, items, reader, message_id, named_at
-				FROM order_search WHERE transaction_id = :tx""").param("tx", transactionId).query((rs, i) -> {
-			SearchOutcome outcome = switch (Kind.valueOf(rs.getString("result"))) {
-				case FOUND -> new SearchOutcome.Found(read(rs));
-				case NOTHING -> new SearchOutcome.Nothing();
-				case AMBIGUOUS -> new SearchOutcome.Ambiguous();
-			};
-			return new OrderSearch(rs.getLong("transaction_id"), outcome, rs.getString("named_at") != null);
-		}).optional();
+		return jdbc.sql("SELECT " + COLUMNS + " FROM order_search WHERE transaction_id = :tx")
+			.param("tx", transactionId)
+			.query(this::search)
+			.optional();
+	}
+
+	@Override
+	public Map<Long, OrderSearch> findByTransactionIds(Collection<Long> transactionIds) {
+		Map<Long, OrderSearch> found = new LinkedHashMap<>();
+		for (List<Long> chunk : chunks(transactionIds)) {
+			jdbc.sql("SELECT " + COLUMNS + " FROM order_search WHERE transaction_id IN (:ids)")
+				.param("ids", chunk)
+				.query(this::search)
+				.list()
+				.forEach(search -> found.put(search.transactionId(), search));
+		}
+		return found;
+	}
+
+	@Override
+	public Set<Long> searchedAmong(Collection<Long> transactionIds) {
+		Set<Long> found = new HashSet<>();
+		for (List<Long> chunk : chunks(transactionIds)) {
+			found.addAll(jdbc.sql("SELECT transaction_id FROM order_search WHERE transaction_id IN (:ids)")
+				.param("ids", chunk)
+				.query(Long.class)
+				.list());
+		}
+		return found;
+	}
+
+	@Override
+	public boolean isFound(long transactionId) {
+		return jdbc.sql("SELECT count(*) FROM order_search WHERE transaction_id = :tx AND result = 'FOUND'")
+			.param("tx", transactionId)
+			.query(Integer.class)
+			.single() > 0;
+	}
+
+	/** Quantos ids por consulta: o {@code IN (…)} não passa do teto de parâmetros do SQLite. */
+	private static final int IDS_PER_QUERY = 400;
+
+	private static List<List<Long>> chunks(Collection<Long> ids) {
+		List<Long> all = ids.stream().distinct().sorted().toList();
+		List<List<Long>> chunks = new ArrayList<>();
+		for (int from = 0; from < all.size(); from += IDS_PER_QUERY) {
+			chunks.add(all.subList(from, Math.min(all.size(), from + IDS_PER_QUERY)));
+		}
+		return chunks;
+	}
+
+	private OrderSearch search(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
+		SearchOutcome outcome = switch (Kind.valueOf(rs.getString("result"))) {
+			case FOUND -> new SearchOutcome.Found(read(rs));
+			case NOTHING -> new SearchOutcome.Nothing();
+			case AMBIGUOUS -> new SearchOutcome.Ambiguous();
+		};
+		return new OrderSearch(rs.getLong("transaction_id"), outcome, rs.getString("named_at") != null);
 	}
 
 	@Override

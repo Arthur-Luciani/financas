@@ -7,7 +7,6 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import dev.financas.ledger.application.transaction.TransactionRepository;
-import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * Busca o pedido das saídas de um período que o "desde" do email deixava de fora (ADR-0045): de {@code after} até o dia
@@ -35,10 +34,6 @@ public class SearchOrdersOfPeriodUseCase {
 		if (to.isBefore(after)) {
 			return;
 		}
-		for (Transaction transaction : transactions.findByPeriod(after, to, null)) {
-			if (transaction.id() != null && transaction.isConfirmedExpense()) {
-				search.execute(transaction.id(), false);
-			}
-		}
+		search.executeAll(transactions.findByPeriod(after, to, null));
 	}
 }

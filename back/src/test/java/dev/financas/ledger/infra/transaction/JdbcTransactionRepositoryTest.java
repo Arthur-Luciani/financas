@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -335,6 +336,30 @@ class JdbcTransactionRepositoryTest {
 		assertThat(transactions.lastPostedOn(checking.id(), DAY.plusDays(3))).contains(DAY.plusDays(2));
 		assertThat(transactions.lastPostedOn(checking.id(), DAY.minusDays(4))).contains(DAY.minusDays(5));
 		assertThat(transactions.lastPostedOn(checking.id(), DAY.minusDays(6))).isEmpty();
+	}
+
+	@Test
+	void manyAccountsHaveTheSameBalancesAndDaysAsOneByOne() {
+		save(checking, "0.10", DAY.minusDays(5), EntryStatus.REMOVED);
+		save(checking, "0.20", DAY.minusDays(3));
+		save(checking, "1234567.89", DAY.plusDays(2), EntryStatus.PENDING);
+		save(savings, "999.99", DAY.minusDays(9));
+		List<LocalDate> days = List.of(DAY.minusDays(10), DAY.minusDays(3), DAY.plusDays(2));
+		List<Long> ids = List.of(checking.id(), savings.id(), market.id());
+
+		for (BalanceMode mode : BalanceMode.values()) {
+			Map<Long, Map<LocalDate, BigDecimal>> many = transactions.balancesOf(
+					Map.of(checking.id(), days, savings.id(), List.of(DAY), market.id(), List.of()), mode);
+			assertThat(many).containsOnlyKeys(checking.id(), savings.id());
+			assertThat(many.get(checking.id())).isEqualTo(transactions.balances(checking.id(), days, mode));
+			assertThat(many.get(savings.id())).isEqualTo(transactions.balances(savings.id(), List.of(DAY), mode));
+		}
+		assertThat(transactions.firstPostedOnOf(ids)).containsExactlyInAnyOrderEntriesOf(
+				Map.of(checking.id(), transactions.firstPostedOn(checking.id()).orElseThrow(), savings.id(),
+						DAY.minusDays(9)));
+		assertThat(transactions.lastPostedOnOf(ids, DAY)).containsExactlyInAnyOrderEntriesOf(
+				Map.of(checking.id(), DAY.minusDays(3), savings.id(), DAY.minusDays(9)));
+		assertThat(transactions.accountsWithEntries(ids)).containsExactlyInAnyOrder(checking.id(), savings.id());
 	}
 
 	private Transaction save(Account account, String amount, LocalDate day) {

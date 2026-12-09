@@ -106,6 +106,18 @@ public class JdbcChangeHistory implements ChangeHistory {
 	}
 
 	@Override
+	public Long newest(Long upTo) {
+		return jdbc.sql("SELECT max(id) FROM change_set WHERE id <= :upTo")
+			.param("upTo", upTo == null ? Long.MAX_VALUE : upTo)
+			.query((rs, i) -> rs.getObject(1) == null ? 0L : rs.getLong(1))
+			.list()
+			.stream()
+			.filter(id -> id > 0)
+			.findFirst()
+			.orElse(null);
+	}
+
+	@Override
 	public List<ChangeSetSummary> touching(AggregateKey key) {
 		return jdbc.sql(SUMMARY + """
 				 WHERE b.id IN (SELECT c.change_set_id FROM aggregate_change c

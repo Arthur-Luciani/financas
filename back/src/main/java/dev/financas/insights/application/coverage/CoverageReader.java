@@ -5,8 +5,10 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
@@ -72,24 +74,40 @@ public class CoverageReader {
 
 	/** As contas acompanhadas (inclusive as encerradas), por posição. */
 	public List<AccountCoverage> accounts() {
-		return accounts.findByTypes(TRACKED).stream().map(this::of).toList();
+		return of(accounts.findByTypes(TRACKED));
+	}
+
+	/** A cobertura de uma conta, como {@link #of(List)}. */
+	public AccountCoverage of(Account account) {
+		return of(List.of(account)).getFirst();
 	}
 
 	/**
-	 * A cobertura da conta sem trazer as transações dela (#558, etapa 3): o saldo de cada âncora e o primeiro dia
-	 * agregados no banco, como {@code BalanceCheck.of} e {@code Coverage.startOfData} os contam.
+	 * A cobertura das contas sem trazer as transações delas (#558, etapa 3): o saldo de cada âncora e o primeiro dia
+	 * agregados no banco, como {@code BalanceCheck.of} e {@code Coverage.startOfData} os contam; as âncoras, os saldos e
+	 * os primeiros dias de todas as contas numa leitura cada (#565, etapa 8). Na ordem das contas.
 	 */
-	public AccountCoverage of(Account account) {
-		List<BalanceAssertion> assertions = anchors.findByAccount(account.id());
-		Map<LocalDate, BigDecimal> computed = transactions.balances(account.id(),
-				assertions.stream().map(BalanceAssertion::date).toList(), BalanceMode.POSTED);
-		List<BalanceCheck> checks = assertions.stream()
-			.map(anchor -> new BalanceCheck(anchor, computed.get(anchor.date())))
-			.toList();
-		LocalDate start = transactions.firstPostedOn(account.id()).orElse(null);
+	public List<AccountCoverage> of(List<Account> list) {
+		List<Long> ids = list.stream().map(Account::id).toList();
+		Map<Long, List<BalanceAssertion>> assertions = anchors.findByAccounts(ids);
+		Map<Long, List<LocalDate>> dates = new HashMap<>();
+		assertions.forEach((id, anchorsOf) -> dates.put(id, anchorsOf.stream().map(BalanceAssertion::date).toList()));
+		Map<Long, Map<LocalDate, BigDecimal>> computed = dates.isEmpty() ? Map.of()
+				: transactions.balancesOf(dates, BalanceMode.POSTED);
+		Map<Long, LocalDate> starts = ids.isEmpty() ? Map.of() : transactions.firstPostedOnOf(ids);
 		// o lançamento removido não dá o início, mas a transação dele continua na conta
-		boolean hasTransactions = start != null || transactions.hasEntries(account.id());
-		return new AccountCoverage(account, hasTransactions, checks, Coverage.of(checks, start));
+		List<Long> withoutStart = ids.stream().filter(id -> !starts.containsKey(id)).toList();
+		Set<Long> withEntries = withoutStart.isEmpty() ? Set.of() : transactions.accountsWithEntries(withoutStart);
+		return list.stream().map(account -> {
+			Map<LocalDate, BigDecimal> balances = computed.getOrDefault(account.id(), Map.of());
+			List<BalanceCheck> checks = assertions.getOrDefault(account.id(), List.of())
+				.stream()
+				.map(anchor -> new BalanceCheck(anchor, balances.get(anchor.date())))
+				.toList();
+			LocalDate start = starts.get(account.id());
+			boolean hasTransactions = start != null || withEntries.contains(account.id());
+			return new AccountCoverage(account, hasTransactions, checks, Coverage.of(checks, start));
+		}).toList();
 	}
 
 	/** A cobertura por mês, juntando as contas. */

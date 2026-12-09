@@ -364,6 +364,8 @@ public class JdbcTransactionRepository implements TransactionRepository {
 			jdbc.sql("DELETE FROM entry WHERE transaction_id IN (:ids)").param("ids", chunk).update();
 			jdbc.sql("DELETE FROM ledger_transaction WHERE id IN (:ids)").param("ids", chunk).update();
 		}
+		// o que o banco apaga em cascata com elas (a resolução) também é esquecido
+		reads.wrote(TransactionReads.GONE_WITH_TRANSACTION, deleted);
 		// as novas também: o id dado pelo banco pode ter sido lido antes como não achado
 		reads.wrote(KIND, savedIds.stream().map(ById::new).toList());
 		// relidas do banco (a gravação as esqueceu) numa consulta só, na ordem em que vieram; as apagadas vão junto e
@@ -563,16 +565,80 @@ public class JdbcTransactionRepository implements TransactionRepository {
 	}
 
 	/** As contas dadas que têm algum lançamento, numa consulta por pedaço de ids (o desfazer, #565). */
+	@Override
 	public Set<Long> accountsWithEntries(Collection<Long> accountIds) {
-		List<Long> all = accountIds.stream().distinct().toList();
-		Set<Long> found = new HashSet<>();
+		List<Long> all = accountIds.stream().distinct().sorted().toList();
+		return cachedValue(new Query("accountsWithEntries", all), () -> {
+			Set<Long> found = new HashSet<>();
+			for (int from = 0; from < all.size(); from += IDS_PER_QUERY) {
+				found.addAll(jdbc.sql("SELECT DISTINCT account_id FROM entry WHERE account_id IN (:ids)")
+					.param("ids", all.subList(from, Math.min(all.size(), from + IDS_PER_QUERY)))
+					.query(Long.class)
+					.list());
+			}
+			return Set.copyOf(found);
+		});
+	}
+
+	@Override
+	public Map<Long, Map<LocalDate, BigDecimal>> balancesOf(Map<Long, ? extends Collection<LocalDate>> datesByAccount,
+			BalanceMode mode) {
+		// os pares (conta, dia), em ordem: a mesma pergunta é a mesma chave na transação do banco
+		List<List<Object>> pairs = new ArrayList<>();
+		new java.util.TreeMap<>(datesByAccount).forEach((account, dates) -> dates.stream()
+			.distinct()
+			.sorted()
+			.forEach(day -> pairs.add(List.of(account, day))));
+		return cachedValue(new Query("balancesOf", pairs, mode), () -> {
+			String statuses = mode == BalanceMode.WITH_PENDING ? "('POSTED', 'PENDING')" : "('POSTED')";
+			Map<Long, Map<LocalDate, BigDecimal>> found = new LinkedHashMap<>();
+			for (int from = 0; from < pairs.size(); from += IDS_PER_QUERY) {
+				String json = pairs.subList(from, Math.min(pairs.size(), from + IDS_PER_QUERY))
+					.stream()
+					.map(pair -> "[" + pair.get(0) + ",\"" + pair.get(1) + "\"]")
+					.collect(Collectors.joining(",", "[", "]"));
+				jdbc.sql("SELECT p.account, p.day, (SELECT sum(" + CENTS + ") FROM entry e WHERE e.account_id = p.account"
+						+ " AND e.posted_on <= p.day AND e.status IN " + statuses + ") AS cents"
+						+ " FROM (SELECT json_extract(value, '$[0]') AS account, json_extract(value, '$[1]') AS day"
+						+ " FROM json_each(:pairs)) p")
+					.param("pairs", json)
+					.query((rs, i) -> found.computeIfAbsent(rs.getLong("account"), account -> new LinkedHashMap<>())
+						.put(LocalDate.parse(rs.getString("day")), BigDecimal.valueOf(rs.getLong("cents"), 2)))
+					.list();
+			}
+			Map<Long, Map<LocalDate, BigDecimal>> unmodifiable = new LinkedHashMap<>();
+			found.forEach((account, balances) -> unmodifiable.put(account, java.util.Collections.unmodifiableMap(balances)));
+			return java.util.Collections.unmodifiableMap(unmodifiable);
+		});
+	}
+
+	@Override
+	public Map<Long, LocalDate> firstPostedOnOf(Collection<Long> accountIds) {
+		List<Long> all = accountIds.stream().distinct().sorted().toList();
+		return cachedValue(new Query("firstPostedOnOf", all), () -> postedOnByAccount(all,
+				"SELECT account_id, min(posted_on) AS day FROM entry WHERE account_id IN (:ids) AND status <> 'REMOVED'"
+						+ " GROUP BY account_id",
+				spec -> spec));
+	}
+
+	@Override
+	public Map<Long, LocalDate> lastPostedOnOf(Collection<Long> accountIds, LocalDate upTo) {
+		List<Long> all = accountIds.stream().distinct().sorted().toList();
+		return cachedValue(new Query("lastPostedOnOf", all, upTo), () -> postedOnByAccount(all,
+				"SELECT account_id, max(posted_on) AS day FROM entry WHERE account_id IN (:ids) AND posted_on <= :upTo"
+						+ " GROUP BY account_id",
+				spec -> spec.param("upTo", upTo.toString())));
+	}
+
+	/** Um dia por conta ({@code account_id}, {@code day}), numa consulta por pedaço de ids. */
+	private Map<Long, LocalDate> postedOnByAccount(List<Long> all, String sql, UnaryOperator<StatementSpec> params) {
+		Map<Long, LocalDate> found = new LinkedHashMap<>();
 		for (int from = 0; from < all.size(); from += IDS_PER_QUERY) {
-			found.addAll(jdbc.sql("SELECT DISTINCT account_id FROM entry WHERE account_id IN (:ids)")
-				.param("ids", all.subList(from, Math.min(all.size(), from + IDS_PER_QUERY)))
-				.query(Long.class)
-				.list());
+			params.apply(jdbc.sql(sql).param("ids", all.subList(from, Math.min(all.size(), from + IDS_PER_QUERY))))
+				.query((rs, i) -> found.put(rs.getLong("account_id"), LocalDate.parse(rs.getString("day"))))
+				.list();
 		}
-		return found;
+		return java.util.Collections.unmodifiableMap(found);
 	}
 
 	@Override

@@ -168,4 +168,21 @@ public interface TransactionRepository {
 
 	/** O último dia com lançamento (de qualquer status) na conta até {@code upTo}, inclusive; vazio se não há. */
 	Optional<LocalDate> lastPostedOn(long accountId, LocalDate upTo);
+
+	/**
+	 * Os saldos de várias contas, cada uma nas suas datas, como {@link #balances(long, Collection, BalanceMode)}, numa
+	 * consulta por pedaço (#565, etapa 8: o patrimônio, o Início e o Mês sem uma consulta por conta). A conta sem data
+	 * não entra.
+	 */
+	Map<Long, Map<LocalDate, BigDecimal>> balancesOf(Map<Long, ? extends Collection<LocalDate>> datesByAccount,
+			BalanceMode mode);
+
+	/** {@link #firstPostedOn(long)} de várias contas numa consulta por pedaço; a conta sem lançamento não entra. */
+	Map<Long, LocalDate> firstPostedOnOf(Collection<Long> accountIds);
+
+	/** {@link #lastPostedOn(long, LocalDate)} de várias contas numa consulta por pedaço; a conta sem lançamento não entra. */
+	Map<Long, LocalDate> lastPostedOnOf(Collection<Long> accountIds, LocalDate upTo);
+
+	/** As contas dadas que têm algum lançamento (de qualquer status), numa consulta por pedaço de ids. */
+	Set<Long> accountsWithEntries(Collection<Long> accountIds);
 }

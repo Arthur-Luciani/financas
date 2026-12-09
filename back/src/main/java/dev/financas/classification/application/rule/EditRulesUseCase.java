@@ -97,6 +97,7 @@ public class EditRulesUseCase {
 	 * Uma página das regras na ordem em que valem, com o uso de cada uma agregado no banco (#558, etapas 3 e 7). Sem
 	 * busca e sem o filtro "Sem uso", a página sai do SQL; com eles, as regras passam em lotes pela mesma ordem.
 	 */
+	@Transactional(readOnly = true)
 	public Page page(String query, Filter filter, int limit, int offset) {
 		Map<Long, ResolutionRepository.RuleUse> uses = resolutions.ruleUses();
 		Counts counts = counts(uses);
@@ -288,6 +289,7 @@ public class EditRulesUseCase {
 	}
 
 	/** O que mudaria: sem id, uma regra nova no topo; com id, a regra editada no lugar. */
+	@Transactional(readOnly = true)
 	public PreviewReport preview(Rule rule) {
 		return preview(rule, Reclassifier.BATCH);
 	}
@@ -296,6 +298,7 @@ public class EditRulesUseCase {
 	 * A prévia passando pelo histórico em lotes de {@code batch} (#558, etapa 5): cada lote com o classificador das
 	 * transações dele; o relatório é o mesmo para qualquer tamanho.
 	 */
+	@Transactional(readOnly = true)
 	public PreviewReport preview(Rule rule, int batch) {
 		Integer priority = rule.id() == null ? null : rules.findExisting(rule.id()).priority();
 		check(rule, reclassifier.classifierFor(List.of(), Also.rules(rule)));
@@ -314,11 +317,13 @@ public class EditRulesUseCase {
 	}
 
 	/** O que mudaria ao excluir a regra: o que volta para a revisão ou cai na regra de baixo. */
+	@Transactional(readOnly = true)
 	public PreviewReport previewDelete(long id) {
 		return previewDelete(id, Reclassifier.BATCH);
 	}
 
 	/** A prévia da exclusão em lotes de {@code batch}, como {@link #preview(Rule, int)}. */
+	@Transactional(readOnly = true)
 	public PreviewReport previewDelete(long id, int batch) {
 		rules.findExisting(id);
 		PreviewReport.Combined combined = new PreviewReport.Combined(null);

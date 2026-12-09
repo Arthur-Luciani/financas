@@ -162,6 +162,7 @@ public class ReviewUseCase {
 	 *
 	 * @param month o mês (pela data da operação)
 	 */
+	@Transactional(readOnly = true)
 	public Month month(YearMonth month) {
 		List<Transaction> ofTheMonth = ofTheMonth(month);
 		return new Month(queue(ofTheMonth), reviewed(ofTheMonth));

@@ -200,6 +200,27 @@ public class RecordingTransactionRepository implements TransactionRepository {
 		return delegate.lastPostedOn(accountId, upTo);
 	}
 
+	@Override
+	public Map<Long, Map<LocalDate, BigDecimal>> balancesOf(Map<Long, ? extends Collection<LocalDate>> datesByAccount,
+			BalanceMode mode) {
+		return delegate.balancesOf(datesByAccount, mode);
+	}
+
+	@Override
+	public Map<Long, LocalDate> firstPostedOnOf(Collection<Long> accountIds) {
+		return delegate.firstPostedOnOf(accountIds);
+	}
+
+	@Override
+	public Map<Long, LocalDate> lastPostedOnOf(Collection<Long> accountIds, LocalDate upTo) {
+		return delegate.lastPostedOnOf(accountIds, upTo);
+	}
+
+	@Override
+	public Set<Long> accountsWithEntries(Collection<Long> accountIds) {
+		return delegate.accountsWithEntries(accountIds);
+	}
+
 	private static AggregateKey key(long id) {
 		return new AggregateKey(LedgerAggregates.TRANSACTION, id);
 	}
