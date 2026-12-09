@@ -1051,3 +1051,12 @@ A etapa 1 anotou 152,4 s antes da entrega em outra máquina; o tempo varia entre
   medida (só leituras), que o "Decidido" desta etapa não pediu.
 
 **Pendências.** Nenhuma.
+
+**Verificado:** `cd back && mvn -B clean install` verde (1561 testes, `resumo.md` sem nenhum achado), o `ScaleFlowTest`
+e o `ScaleManyFlowTest` mais duas vezes com as mesmas contagens, `node tools/verificar.mjs` ("nada a apontar") e
+`node --test tools/*.test.mjs` (478 verdes).
+
+**Code review** (`/code-review` sobre `origin/entrega/565-comando-repetido...HEAD`): o desfazer achava a alteração pela
+mais nova do histórico, e não pela da correção → resolvida aqui (o `changeSetId` da resposta da correção); as gravações
+medidas sem conferir a resposta (uma recusa mediria o caminho do erro dentro do orçamento) → resolvida aqui (`.ok()`
+nas três); o `GET /api/history` entre duas medidas, fora de uma → resolvida aqui (saiu com a primeira).

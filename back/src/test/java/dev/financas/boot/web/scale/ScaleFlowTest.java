@@ -169,14 +169,19 @@ class ScaleFlowTest extends FlowTest {
 			measure(measures, seen, "GET /api/rules", () -> api().get("/api/rules"));
 			measure(measures, seen, "GET /api/join-suggestions", () -> api().get("/api/join-suggestions"));
 			measure(measures, seen, "GET /api/overview", () -> api().get("/api/overview"));
+			// as gravações conferem a resposta: uma recusa mediria o caminho do erro, dentro do orçamento
 			measure(measures, seen, "POST /api/review/{id}", () -> api()
-				.post(Map.of("scope", "ONLY_THIS", "accountId", category), "/api/review/{id}", toReview));
-			measure(measures, seen, "POST /api/transactions/{id}/correction", () -> api().post(
-					Map.of("scope", "ONLY_THIS", "accountId", category), "/api/transactions/{id}/correction",
-					transaction));
-			long correction = api().get("/api/history?limit=1").ok().get("changeSets").get(0).get("id").asLong();
+				.post(Map.of("scope", "ONLY_THIS", "accountId", category), "/api/review/{id}", toReview)
+				.ok());
+			long[] correction = new long[1];
+			measure(measures, seen, "POST /api/transactions/{id}/correction", () -> correction[0] = api()
+				.post(Map.of("scope", "ONLY_THIS", "accountId", category), "/api/transactions/{id}/correction",
+						transaction)
+				.ok()
+				.get("changeSetId")
+				.asLong());
 			measure(measures, seen, "POST /api/history/{id}/undo",
-					() -> api().post(Map.of(), "/api/history/{id}/undo", correction));
+					() -> api().post(Map.of(), "/api/history/{id}/undo", correction[0]).ok());
 		}
 		finally {
 			// as unidades voltam para os outros sensores, que o FlowTest chama depois do teste
