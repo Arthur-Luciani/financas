@@ -48,7 +48,8 @@ jobs:
             const eventName = process.env.GH_EVENT;
             let prs = [];
             try {
-              prs = JSON.parse(process.env.WF_PRS || "[]");
+              const parsed = JSON.parse(process.env.WF_PRS || "[]");
+              if (Array.isArray(parsed)) prs = parsed;
             } catch {
               prs = [];
             }
