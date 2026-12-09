@@ -152,7 +152,8 @@ class CorrectionController {
 	CorrectionResponse correct(@PathVariable long id, @RequestBody CorrectionRequest request) {
 		Recorded<CorrectTransactionUseCase.Corrected> recorded = correct.correct(request.toCommand(id));
 		return new CorrectionResponse(TransactionView.of(recorded.value().transaction()),
-				ResolutionView.of(resolution.of(id)), recorded.changeSetId(), OutcomeView.of(recorded.value().outcome()));
+				ResolutionView.of(recorded.value().resolution()), recorded.changeSetId(),
+				OutcomeView.of(recorded.value().outcome()));
 	}
 
 	@PostMapping("/api/transactions/{id}/correction/preview")
@@ -191,7 +192,7 @@ class CorrectionController {
 		}
 		Recorded<ReviewUseCase.Decision> recorded = review.decide(request.toCommand(id));
 		return new ReviewResponse(TransactionView.of(recorded.value().transaction()),
-				ResolutionView.of(resolution.of(id)), recorded.value().leftTheQueue(), recorded.changeSetId(),
+				ResolutionView.of(recorded.value().resolution()), recorded.value().leftTheQueue(), recorded.changeSetId(),
 				OutcomeView.of(recorded.value().outcome()));
 	}
 
@@ -205,7 +206,8 @@ class CorrectionController {
 	ReviewEditResponse edit(@PathVariable long id, @RequestBody ReviewEditRequest request) {
 		Recorded<ReviewUseCase.Edit> recorded = review.edit(editCommand(id, request));
 		return new ReviewEditResponse(TransactionView.of(recorded.value().transaction()),
-				ResolutionView.of(resolution.of(id)), recorded.changeSetId(), OutcomeView.of(recorded.value().outcome()));
+				ResolutionView.of(recorded.value().resolution()), recorded.changeSetId(),
+				OutcomeView.of(recorded.value().outcome()));
 	}
 
 	private static ReviewUseCase.EditCommand editCommand(long id, ReviewEditRequest request) {

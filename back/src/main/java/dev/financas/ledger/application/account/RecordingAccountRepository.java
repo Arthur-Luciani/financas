@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
 import dev.financas.history.application.ChangeRecorder;
+import dev.financas.history.domain.AggregateChange;
 import dev.financas.history.domain.AggregateKey;
 import dev.financas.ledger.application.LedgerAggregates;
 import dev.financas.ledger.domain.account.Account;
@@ -36,7 +37,7 @@ public class RecordingAccountRepository implements AccountRepository {
 
 	@Override
 	public Account save(Account account) {
-		Account before = account.id() == null ? null : delegate.findById(account.id()).orElse(null);
+		Account before = account.id() == null ? null : before(account.id());
 		Account saved = delegate.save(account);
 		recorder.changed(key(saved.id()), before, saved);
 		return saved;
@@ -44,7 +45,7 @@ public class RecordingAccountRepository implements AccountRepository {
 
 	@Override
 	public void delete(long id) {
-		Account before = delegate.findById(id).orElse(null);
+		Account before = before(id);
 		delegate.delete(id);
 		recorder.changed(key(id), before, null);
 	}
@@ -92,6 +93,11 @@ public class RecordingAccountRepository implements AccountRepository {
 	@Override
 	public List<Account> findNameCandidates(String name) {
 		return delegate.findNameCandidates(name);
+	}
+
+	@Override
+	public List<Account> findNameCandidates(Collection<String> names) {
+		return delegate.findNameCandidates(names);
 	}
 
 	@Override
@@ -152,6 +158,15 @@ public class RecordingAccountRepository implements AccountRepository {
 	@Override
 	public List<Account> findByIds(Collection<Long> ids) {
 		return delegate.findByIds(ids);
+	}
+
+	/**
+	 * O antes: o último depois que a alteração aberta já tem, ou, se ele ainda não mudou nela, o que está no banco (o
+	 * primeiro antes sempre vem do banco, ADR-0016; #565).
+	 */
+	private Account before(long id) {
+		Optional<AggregateChange> open = recorder.openChange(key(id));
+		return open.isPresent() ? (Account) open.get().after() : delegate.findById(id).orElse(null);
 	}
 
 	private static AggregateKey key(long id) {

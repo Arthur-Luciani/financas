@@ -1,6 +1,8 @@
 package dev.financas.ledger.application.transaction;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,10 +41,12 @@ public class JoinTransactionsUseCase {
 	@Transactional
 	public Recorded<Transaction> join(long id, long otherId) {
 		return recorder.recorded(ChangeCause.TRANSACTION, () -> {
-			Transaction tx = transactions.findExisting(id);
-			Transaction other = transactions.findExisting(otherId);
-			transactions.requireNotOpeningBalance(id);
-			transactions.requireNotOpeningBalance(otherId);
+			// as duas numa leitura só, e a conferência do saldo de abertura numa consulta (#565)
+			Map<Long, Transaction> both = new HashMap<>();
+			transactions.findByIds(List.of(id, otherId)).forEach(found -> both.put(found.id(), found));
+			Transaction tx = both.containsKey(id) ? both.get(id) : transactions.findExisting(id);
+			Transaction other = both.containsKey(otherId) ? both.get(otherId) : transactions.findExisting(otherId);
+			transactions.requireNoneIsOpeningBalance(List.of(id, otherId));
 			Transaction joined = tx.join(other, ClassificationSource.MANUAL);
 			recorder.describe("Juntar 2 transações");
 			return transactions.saveAll(List.of(joined), List.of(otherId)).getFirst();

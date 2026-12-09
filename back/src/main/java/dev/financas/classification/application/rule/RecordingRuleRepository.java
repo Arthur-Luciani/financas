@@ -15,6 +15,7 @@ import dev.financas.classification.application.ClassificationAggregates;
 import dev.financas.classification.domain.Stamp;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.history.application.ChangeRecorder;
+import dev.financas.history.domain.AggregateChange;
 import dev.financas.history.domain.AggregateKey;
 
 /**
@@ -41,7 +42,7 @@ public class RecordingRuleRepository implements RuleRepository {
 
 	@Override
 	public Rule save(Rule rule) {
-		Rule before = rule.id() == null ? null : delegate.findById(rule.id()).orElse(null);
+		Rule before = rule.id() == null ? null : before(rule.id());
 		Rule saved = delegate.save(stamped(rule, before));
 		recorder.changed(key(saved.id()), before, saved);
 		return saved;
@@ -49,7 +50,7 @@ public class RecordingRuleRepository implements RuleRepository {
 
 	@Override
 	public void delete(long id) {
-		Rule before = delegate.findById(id).orElse(null);
+		Rule before = before(id);
 		delegate.delete(id);
 		recorder.changed(key(id), before, null);
 	}
@@ -139,6 +140,15 @@ public class RecordingRuleRepository implements RuleRepository {
 			return rule.withStamp(Stamp.createdAt(clock.instant()));
 		}
 		return rule.withStamp(before.decidesTheSameAs(rule) ? before.stamp() : Stamp.changed(before.stamp(), clock.instant()));
+	}
+
+	/**
+	 * O antes: o último depois que a alteração aberta já tem, ou, se ele ainda não mudou nela, o que está no banco (o
+	 * primeiro antes sempre vem do banco, ADR-0016; #565).
+	 */
+	private Rule before(long id) {
+		Optional<AggregateChange> open = recorder.openChange(key(id));
+		return open.isPresent() ? (Rule) open.get().after() : delegate.findById(id).orElse(null);
 	}
 
 	private static AggregateKey key(long id) {

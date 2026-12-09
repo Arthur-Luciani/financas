@@ -42,6 +42,14 @@ apagar), antes de ela ir ao banco. Escrita por fora do repositório (SQL de outr
 do banco) não pode existir para um tipo lido pela peça; quem adota a peça confere isso e registra no Javadoc. Só se
 guarda o que é imutável: as entidades do domínio (CLAUDE.md) e listas imutáveis delas.
 
+**Nota (#565, etapa 6):** o tipo lido por chave pode ser esquecido só nas chaves gravadas (`wrote(tipo, chaves)`),
+quando a gravação sabe quais muda: as transações pelo id são esquecidas só nas gravadas e nas apagadas, e o que depende
+de outras (as consultas, as somas) fica num tipo à parte, esquecido inteiro em toda gravação. As regras candidatas
+(`JdbcCandidateRuleRepository`) são lidas pela peça no tipo `rule`, que o `JdbcRuleRepository`, o único que grava a
+tabela, esquece em toda gravação. De quem passa por todas, só o lote de agora fica para as
+leituras pelo id (`findBatch`, `findPendingBatch`: o "antes" do histórico e a gravação do lote saem dele), e o lote
+seguinte esquece o anterior; o `findAll` não fica. Guardar todos faria a transação segurar o livro inteiro.
+
 ### 4. O antes e o depois do ADR-0016 continuam vindo do banco
 O "antes" de um agregado é o que o banco tinha na **primeira leitura dele na transação**; o "depois", o que o banco
 devolveu depois da gravação, que esquece o tipo e por isso relê. Uma leitura servida pela peça é a do banco naquela
@@ -52,6 +60,23 @@ transação: o SQLite a isola (serializável), outra transação não muda o que
 A peça entra com as contas de sistema (`JdbcAccountRepository.findSystem` e `findSystemAccounts`), e as etapas
 seguintes da #565 a levam às transações e à classificação, aos favorecidos, regras e contas, e às leituras e eventos,
 cada uma com o teste de que a leitura não se repete.
+
+O sensor de comando repetido segue a mesma regra desde a etapa 6 da #565 (emenda ao ADR-0052, item 1): a leitura
+depois de uma gravação da tabela dela não repete a de antes.
+
+**Nota (#565, etapa 7):** a peça evita reler a **mesma chave**; chaves diferentes do mesmo tipo lidas por camadas
+diferentes da requisição (o caso de uso e o classificador) continuam sendo leituras separadas, e o sensor não as conta
+como N+1 (emenda ao ADR-0052, item 1: o N+1 é por ponto do código). O laço que lê uma chave por volta se corrige no
+código: junta as chaves antes (as contas das regras de quem junta favorecidos, as das partes de uma divisão) ou lê de
+uma vez o que os trechos seguintes vão conferir (`TrackedAggregate.prepare`, no desfazer). E o que a tela mostra depois
+de uma edição se lê na mesma transação dela, para a peça valer (`EditPayeesUseCase.shown`).
+
+**Nota (#565, etapa 8):** a cascata do banco (item 3) tem um caminho só, explícito: o tipo
+`TransactionReads.GONE_WITH_TRANSACTION`, pela chave do id da transação, é o das linhas que somem com a transação do livro
+apagada (a resolução, `JdbcResolutionRepository`), e o `JdbcTransactionRepository` o esquece nos ids que apaga, no mesmo
+`saveAll`. A marca da revisão (`JdbcReviewMarkRepository`, tipo `review_mark`) não tem cascata e é gravada só pelo
+repositório dela. As rotas que só leem (a lista de favorecidos, a de regras, a Revisar, as sugestões e as prévias) abrem
+uma transação só de leitura no caso de uso, para a peça valer nelas (Consequências).
 
 ## Alternativas consideradas
 

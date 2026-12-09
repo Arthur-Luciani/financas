@@ -16,6 +16,15 @@ public interface OrderSearchRepository {
 	/** O resultado guardado da transação, se ela já foi buscada. */
 	Optional<OrderSearch> findByTransactionId(long transactionId);
 
+	/** Os resultados guardados dessas transações, por transação (o desempate, #565); a não buscada não entra. */
+	java.util.Map<Long, OrderSearch> findByTransactionIds(java.util.Collection<Long> transactionIds);
+
+	/** Das transações dadas, as que já foram buscadas (a busca de um período numa consulta só, #565). */
+	java.util.Set<Long> searchedAmong(java.util.Collection<Long> transactionIds);
+
+	/** A transação tem o pedido achado? (a busca de novo, que não troca um "achou"). */
+	boolean isFound(long transactionId);
+
 	/** Quando a transação foi buscada pela última vez. */
 	Optional<Instant> searchedAt(long transactionId);
 

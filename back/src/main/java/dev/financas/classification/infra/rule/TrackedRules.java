@@ -2,8 +2,11 @@ package dev.financas.classification.infra.rule;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -50,26 +53,70 @@ public class TrackedRules implements TrackedAggregate<Rule> {
 	}
 
 	@Override
-	public Optional<Rule> find(long id) {
-		return rules.findById(id);
+	public Map<Long, Rule> findByIds(Collection<Long> ids) {
+		Map<Long, Rule> found = new HashMap<>();
+		rules.findByIds(ids).forEach(rule -> found.put(rule.id(), rule));
+		return found;
 	}
 
+	/** O favorecido e as contas de todas as regras que voltam conferidos numa leitura cada (#565). */
 	@Override
 	public void restore(List<Rule> states, List<Long> removedIds) {
 		removedIds.forEach(rules::delete);
+		Set<Long> payeeIds = new HashSet<>();
+		for (Rule state : states) {
+			if (state.when().payeeId() != null) {
+				payeeIds.add(state.when().payeeId());
+			}
+		}
+		Set<Long> accountIds = accountIdsOf(states);
+		Set<Long> existingPayees = new HashSet<>();
+		if (!payeeIds.isEmpty()) {
+			payees.findByIds(payeeIds).forEach(payee -> existingPayees.add(payee.id()));
+		}
+		Set<Long> existingAccounts = new HashSet<>();
+		if (!accountIds.isEmpty()) {
+			accounts.findByIds(accountIds).forEach(account -> existingAccounts.add(account.id()));
+		}
 		for (Rule state : states) {
 			Long payeeId = state.when().payeeId();
-			if (payeeId != null && payees.findById(payeeId).isEmpty()) {
+			if (payeeId != null && !existingPayees.contains(payeeId)) {
 				throw new IllegalStateException("O favorecido " + payeeId + " não existe mais: refaça antes a alteração que o criou");
 			}
 			for (Long accountId : new Long[] { state.when().accountId(), state.then().counterAccountId() }) {
-				if (accountId != null && accounts.findById(accountId).isEmpty()) {
+				if (accountId != null && !existingAccounts.contains(accountId)) {
 					throw new IllegalStateException(
 							"A conta " + accountId + " não existe mais: refaça antes a alteração que a criou");
 				}
 			}
 			rules.save(state);
 		}
+	}
+
+	/**
+	 * As contas de todas as regras que o desfazer vai restaurar, numa leitura: os trechos de regra entre os de
+	 * favorecido (juntar, separar) as conferem sem ler cada um as suas (#565, etapa 7). Só vale dentro da transação do
+	 * desfazer ({@code UndoChangeSetUseCase.execute}): é a peça do ADR-0053 que guarda o que se leu aqui para o
+	 * {@link #restore}; sem transação, seria uma leitura a mais.
+	 */
+	@Override
+	public void prepare(List<Rule> states) {
+		Set<Long> accountIds = accountIdsOf(states);
+		if (!accountIds.isEmpty()) {
+			accounts.findByIds(accountIds);
+		}
+	}
+
+	private static Set<Long> accountIdsOf(List<Rule> states) {
+		Set<Long> accountIds = new HashSet<>();
+		for (Rule state : states) {
+			for (Long accountId : new Long[] { state.when().accountId(), state.then().counterAccountId() }) {
+				if (accountId != null) {
+					accountIds.add(accountId);
+				}
+			}
+		}
+		return accountIds;
 	}
 
 	@Override

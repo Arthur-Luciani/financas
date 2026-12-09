@@ -256,6 +256,7 @@ public class ListPayeesUseCase {
 	 *
 	 * @param focus o favorecido que a página precisa conter (a URL {@code ?favorecido=}); nulo, a de {@code offset}
 	 */
+	@Transactional(readOnly = true)
 	public Page execute(String query, Filter filter, int limit, int offset, Long focus) {
 		Built built = build();
 		String q = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
@@ -288,16 +289,23 @@ public class ListPayeesUseCase {
 		from = Math.min(from, Math.max(0, (matching.size() - 1) / limit * limit));
 		List<Entry> slice = matching.subList(from, Math.min(matching.size(), from + limit));
 		List<Long> ids = slice.stream().map(Entry::id).filter(Objects::nonNull).toList();
+		List<Rule> ofPayees = rules.findByPayees(ids);
+		boolean withGeneral = filter == Filter.ALL || filter == Filter.WITH_RULE;
+		List<Rule> generalRules = withGeneral ? rules.findGeneral(GENERAL_LIMIT) : List.of();
+		// as dos favorecidos e as gerais como na tela de uma vez: o uso das regras é lido uma vez só (#565, etapa 8)
+		List<Rule> shownRules = new ArrayList<>(ofPayees);
+		shownRules.addAll(generalRules);
+		List<EditRulesUseCase.Entry> entries = editRules.entries(shownRules);
 		Map<Long, List<EditRulesUseCase.Entry>> byPayee = new HashMap<>();
-		editRules.entries(rules.findByPayees(ids)).forEach(
+		entries.subList(0, ofPayees.size()).forEach(
 				entry -> byPayee.computeIfAbsent(entry.rule().when().payeeId(), k -> new ArrayList<>()).add(entry));
 		byPayee.values().forEach(list -> list.sort(Comparator.comparingInt(EditRulesUseCase.Entry::position)));
 		List<Item> items = slice.stream()
 			.map(e -> new Item(e, e.id() == null ? List.of() : byPayee.getOrDefault(e.id(), List.of())))
 			.toList();
 		General general = new General(List.of(), 0);
-		if (filter == Filter.ALL || filter == Filter.WITH_RULE) {
-			List<EditRulesUseCase.Entry> first = editRules.entries(rules.findGeneral(GENERAL_LIMIT));
+		if (withGeneral) {
+			List<EditRulesUseCase.Entry> first = List.copyOf(entries.subList(ofPayees.size(), entries.size()));
 			boolean shown = !first.isEmpty() && (q.isEmpty()
 					|| first.stream().anyMatch(entry -> entry.label().toLowerCase(Locale.ROOT).contains(q)));
 			if (shown) {

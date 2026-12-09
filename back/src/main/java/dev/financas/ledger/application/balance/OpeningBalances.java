@@ -1,7 +1,9 @@
 package dev.financas.ledger.application.balance;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -47,7 +49,27 @@ public class OpeningBalances {
 	 * marca, que é uma por conta), fica uma só: a marcada.
 	 */
 	public void refresh(Account account) {
-		List<BalanceAssertion> all = anchors.findByAccount(account.id());
+		refresh(account, anchors.findByAccount(account.id()));
+	}
+
+	/**
+	 * Refaz a abertura das contas (o fim de uma alteração, {@link OpeningBalanceOnChangeSetClose}): as âncoras de
+	 * todas numa leitura só (#565, etapa 2); a conta sem âncora para aí, sem ler mais nada.
+	 */
+	public void refresh(Collection<Long> accountIds) {
+		if (accountIds.isEmpty()) {
+			return;
+		}
+		Map<Long, List<BalanceAssertion>> anchored = anchors.findByAccounts(accountIds);
+		if (anchored.isEmpty()) {
+			return;
+		}
+		// só as contas com âncora, uma a uma: o mais comum é uma só
+		anchored.forEach((accountId, all) -> accounts.findById(accountId).ifPresent(account -> refresh(account, all)));
+	}
+
+	/** Refaz a abertura da conta pelas âncoras dela (por data). */
+	private void refresh(Account account, List<BalanceAssertion> all) {
 		if (all.isEmpty()) {
 			return;
 		}

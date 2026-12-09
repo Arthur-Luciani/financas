@@ -3,6 +3,7 @@ package dev.financas.history.application;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -103,6 +104,19 @@ public class ChangeRecorder {
 	public List<AggregateChange> openChanges() {
 		OpenChangeSet open = current.get();
 		return open == null ? List.of() : open.changes();
+	}
+
+	/**
+	 * A mudança já anotada do agregado na alteração aberta desta thread (o primeiro antes e o último depois); vazia
+	 * fora de uma alteração ou se ele ainda não mudou nela. Os repositórios que anotam a usam para não reler do banco o
+	 * antes que a alteração já tem (#565): o primeiro antes de cada agregado continua vindo do banco (ADR-0016). O
+	 * depois anotado é o último estado que passou por um repositório que anota; uma escrita no banco que não passa por
+	 * um deles (a cascata de uma chave estrangeira, o {@code releaseIdentifiersFor} do desfazer) não o atualiza. Para o
+	 * registro isso não muda nada (o lote guarda o primeiro antes); só o carimbo de favorecido e regra usa esse estado.
+	 */
+	public Optional<AggregateChange> openChange(AggregateKey key) {
+		OpenChangeSet open = current.get();
+		return open == null ? Optional.empty() : open.changeOf(key);
 	}
 
 	/** O texto da alteração aberta para a tela; a última descrição vale. */

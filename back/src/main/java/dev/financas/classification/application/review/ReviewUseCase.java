@@ -23,6 +23,7 @@ import dev.financas.classification.application.Outcomes;
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.correction.CorrectTransactionUseCase;
+import dev.financas.classification.application.resolution.GetResolutionUseCase;
 import dev.financas.classification.application.tally.TallyRepository;
 import dev.financas.classification.domain.classifier.Candidates;
 import dev.financas.classification.domain.classifier.Classifier;
@@ -68,9 +69,12 @@ public class ReviewUseCase {
 
 	private final Outcomes outcomes;
 
+	private final GetResolutionUseCase resolutions;
+
 	public ReviewUseCase(TransactionRepository transactions, Reclassifier reclassifier,
 			CorrectTransactionUseCase correct, ReviewMarkRepository marks,
-			ChangeRecorder recorder, CompanyNames companyNames, Outcomes outcomes, TallyRepository tallies) {
+			ChangeRecorder recorder, CompanyNames companyNames, Outcomes outcomes, TallyRepository tallies,
+			GetResolutionUseCase resolutions) {
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
 		this.correct = correct;
@@ -79,6 +83,7 @@ public class ReviewUseCase {
 		this.companyNames = companyNames;
 		this.outcomes = outcomes;
 		this.tallies = tallies;
+		this.resolutions = resolutions;
 	}
 
 	/** O que a decisão fez dentro da alteração: as que saíram junto e o que foi gravado (ainda sem a contagem). */
@@ -113,10 +118,12 @@ public class ReviewUseCase {
 	/**
 	 * A decisão da revisão.
 	 *
+	 * @param resolution   o que a tela de resolução mostra dela depois da decisão, na mesma transação do banco
 	 * @param leftTheQueue as outras pendentes que saíram da fila junto (o cadastro passou a alcançá-las)
 	 * @param outcome      o que a decisão gravou (para o aviso), com a contagem da alteração
 	 */
-	public record Decision(Transaction transaction, List<Long> leftTheQueue, Outcome outcome) {
+	public record Decision(Transaction transaction, GetResolutionUseCase.View resolution, List<Long> leftTheQueue,
+			Outcome outcome) {
 	}
 
 	/**
@@ -140,9 +147,10 @@ public class ReviewUseCase {
 	/**
 	 * A mudança de uma revisada, feita.
 	 *
-	 * @param outcome o que a mudança gravou (só esta), com a contagem da alteração
+	 * @param resolution o que a tela de resolução mostra dela depois da mudança, na mesma transação do banco
+	 * @param outcome    o que a mudança gravou (só esta), com a contagem da alteração
 	 */
-	public record Edit(Transaction transaction, Outcome outcome) {
+	public record Edit(Transaction transaction, GetResolutionUseCase.View resolution, Outcome outcome) {
 	}
 
 	/** O mês na revisão: a fila e as revisadas, de uma leitura só do Livro. */
@@ -154,6 +162,7 @@ public class ReviewUseCase {
 	 *
 	 * @param month o mês (pela data da operação)
 	 */
+	@Transactional(readOnly = true)
 	public Month month(YearMonth month) {
 		List<Transaction> ofTheMonth = ofTheMonth(month);
 		return new Month(queue(ofTheMonth), reviewed(ofTheMonth));
@@ -265,7 +274,8 @@ public class ReviewUseCase {
 			return new Decided(left, outcome);
 		});
 		Decided decided = recorded.value();
-		return new Recorded<>(new Decision(transactions.findExisting(id), decided.leftTheQueue(),
+		GetResolutionUseCase.View view = resolutions.of(id);
+		return new Recorded<>(new Decision(view.transaction(), view, decided.leftTheQueue(),
 				decided.outcome().withAlong(outcomes.along(recorded.changeSetId(), id))), recorded.changeSetId());
 	}
 
@@ -297,7 +307,8 @@ public class ReviewUseCase {
 					+ Labels.account(now, command.accountId()) + " · só esta");
 			return done;
 		});
-		return new Recorded<>(new Edit(transactions.findExisting(id),
+		GetResolutionUseCase.View view = resolutions.of(id);
+		return new Recorded<>(new Edit(view.transaction(), view,
 				recorded.value().withAlong(outcomes.along(recorded.changeSetId(), id))), recorded.changeSetId());
 	}
 
@@ -310,22 +321,28 @@ public class ReviewUseCase {
 
 	private EditPlan plan(EditCommand command) {
 		long id = command.transactionId();
-		Transaction tx = transactions.findExisting(id);
-		ReviewMark mark = marks.findByTransaction(id)
-			.filter(found -> !tx.isPending())
-			.orElseThrow(() -> new IllegalArgumentException("Esta transação não foi revisada"));
+		// a marca e as da mesma decisão primeiro: a transação e o grupo dela vêm numa leitura só (#565)
+		Optional<ReviewMark> found = marks.findByTransaction(id);
+		List<Long> sameDecision = found.map(mark -> marks.findByDecision(mark.decidedWith())
+			.stream()
+			.map(ReviewMark::transactionId)
+			.filter(other -> other != id)
+			.toList()).orElse(List.of());
+		Map<Long, Transaction> read = new HashMap<>();
+		transactions.findByIds(Stream.concat(Stream.of(id), sameDecision.stream()).toList())
+			.forEach(other -> read.put(other.id(), other));
+		Transaction tx = read.containsKey(id) ? read.get(id) : transactions.findExisting(id);
+		if (found.isEmpty() || tx.isPending()) {
+			throw new IllegalArgumentException("Esta transação não foi revisada");
+		}
 		Classifier now = reclassifier.classifierFor(List.of(tx));
 		boolean rememberable = remembersByDefault(tx);
 		Optional<Payee> payee = rememberable ? now.payees().resolveOrDraft(tx.facts().getFirst().counterparty())
 				: Optional.empty();
 		String payeeName = payeeName(tx, reclassifier.resolutionOf(tx), rememberable);
-		List<Long> sameDecision = marks.findByDecision(mark.decidedWith())
-			.stream()
-			.map(ReviewMark::transactionId)
-			.filter(other -> other != id)
-			.toList();
-		List<Transaction> group = transactions.findByIds(sameDecision)
-			.stream()
+		List<Transaction> group = sameDecision.stream()
+			.map(read::get)
+			.filter(Objects::nonNull)
 			.filter(other -> !other.isPending())
 			.sorted(Comparator.comparing(Transaction::id))
 			.toList();

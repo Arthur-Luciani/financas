@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import dev.financas.boot.support.TestDatabase;
+import dev.financas.boot.support.sensors.RepeatedStatementSensor;
+import dev.financas.boot.support.sensors.WorkUnit;
+import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.account.AccountClass;
 import dev.financas.ledger.domain.account.AccountType;
@@ -52,7 +56,7 @@ class JdbcTransactionRepositoryTest {
 
 	@BeforeEach
 	void setUp() {
-		jdbc = TestDatabase.copyIn(dir);
+		jdbc = TestDatabase.observedCopyIn(dir);
 		JdbcAccountRepository accounts = new JdbcAccountRepository(jdbc, TestDatabase.JSON);
 		transactions = new JdbcTransactionRepository(jdbc);
 		suspense = accounts.findSystem(SystemAccount.SUSPENSE);
@@ -113,6 +117,34 @@ class JdbcTransactionRepositoryTest {
 		assertThat(second.facts()).extracting(Entry::id).containsExactly(inFactId);
 		assertThat(first.facts()).extracting(Entry::id).containsExactly(out.facts().getFirst().id());
 		assertThat(first.id()).isEqualTo(out.id());
+	}
+
+	@Test
+	void savingManyTransactionsReadsEachThingOnceForTheWholeSave() {
+		Transaction out = save(checking, "-500.00", DAY);
+		Transaction in = save(savings, "500.00", DAY.plusDays(1));
+		Transaction other = save(checking, "-87.40", DAY);
+		Transaction another = save(checking, "-12.00", DAY);
+		Transaction gone = save(savings, "30.00", DAY);
+		transactions.delete(gone.id());
+
+		List<Transaction> saved;
+		WorkUnit unit = WorkUnit.open("saveAll");
+		try {
+			saved = transactions.saveAll(List.of(out.join(in, MANUAL), other.classify(market, MANUAL),
+					another.classify(market, MANUAL), gone), List.of(in.id()));
+		}
+		finally {
+			unit.close();
+		}
+
+		assertThat(RepeatedStatementSensor.findings(unit)).isEmpty();
+		assertThat(unit.executions()).extracting(WorkUnit.Execution::sql)
+			.noneMatch(sql -> sql.startsWith("SELECT count(*)"));
+		assertThat(saved).extracting(Transaction::id).containsExactly(out.id(), other.id(), another.id(), gone.id());
+		assertThat(saved.get(1).counters()).extracting(entry -> entry.account().id()).containsExactly(market.id());
+		assertThat(transactions.findById(gone.id())).contains(saved.get(3));
+		assertThat(transactions.findById(in.id())).isEmpty();
 	}
 
 	@Test
@@ -202,6 +234,49 @@ class JdbcTransactionRepositoryTest {
 	}
 
 	@Test
+	void manyRefundsLookForTheirCandidatesInOneQueryWithTheSameAnswerAsOneByOne() {
+		Transaction out = save(checking, "-87.40", LocalDate.of(2026, 8, 3));
+		save(checking, "87.40", LocalDate.of(2026, 8, 4));
+		save(checking, "-87.40", LocalDate.of(2026, 8, 6));
+		Transaction other = save(savings, "-87.40", LocalDate.of(2026, 8, 3));
+		save(checking, "-12.00", LocalDate.of(2026, 8, 3));
+		Transaction twelve = save(savings, "-12.00", LocalDate.of(2026, 8, 1));
+		List<TransactionRepository.FactLookup> lookups = List.of(
+				new TransactionRepository.FactLookup(checking.id(), new BigDecimal("-87.40"), LocalDate.of(2026, 8, 5)),
+				new TransactionRepository.FactLookup(savings.id(), new BigDecimal("-12.00"), LocalDate.of(2026, 8, 2)),
+				new TransactionRepository.FactLookup(savings.id(), new BigDecimal("-87.40"), LocalDate.of(2026, 8, 2)));
+
+		List<Transaction> found;
+		WorkUnit unit = WorkUnit.open("devoluções");
+		try {
+			found = transactions.findByFacts(lookups);
+		}
+		finally {
+			unit.close();
+		}
+
+		assertThat(found).containsExactly(twelve, out);
+		assertThat(found).containsExactlyInAnyOrderElementsOf(lookups.stream()
+			.flatMap(lookup -> transactions.findByFact(lookup.accountId(), lookup.amount(), lookup.upTo()).stream())
+			.toList());
+		assertThat(unit.executions()).hasSize(1);
+		assertThat(other.id()).isNotNull();
+	}
+
+	@Test
+	void theOpeningBalancesAmongSomeTransactionsComeInOneQuery() {
+		Transaction opening = save(checking, "100.00", DAY);
+		Transaction plain = save(checking, "-10.00", DAY);
+		transactions.markOpeningBalance(opening.id(), checking.id());
+
+		assertThat(transactions.openingBalancesAmong(List.of(plain.id(), opening.id(), 999_999L)))
+			.containsExactly(opening.id());
+		assertThat(transactions.isOpeningBalance(plain.id())).isFalse();
+		assertThatThrownBy(() -> transactions.requireNoneIsOpeningBalance(List.of(plain.id(), opening.id())))
+			.isInstanceOf(IllegalStateException.class);
+	}
+
+	@Test
 	void theBalanceInSqlMatchesTheDomainBalance() {
 		save(checking, "1000.00", LocalDate.of(2026, 8, 1));
 		save(checking, "-87.40", LocalDate.of(2026, 8, 5));
@@ -261,6 +336,30 @@ class JdbcTransactionRepositoryTest {
 		assertThat(transactions.lastPostedOn(checking.id(), DAY.plusDays(3))).contains(DAY.plusDays(2));
 		assertThat(transactions.lastPostedOn(checking.id(), DAY.minusDays(4))).contains(DAY.minusDays(5));
 		assertThat(transactions.lastPostedOn(checking.id(), DAY.minusDays(6))).isEmpty();
+	}
+
+	@Test
+	void manyAccountsHaveTheSameBalancesAndDaysAsOneByOne() {
+		save(checking, "0.10", DAY.minusDays(5), EntryStatus.REMOVED);
+		save(checking, "0.20", DAY.minusDays(3));
+		save(checking, "1234567.89", DAY.plusDays(2), EntryStatus.PENDING);
+		save(savings, "999.99", DAY.minusDays(9));
+		List<LocalDate> days = List.of(DAY.minusDays(10), DAY.minusDays(3), DAY.plusDays(2));
+		List<Long> ids = List.of(checking.id(), savings.id(), market.id());
+
+		for (BalanceMode mode : BalanceMode.values()) {
+			Map<Long, Map<LocalDate, BigDecimal>> many = transactions.balancesOf(
+					Map.of(checking.id(), days, savings.id(), List.of(DAY), market.id(), List.of()), mode);
+			assertThat(many).containsOnlyKeys(checking.id(), savings.id());
+			assertThat(many.get(checking.id())).isEqualTo(transactions.balances(checking.id(), days, mode));
+			assertThat(many.get(savings.id())).isEqualTo(transactions.balances(savings.id(), List.of(DAY), mode));
+		}
+		assertThat(transactions.firstPostedOnOf(ids)).containsExactlyInAnyOrderEntriesOf(
+				Map.of(checking.id(), transactions.firstPostedOn(checking.id()).orElseThrow(), savings.id(),
+						DAY.minusDays(9)));
+		assertThat(transactions.lastPostedOnOf(ids, DAY)).containsExactlyInAnyOrderEntriesOf(
+				Map.of(checking.id(), DAY.minusDays(3), savings.id(), DAY.minusDays(9)));
+		assertThat(transactions.accountsWithEntries(ids)).containsExactlyInAnyOrder(checking.id(), savings.id());
 	}
 
 	private Transaction save(Account account, String amount, LocalDate day) {

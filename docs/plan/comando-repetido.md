@@ -665,6 +665,63 @@ lançamentos repetida em toda carga; e o classificador remontado pelo caso de us
 
 ### Handoff
 
+**Feito.**
+- `JdbcTransactionRepository` pela peça (ADR-0053): as transações por id no tipo `transaction`, esquecidas só nas
+  gravadas e apagadas (`TransactionReads.wrote(tipo, chaves)`, nova); as consultas e as somas no tipo
+  `transaction-query`, esquecidas inteiras em toda gravação; o `saveAll` confere antes de gravar com o estado que a
+  transação do banco já leu (sem `exists`, `requireNoEntryFromOutside` e `removeEntriesThatLeft` em laço) e relê o
+  gravado e o apagado numa consulta só. De quem passa por todas (`findBatch`, `findPendingBatch`), só o lote de agora
+  fica para as leituras pelo id (o "antes" do histórico e a gravação do lote saem dele), e o seguinte esquece o anterior;
+  o `findAll` não fica.
+- `findByFacts` (as saídas das devoluções numa procura só) e `openingBalancesAmong` (juntar, correção e edição da
+  revisão lendo as transações numa consulta).
+- Regras candidatas pela peça, por favorecido e por sujeito (`JdbcCandidateRuleRepository.ofPayees`/`ofSubjects`), no
+  tipo `rule`, que o `JdbcRuleRepository` (o único que grava a tabela) esquece em toda gravação.
+- Correção, revisão e edição da revisão devolvem a resolução lida na mesma transação (`Corrected.resolution`), sem a
+  segunda leitura do controller; a resposta da API não muda.
+- O sensor de comando repetido recomeça a contagem a cada gravação da tabela lida (resposta A da parada; emenda no
+  ADR-0052, nota no ADR-0053) e rotula o N+1 por trecho.
+- Testes: `TransactionReadsInTransactionTest` (gravação esquecendo só o que toca; só o último lote guardado),
+  `CandidateRulesInTransactionTest`, `SpringTransactionReadsTest` (`readAll` e `wrote` por chave),
+  `JdbcTransactionRepositoryTest` (`findByFacts`, `openingBalancesAmong`), `RepeatedStatementSensorTest` e `SqlTest`.
+
+**Medido** (`mvn -B install -Dskip.installnodenpm -Dskip.npm`, `back/target/sensores/resumo.md`):
+
+| | antes (entrega, `0277978`) | depois |
+|---|---|---|
+| Achados de comando repetido | 405 | 209 |
+| Linhas de `JdbcTransactionRepository` nas rotas da etapa | 110 | 0 |
+| Linhas do classificador (`JdbcCandidateRuleRepository`) nas rotas da etapa | 29 | 8 |
+| Plano, Escala, Leitura completa | 0 / 0 / 0 | 0 / 0 / 0 |
+| Tempo dos `*FlowTest` (soma do Surefire) | 160,6 s | 162,8 s |
+| Testes do back | 1527 | 1542 |
+
+**Decisões.**
+- Parada 1 (`/seguir A`): o sensor recomeça a contagem na gravação da tabela lida, em vez de lista de exceções.
+- Parada 2 (`/seguir A`): o "Pronto quando" lido como "sem achado de `JdbcTransactionRepository` nas rotas da etapa e
+  sem releitura do classificador"; as 8 linhas de N+1 das candidatas depois de uma mudança no cadastro vão para a
+  etapa 7.
+
+**Pegadinhas.**
+- Guardar os lotes inteiros faria a transação de quem passa pelo livro todo (edição de regra no escopo "regra", o
+  fechamento com o cadastro mudado) segurar o livro inteiro: por isso só o lote de agora fica. Sem guardar nenhum, o
+  "antes" do histórico relê o lote que acabou de vir (2 linhas N+1 em `POST /api/review/{id}` e na correção).
+- O sensor lê as tabelas pelo texto do SQL: a tabela apagada em cascata e a que vem depois de vírgula no `FROM` não
+  recomeçam a contagem (anotado no ADR-0052); nenhuma leitura das rotas cai nisso hoje.
+
+**Pendências.**
+- As 8 linhas de N+1 de `JdbcCandidateRuleRepository` (`POST /api/review/{id}` 5, a correção 2, o desfazer 1): o
+  classificador montado de novo para sujeitos novos depois de uma mudança no cadastro → etapa 7 deste plano (resposta A
+  da parada).
+- As contas de sistema lidas fora de transação (Handoff da etapa 5) → etapas 7 e 8 deste plano.
+- Os achados de `JdbcTransactionRepository` em `POST /api/orders/{transactionId}/search` e nos `eventos-pedidos` →
+  etapa 8 deste plano (leituras e eventos).
+
+**Code review** (`/code-review` sobre `origin/entrega/565-comando-repetido...HEAD`): os lotes guardados até o fim da
+transação (o livro inteiro na memória) → resolvida aqui (só o lote de agora; teste); o N+1 rotulado entre trechos
+diferentes → resolvida aqui (teste); a cascata e o `FROM a, b` fora das tabelas que o sensor vê → resolvida aqui (anotado
+no ADR-0052, sem leitura das rotas que caia nisso).
+
 ## 7. Favorecidos, regras e contas sem reler na transação
 
 **Revisar:** não — adoção da peça do ADR-0053; nenhum comportamento visível muda.
@@ -690,6 +747,9 @@ depois do `save`, o favorecido e as contas relidos pelo classificador e pelo fec
 ### Decidido
 - A peça do ADR-0053, sem cache entre requisições e sem lista de exceções.
 - `GET /api/payees` não muda aqui (etapa 8; o modelo de leitura dedicado é a #574).
+- Decisão da parada (`/seguir A` na issue, 2026-12-08): o N+1 do sensor só conta entre leituras que saem do mesmo
+  ponto do código (a mesma pilha, como num laço); a releitura da mesma chave conta sempre (emenda ao ADR-0052, item 1;
+  nota no ADR-0053). Os laços que sobram nas rotas desta etapa se corrigem no código.
 
 ### Parar se
 - Alguma escrita nessas tabelas acontecer fora do repositório do tipo sem jeito de esquecer o tipo nela.
@@ -701,6 +761,83 @@ depois do `save`, o favorecido e as contas relidos pelo classificador e pelo fec
 - `node tools/verificar.mjs` verde.
 
 ### Handoff
+
+**Feito.**
+- Favorecidos (pelo id e pelo dono do identificador), regras (pelo id e por favorecido, a mesma chave das candidatas),
+  contas pelo id, empresas pelo CNPJ e âncoras por conta pela peça do ADR-0053, cada repositório esquecendo o seu tipo
+  em toda gravação; o classificador lê as regras citadas numa consulta (`JdbcPayeeRepository`, `JdbcRuleRepository`,
+  `JdbcCandidateRuleRepository`, `JdbcAccountRepository`, `JdbcCompanyEntryRepository`,
+  `JdbcBalanceAssertionRepository`, `Reclassifier`).
+- O sensor de comando repetido (resposta A da parada): cada execução guarda a pilha do código do Cofre
+  (`WorkUnit.Execution.stack`, o `JdbcObserver`), e o N+1 é por pilha; a releitura, como antes. Emenda no ADR-0052
+  (item 1 e Status), nota no ADR-0053, `docs/desenvolvimento.md`.
+- Os laços que sobravam: a junção de favorecidos confere as contas das regras numa leitura
+  (`EditPayeesUseCase.requireRulesServe`); a divisão lê as contas das partes numa leitura
+  (`ClassifyTransactionUseCase.split`); o desfazer lê as contas de todas as regras que voltam antes do primeiro trecho
+  de regras (`TrackedAggregate.prepare`, novo, padrão vazio; `TrackedRules.prepare`); o "Padronizar nomes" para no
+  lote incompleto e grava só o apelido, sem a conferência das regras que relia o agrupamento das contrapartes a cada
+  favorecido (`StandardizePayeeNamesUseCase`).
+- As rotas de favorecido (`POST /api/payees`, `PUT /api/payees/{id}`, `/merge`, `/separate`) leem o "atualizado em" e
+  as empresas do favorecido na mesma transação da edição (`EditPayeesUseCase.shown`), sem a segunda leitura das regras
+  e das empresas no controller; a resposta não muda.
+- Testes: `RepeatedStatementSensorTest` (o N+1 por ponto do código, a releitura de outro ponto),
+  `RegistryEditsReadOnceFlowTest` (novo: criar e mostrar o favorecido, juntar, dividir e padronizar sem achado),
+  `UndoBatchFlowTest` (refazer um cadastro com favorecido e regra alternados sem N+1 de contas),
+  `RegistryReadsInTransactionTest`, `JdbcAccountRepositoryTest` e `JdbcBalanceAssertionRepositoryTest` (a peça).
+
+**Medido** (`mvn -B install -Dskip.installnodenpm -Dskip.npm`, `back/target/sensores/resumo.md`):
+
+| | antes (entrega, `b301c5a`) | só a peça (`a233da2`) | só o sensor novo | depois |
+|---|---|---|---|---|
+| Achados de comando repetido | 209 | 146 | 60 | 51 |
+| Linhas dos repositórios da etapa nas rotas de gravação | 136 | 71 | 10 | 2 (as prévias, → etapa 8) |
+| Plano, Escala, Leitura completa | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| Testes do back | 1542 | 1547 | 1550 | 1555 |
+
+Os repositórios da etapa são os de favorecido, regra, regra candidata, conta, empresa e âncora; as duas primeiras
+colunas vêm da medição da parada. Nas rotas da etapa (favorecidos, regras, contas e o que sobrava delas nas da etapa 6)
+não sobra achado. Tempo dos `*FlowTest` (soma do Surefire): 137,5 s nesta máquina; a etapa 6 anotou 162,8 s em outra.
+Nada aqui lê mais: as leituras só caem.
+
+**Decisões.**
+- Parada (`/seguir A`): o N+1 por ponto do código, a releitura sempre (acima).
+- A pilha inteira do código do Cofre é a chave do ponto (classe, método e linha de cada quadro), sem o suporte de
+  teste: duas voltas do mesmo laço têm a mesma pilha; o caso de uso e o classificador, não.
+- A edição e o que a tela mostra do favorecido numa transação: `EditPayeesUseCase.shown` recebe a edição como
+  `Supplier` chamado pelo proxy (a transação de dentro entra na de fora), em vez de seis métodos novos.
+- "Padronizar nomes" grava pelo repositório: só o apelido muda, os identificadores ficam, e a conferência das regras não
+  tem o que achar (a mesma da edição do apelido, que já gravava direto).
+
+**Pegadinhas.**
+- O `prepare` do desfazer roda antes do **primeiro trecho do tipo**, não antes de tudo: um trecho de contas restaurado
+  antes esquece as contas lidas (ADR-0053), e a leitura preparada se perderia.
+- Nos testes do próprio sensor que usam o banco, a pilha sai vazia (o suporte de teste não conta) e tudo é "o mesmo
+  ponto": os testes do N+1 por ponto montam as execuções à mão.
+- O relatório mostra só o site (o primeiro quadro, quase sempre o repositório); para saber de onde um achado vem, a
+  `stack` do `WorkUnit.Execution` tem a pilha inteira.
+
+**Pendências.**
+- `POST /api/review/{id}/edit`: a marca da revisão e a resolução relidas (o "antes" do histórico e a resposta) → etapa 8
+  deste plano (o que sobra; os tipos não são desta etapa, e a marca é apagada em cascata com a transação, pegadinha da
+  etapa 5).
+- As prévias (`POST /api/rules/preview`, `POST /api/transactions/{id}/correction/preview`) relendo as contas de sistema
+  fora de transação → etapa 8 deste plano (leituras, como o Handoff da etapa 5 mandou).
+- `POST /api/orders/{transactionId}/search`, os eventos e as rotas de leitura → etapa 8 deste plano.
+- `AnchorsUseCase` e `OpeningBalances` ("a abertura refeita uma vez por requisição", no "Onde mexe") → descartada (sem
+  mudança nos dois): as âncoras lidas por conta pela peça (`JdbcBalanceAssertionRepository`) bastaram, e o `resumo.md`
+  não tem achado de `balance_assertion` nem das rotas `/anchors`, `/close`, `/move` e `PATCH /api/accounts/{id}`; o que
+  sobra de âncora está nas rotas de leitura (`GET /api/month`, `/overview`, `/net-worth`) → etapa 8.
+
+**Verificado:** `cd back && mvn -B install -Dskip.installnodenpm -Dskip.npm` verde (1555 testes), `node tools/verificar.mjs`
+("nada a apontar") e `node --test tools/*.test.mjs` (478 passam). O "Padronizar nomes" segue com os testes de
+`PayeesFlowTest` verdes (a prévia e o resultado não mudam).
+
+**Code review** (`/code-review` sobre `origin/entrega/565-comando-repetido...HEAD`): o N+1 por ramos diferentes a cada
+volta, que o sensor novo não vê → resolvida aqui (anotado no ADR-0052, o preço da regra decidida na parada); o
+"Padronizar nomes" sem a conferência das regras → descartada (só o apelido muda, e a conferência por favorecido era ela
+mesma o laço que relia o agrupamento, as regras e as contas); o `prepare` sem transação → resolvida aqui (Javadoc: só
+vale na transação do desfazer, que é a única que o chama); as âncoras de muitas contas num `IN` só → resolvida aqui (em
+pedaços de 400, como as contas).
 
 ## 8. Leituras e eventos sem comando repetido
 
@@ -744,6 +881,84 @@ residual e os eventos em segundo plano.
 - `node tools/verificar.mjs` verde.
 
 ### Handoff
+
+**Feito.**
+- Saldos das rotas de leitura em lote: `TransactionRepository.balancesOf` (os pares conta e dia numa consulta por
+  pedaço), `firstPostedOnOf`, `lastPostedOnOf` e `accountsWithEntries` no port; o `CoverageReader` monta a cobertura de
+  todas as contas com as âncoras, os saldos e os primeiros dias numa leitura cada (`of(List<Account>)`), e o patrimônio
+  (`GetAccountActivityUseCase.netWorth`) e o "A receber" (`GetReceivablesUseCase`) leem os saldos de todas as contas de
+  uma vez. Zera `GET /api/net-worth`, `/overview`, `/month/{period}` e `/receivables`.
+- Transação só de leitura nos casos de uso que só leem, para a peça do ADR-0053 valer neles: a lista de favorecidos
+  (`ListPayeesUseCase.execute`), a de regras e as prévias de regra (`EditRulesUseCase.page`, `preview`,
+  `previewDelete`), a prévia da correção (`CorrectTransactionUseCase.preview`), a Revisar (`ReviewUseCase.month`) e as
+  sugestões (`SuggestionsUseCase.forTransaction`). A lista de favorecidos monta as regras dos favorecidos e as gerais
+  numa chamada só (o uso das regras lido uma vez).
+- A resolução (`JdbcResolutionRepository.find`) e a marca da revisão (`JdbcReviewMarkRepository.findByTransaction`) de
+  uma transação pela peça, cada uma esquecida na gravação; das resoluções em lote (`findByTransactions`), só o último
+  lote fica, como nas transações (a atualização das resoluções passa pelo livro inteiro numa transação), e as marcas em
+  lote vão sempre ao banco; a resolução, que some em cascata com a transação, no tipo `TransactionReads.GONE_WITH_TRANSACTION`,
+  que o `JdbcTransactionRepository` esquece nos ids que apaga (nota no ADR-0053). Zera `POST /api/review/{id}/edit`.
+- Pedidos do email: a busca de novo passa a transação já lida (`SearchOrderUseCase.execute(Transaction, …)`) e pergunta
+  "já achou?" sem ler o resultado (`OrderSearchRepository.isFound`); a busca de um período passa as transações do
+  período e acha as já buscadas numa consulta (`executeAll`, `searchedAmong`); o desempate lê as datas e os resultados
+  das outras numa leitura cada (`findByIds`, `findByTransactionIds`). Zera `eventos-pedidos` e
+  `POST /api/orders/{transactionId}/search`.
+- `GET /api/history`: a alteração mais nova numa consulta própria (`ChangeHistory.newest`), sem pedir a primeira página
+  de novo. `GET /api/connections`: os vínculos de todas as conexões numa consulta (`JdbcConnectionRepository.withLinks`).
+  `GET /api/health`: a versão do banco numa consulta à tabela do Flyway, em vez do `Flyway.info()`, que lia o catálogo do
+  SQLite duas vezes.
+- Testes: `ResolutionAndMarkReadsInTransactionTest` (novo: a resolução e a marca lidas uma vez, esquecidas na gravação,
+  só o último lote de resoluções guardado, e a resolução esquecida com a transação apagada), `JdbcTransactionRepositoryTest` (os saldos e os dias de várias contas
+  iguais aos de uma), `JdbcChangeHistoryTest` (`newest`), `OrderEventFlowTest` (o pedido disputado: a primeira vira
+  ambígua pelo desempate).
+
+**Medido** (`mvn -B install -Dskip.installnodenpm -Dskip.npm`, `back/target/sensores/resumo.md`):
+
+| | antes (entrega, `bf9a8d8`) | depois |
+|---|---|---|
+| Achados de comando repetido | 51 | 0 ("Nenhum achado") |
+| Plano, Escala, Leitura completa | 0 / 0 / 0 | 0 / 0 / 0 |
+| Tempo dos `*FlowTest` (soma do Surefire) | 133,8 s | 134,1 s |
+| Testes do back | 1555 | 1561 |
+
+O tempo varia entre execuções na mesma máquina (uma medição intermediária desta etapa deu 129,0 s); nada aqui lê mais.
+Na Escala, os comandos por rota só caem (`GET /api/payees` 18 → 15, `/api/rules/suggestions` 14 → 12, `/api/review`
+12 → 11, `POST /api/review/{id}` 25 → 24); os orçamentos não mudam.
+
+**Decisões.**
+- A cascata do banco na peça: um tipo só (`GONE_WITH_TRANSACTION`), pela chave do id da transação, que quem apaga
+  transações esquece; o `ledger` não conhece a tabela da resolução, só o tipo da peça (nota no ADR-0053, item 3).
+- As perguntas de sim ou não ("já foi buscada?", "já achou?") são consultas próprias, que não leem o resultado: quem o
+  lê é a gravação, na transação dela, depois da busca na rede (o desempate continua vendo o que outra busca gravou
+  enquanto esta rodava).
+- A busca de um período segue gravando uma transação por vez (o resultado aparece à medida que sai, e uma falha da
+  fonte no meio guarda o que já foi buscado); a gravação de cada uma recomeça a contagem do sensor na tabela dela. Ela
+  parte das transações, da configuração e das já buscadas lidas no começo: a gravação, que lê o resultado na transação
+  dela, não troca o que outra busca gravou enquanto esta rodava (a de novo, outra publicação), como a de novo já não
+  trocava um "achou".
+
+**Pegadinhas.**
+- A transação só de leitura (`readOnly = true`) é para a peça valer; nenhum desses casos de uso grava, e as prévias
+  calculam sem gravar.
+- Um gasto reclassificado ou um "desde" mudado no meio de uma busca de período longa não para a busca daquele
+  período: ela parte do que leu no começo (antes relia a transação e a configuração a cada uma, o N+1 da etapa). O
+  "desde" mudado publica a busca do período novo à parte.
+- O `balancesOf` deixa de fora a conta sem data; quem o chama sem nenhuma conta não chama (o `IN` vazio não existe).
+
+**Pendências.**
+- O sensor de comando repetido em `FAIL` e os orçamentos das gravações na escala → etapa 9 deste plano.
+
+**Verificado:** `cd back && mvn -B install -Dskip.installnodenpm -Dskip.npm` verde, `node tools/verificar.mjs` ("nada a
+apontar").
+
+**Code review** (`/code-review` sobre `origin/entrega/565-comando-repetido...HEAD`): a resolução em lote guardada até o
+fim da transação (o livro inteiro na atualização das resoluções) → resolvida aqui (só o último lote fica, como nas
+transações; o lote das marcas vai sempre ao banco); a busca de período sobrescrevendo o que outra busca gravou no meio → resolvida aqui (a
+gravação não troca o resultado gravado enquanto esta rodava); a configuração e a transação lidas no começo da busca de
+período → descartada (reler a cada uma é o N+1 que a etapa tira; pegadinha acima); a versão do banco contando as linhas
+`DELETE` e `SCHEMA` do Flyway → resolvida aqui; o `wrote` da cascata depois do `DELETE` → resolvida aqui (antes, como
+os outros); o `@Nullable` do `newest` → resolvida aqui; o pedaço de ids repetido no repositório dos pedidos → resolvida
+aqui (`Chunks`).
 
 ## 9. Sensor de comando repetido em falha e orçamento das gravações na escala
 
@@ -794,3 +1009,54 @@ reprovam o build.
 - `node tools/verificar.mjs` e `node --test tools/*.test.mjs` verdes.
 
 ### Handoff
+
+**Por que parou** (a sessão de 2026-12-09). O `POST /api/rules` no fluxo de escala, com a regra do favorecido do
+painel, executa 33 comandos com pouco histórico e 88 com muito, e lê 49 linhas contra 346. As leituras são as mesmas
+nas duas medidas (24 comandos); o que cresce são as gravações da regra nova em cada transação do favorecido (o
+`UPDATE` do cabeçalho, o `INSERT`/`UPDATE` dos lançamentos, a resolução e a linha do histórico, 5 por transação: 2
+transações com pouco histórico, 13 com muito). A regra vale para o histórico inteiro, então crescer é legítimo, como o
+"Decidido" já diz da sincronização; mas o "Decidido" desta etapa pede orçamento fixo e linhas iguais para o
+`POST /api/rules`, e o `ScaleSensor` conta toda gravação como comando. Está na branch: o `REPEATED` em `FAIL`, os
+orçamentos baixados ao medido, a correção e o desfazer no fluxo de escala (24 e 25 comandos, iguais com pouco e muito
+histórico) e as docs; o `POST /api/rules` ficou fora até a decisão.
+
+**Decisão da parada** (`/seguir A`, 2026-12-09): o `POST /api/rules` fica fora do `ScaleFlowTest`, como a
+sincronização, protegido pelo sensor de comando repetido em falha; o motivo está no Javadoc do `ScaleFlowTest` e em
+`docs/desenvolvimento.md`, "Sensores do banco".
+
+**Feito.**
+- `SensorMode.REPEATED` em `FAIL`, sem lista de exceções: os quatro sensores reprovam o build.
+- `ScaleFlowTest.BUDGET` baixado ao que cada rota executa hoje e com as gravações quentes: `POST /api/review/{id}`
+  (51 → 24), `POST /api/transactions/{id}/correction` (24) e `POST /api/history/{id}/undo` (25), medidas nos dois
+  bancos com os mesmos comandos e as mesmas linhas; as mesmas contagens em duas execuções seguidas do `ScaleFlowTest` e
+  do `ScaleManyFlowTest`.
+- ADR-0052 (Status e item 3), `docs/desenvolvimento.md` ("Sensores do banco") e o texto do passo "Sensores do banco"
+  do `ci.yml` dizendo que todos os sensores reprovam.
+
+**Medido** (a entrega inteira; `main` = `2154c8c`, medido nesta máquina com `mvn -B install -Dskip.installnodenpm
+-Dskip.npm`; depois, `mvn -B clean install`):
+
+| | antes (`main`) | depois |
+|---|---|---|
+| Achados de comando repetido | 779 | 0 ("Nenhum achado") |
+| Plano, Escala, Leitura completa | 0 / 0 / 0 | 0 / 0 / 0 |
+| Tempo dos `*FlowTest` (soma do Surefire) | 129,3 s (66 classes) | 126,9 s (70 classes) |
+| Testes do back | 1503 | 1561 |
+
+A etapa 1 anotou 152,4 s antes da entrega em outra máquina; o tempo varia entre máquinas e execuções.
+
+**Pegadinhas.**
+- O `POST /api/rules` executa as mesmas 24 leituras com pouco e muito histórico; o que cresce são 5 comandos de
+  gravação por transação do favorecido. Medir uma rota que grava o histórico inteiro no fluxo de escala pede outra
+  medida (só leituras), que o "Decidido" desta etapa não pediu.
+
+**Pendências.** Nenhuma.
+
+**Verificado:** `cd back && mvn -B clean install` verde (1561 testes, `resumo.md` sem nenhum achado), o `ScaleFlowTest`
+e o `ScaleManyFlowTest` mais duas vezes com as mesmas contagens, `node tools/verificar.mjs` ("nada a apontar") e
+`node --test tools/*.test.mjs` (478 verdes).
+
+**Code review** (`/code-review` sobre `origin/entrega/565-comando-repetido...HEAD`): o desfazer achava a alteração pela
+mais nova do histórico, e não pela da correção → resolvida aqui (o `changeSetId` da resposta da correção); as gravações
+medidas sem conferir a resposta (uma recusa mediria o caminho do erro dentro do orçamento) → resolvida aqui (`.ok()`
+nas três); o `GET /api/history` entre duas medidas, fora de uma → resolvida aqui (saiu com a primeira).

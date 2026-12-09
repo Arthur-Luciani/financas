@@ -72,7 +72,10 @@ class SourcesPersistenceTest {
 		Connection tampered = new Connection(saved.id(), saved.source(), saved.externalId(), saved.status(), null,
 				null, null, List.of(new AccountLink("k1", AccountKind.CREDIT_CARD, "Outro nome", null)));
 
-		assertThat(connections.save(tampered).accounts().getFirst().name()).isEqualTo("Cartão");
+		connections.save(tampered);
+
+		// o save devolve o que recebeu, sem reler (#565, etapa 4); no banco o vínculo ficou como era
+		assertThat(connections.findById(saved.id()).orElseThrow().accounts().getFirst().name()).isEqualTo("Cartão");
 	}
 
 	@Test

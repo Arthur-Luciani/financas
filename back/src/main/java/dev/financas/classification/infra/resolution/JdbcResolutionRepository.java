@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -20,23 +21,40 @@ import dev.financas.classification.domain.classifier.NameSource;
 import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.payee.PayeeNameSource;
 import dev.financas.classification.infra.Chunks;
+import dev.financas.history.application.TransactionReads;
 
 /** A resolução gravada, uma linha por transação; some junto com ela (FK em cascata). */
 @Repository
 public class JdbcResolutionRepository implements ResolutionRepository {
 
+	/**
+	 * As resoluções lidas na transação do banco, pelo id da transação (ADR-0053): o tipo que some com a transação
+	 * apagada, que o repositório das transações esquece (#565, etapa 8).
+	 */
+	private static final String KIND = TransactionReads.GONE_WITH_TRANSACTION;
+
+	/** As chaves do último lote lido ({@link #findByTransactions}), que o lote seguinte esquece. */
+	private static final String LOT_KIND = "resolution-lot";
+
 	private final JdbcClient jdbc;
 
+	private final TransactionReads reads;
+
+	/** Sem o {@link TransactionReads}: toda leitura vai ao banco (os testes de repositório sem Spring). */
 	public JdbcResolutionRepository(JdbcClient jdbc) {
-		this.jdbc = jdbc;
+		this(jdbc, TransactionReads.NONE);
 	}
 
+	@Autowired
+	public JdbcResolutionRepository(JdbcClient jdbc, TransactionReads reads) {
+		this.jdbc = jdbc;
+		this.reads = reads;
+	}
+
+	/** Pela peça (ADR-0053): a que esta transação do banco já leu não volta a ele. */
 	@Override
 	public Optional<Resolution> find(long transactionId) {
-		return jdbc.sql("SELECT * FROM transaction_resolution WHERE transaction_id = :id")
-			.param("id", transactionId)
-			.query((rs, i) -> map(rs))
-			.optional();
+		return Optional.ofNullable(reads.readAll(KIND, List.of(transactionId), this::load).get(transactionId));
 	}
 
 	@Override
@@ -127,10 +145,24 @@ public class JdbcResolutionRepository implements ResolutionRepository {
 			.list();
 	}
 
+	/**
+	 * Pela peça (ADR-0053), mas só o lote de agora fica: o lote seguinte esquece o anterior ({@link #LOT_KIND}), porque
+	 * quem lê em lote passa pelo livro inteiro numa transação só (a atualização das resoluções), e guardar todos faria a
+	 * transação segurar todas (#565, como os lotes das transações).
+	 */
 	@Override
 	public Map<Long, Resolution> findByTransactions(Collection<Long> transactionIds) {
+		List<Long> ids = List.copyOf(new LinkedHashSet<>(transactionIds));
+		List<Long> previous = reads.read(LOT_KIND, LOT_KIND, List::<Long>of);
+		reads.wrote(KIND, previous.stream().filter(id -> !ids.contains(id)).toList());
+		reads.wrote(LOT_KIND);
+		reads.read(LOT_KIND, LOT_KIND, () -> ids);
+		return reads.readAll(KIND, ids, this::load);
+	}
+
+	private Map<Long, Resolution> load(List<Long> transactionIds) {
 		Map<Long, Resolution> found = new LinkedHashMap<>();
-		for (List<Long> chunk : Chunks.of(new LinkedHashSet<>(transactionIds))) {
+		for (List<Long> chunk : Chunks.of(transactionIds)) {
 			jdbc.sql("SELECT * FROM transaction_resolution WHERE transaction_id IN (:ids)")
 				.param("ids", chunk)
 				.query((rs, i) -> found.put(rs.getLong("transaction_id"), map(rs)))
@@ -141,6 +173,7 @@ public class JdbcResolutionRepository implements ResolutionRepository {
 
 	@Override
 	public void save(long transactionId, Resolution r) {
+		reads.wrote(KIND, List.of(transactionId));
 		jdbc.sql("""
 				INSERT INTO transaction_resolution (transaction_id, payee_id, payee_name, payee_name_source, name, name_source,
 				    name_rule_id, account_rule_id, extraordinary_rule_id)

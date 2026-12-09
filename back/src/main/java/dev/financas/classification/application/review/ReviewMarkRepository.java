@@ -23,4 +23,9 @@ public interface ReviewMarkRepository {
 	void save(ReviewMark mark);
 
 	void delete(long transactionId);
+
+	/** Apaga as marcas destas transações (as sem marca ficam como estão). */
+	default void deleteAll(Collection<Long> transactionIds) {
+		findByTransactions(transactionIds).forEach(mark -> delete(mark.transactionId()));
+	}
 }

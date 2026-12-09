@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.TreeMap;
 
 import javax.sql.DataSource;
@@ -22,8 +21,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * O observador JDBC dos sensores do banco (ADR-0052, item 2): proxies do JDK sobre o {@link DataSource}, a
  * {@link Connection}, o {@link Statement}/{@link PreparedStatement} e o {@link ResultSet}. Cada execução feita numa
- * thread com uma {@link WorkUnit} aberta vai para ela, com o SQL, os parâmetros ({@code set*}) e a primeira linha do
- * código do Cofre na pilha; cada {@code ResultSet.next()} que devolve {@code true} conta uma linha lida. Sem unidade
+ * thread com uma {@link WorkUnit} aberta vai para ela, com o SQL, os parâmetros ({@code set*}) e as linhas do código
+ * do Cofre na pilha (a primeira é o site); cada {@code ResultSet.next()} que devolve {@code true} conta uma linha lida. Sem unidade
  * aberta, nada é registrado. Antes de o comando rodar, o {@link QueryPlanSensor} pega o plano dele na conexão de
  * verdade. O comportamento do JDBC não muda: toda chamada vai para o objeto de verdade.
  */
@@ -133,17 +132,22 @@ public final class JdbcObserver {
 		WorkUnit unit = WorkUnit.current();
 		if (unit != null) {
 			connection.plans().explain(connection.real(), sql, parameters);
-			unit.executed(new WorkUnit.Execution(sql, parameters, site()));
+			List<String> stack = stack();
+			unit.executed(new WorkUnit.Execution(sql, parameters,
+					stack.isEmpty() ? "fora do código do Cofre" : stack.getFirst(), stack));
 		}
 	}
 
-	/** A primeira linha do código do Cofre na pilha, fora do suporte de teste. */
-	private static String site() {
-		Optional<StackWalker.StackFrame> frame = WALKER.walk(frames -> frames
+	/**
+	 * As linhas do código do Cofre na pilha, fora do suporte de teste, de dentro para fora: a primeira é o site do
+	 * comando, e a lista inteira diz de que ponto do código ele saiu.
+	 */
+	private static List<String> stack() {
+		return WALKER.walk(frames -> frames
 			.filter(f -> f.getClassName().startsWith("dev.financas.") && !f.getClassName().startsWith(SUPPORT))
-			.findFirst());
-		return frame.map(f -> f.getClassName() + "." + f.getMethodName() + " (" + f.getFileName() + ":"
-				+ f.getLineNumber() + ")").orElse("fora do código do Cofre");
+			.map(f -> f.getClassName() + "." + f.getMethodName() + " (" + f.getFileName() + ":" + f.getLineNumber()
+					+ ")")
+			.toList());
 	}
 
 	/** O valor do parâmetro numa forma que se compara por valor (o {@code byte[]} vira texto). */

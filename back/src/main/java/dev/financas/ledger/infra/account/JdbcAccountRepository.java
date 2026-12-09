@@ -6,12 +6,16 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
@@ -19,6 +23,7 @@ import org.springframework.stereotype.Repository;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import dev.financas.history.application.TransactionReads;
 import dev.financas.ledger.application.account.AccountFilter;
 import dev.financas.ledger.application.account.AccountRepository;
 import dev.financas.ledger.domain.account.Account;
@@ -50,12 +55,24 @@ public class JdbcAccountRepository implements AccountRepository {
 
 	private final JsonMapper json;
 
+	private final TransactionReads reads;
+
+	/** O tipo das contas no {@link TransactionReads}: toda gravação de conta passa por {@link #save} ou {@link #delete}. */
+	private static final String KIND = "account";
+
 	/** Quantos ids por consulta, abaixo do teto de parâmetros do SQLite. */
 	private static final int MAX_IDS = 400;
 
+	/** Sem transação do Spring (os testes de repositório): toda leitura vai ao banco. */
 	public JdbcAccountRepository(JdbcClient jdbc, JsonMapper json) {
+		this(jdbc, json, TransactionReads.NONE);
+	}
+
+	@Autowired
+	public JdbcAccountRepository(JdbcClient jdbc, JsonMapper json, TransactionReads reads) {
 		this.jdbc = jdbc;
 		this.json = json;
+		this.reads = reads;
 	}
 
 	@Override
@@ -188,7 +205,7 @@ public class JdbcAccountRepository implements AccountRepository {
 
 	@Override
 	public Optional<Account> findById(long id) {
-		return jdbc.sql(SELECT + " WHERE id = :id").param("id", id).query((rs, i) -> map(rs)).optional();
+		return Optional.ofNullable(byIds(List.of(new ById(id))).get(new ById(id)));
 	}
 
 	@Override
@@ -197,6 +214,30 @@ public class JdbcAccountRepository implements AccountRepository {
 			.param("length", name.codePointCount(0, name.length()))
 			.query((rs, i) -> map(rs))
 			.list();
+	}
+
+	/** O desfazer e a conta nova da sincronização (#565). */
+	@Override
+	public List<Account> findNameCandidates(Collection<String> names) {
+		List<Integer> lengths = names.stream().map(name -> name.codePointCount(0, name.length())).distinct().toList();
+		return jdbc.sql(SELECT + " WHERE length(name) IN (:lengths) ORDER BY position, id")
+			.param("lengths", lengths)
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	/** Os ids das filhas de cada conta dada que tem alguma, numa consulta por pedaço (o desfazer, #565). */
+	public Map<Long, Set<Long>> childrenOf(Collection<Long> parentIds) {
+		List<Long> all = List.copyOf(parentIds);
+		Map<Long, Set<Long>> children = new HashMap<>();
+		for (int from = 0; from < all.size(); from += MAX_IDS) {
+			jdbc.sql("SELECT id, parent_id FROM account WHERE parent_id IN (:ids)")
+				.param("ids", all.subList(from, Math.min(all.size(), from + MAX_IDS)))
+				.query((rs, i) -> children.computeIfAbsent(rs.getLong("parent_id"), id -> new HashSet<>())
+					.add(rs.getLong("id")))
+				.list();
+		}
+		return children;
 	}
 
 	@Override
@@ -262,10 +303,9 @@ public class JdbcAccountRepository implements AccountRepository {
 
 	@Override
 	public Account findSystem(SystemAccount code) {
-		return jdbc.sql(SELECT + " WHERE system_code = :code")
-			.param("code", code.name())
-			.query((rs, i) -> map(rs))
-			.optional()
+		return systemAccounts().stream()
+			.filter(account -> account.system() == code)
+			.findFirst()
 			.orElseThrow(() -> new NoSuchElementException("A conta de sistema \"" + code.label() + "\" não existe"));
 	}
 
@@ -274,10 +314,19 @@ public class JdbcAccountRepository implements AccountRepository {
 		if (codes.isEmpty()) {
 			return List.of();
 		}
-		return jdbc.sql(SELECT + " WHERE system_code IN (:codes) ORDER BY position, id")
-			.param("codes", codes.stream().map(SystemAccount::name).toList())
+		return systemAccounts().stream().filter(account -> codes.contains(account.system())).toList();
+	}
+
+	/**
+	 * Todas as contas de sistema (poucas, uma por {@link SystemAccount}), lidas uma vez por transação do banco
+	 * (ADR-0053): o fechamento da alteração, o classificador e os casos de uso pedem cada uma por conta própria.
+	 */
+	private List<Account> systemAccounts() {
+		return reads.read(KIND, "system", () -> List.copyOf(jdbc
+			.sql(SELECT + " WHERE system_code IN (:codes) ORDER BY position, id")
+			.param("codes", Arrays.stream(SystemAccount.values()).map(SystemAccount::name).toList())
 			.query((rs, i) -> map(rs))
-			.list();
+			.list()));
 	}
 
 	@Override
@@ -291,21 +340,39 @@ public class JdbcAccountRepository implements AccountRepository {
 
 	@Override
 	public List<Account> findByIds(Collection<Long> ids) {
-		List<Long> all = List.copyOf(ids);
-		List<Account> found = new ArrayList<>();
-		for (int from = 0; from < all.size(); from += MAX_IDS) {
-			found.addAll(jdbc.sql(SELECT + " WHERE id IN (:ids) ORDER BY position, id")
-				.param("ids", all.subList(from, Math.min(all.size(), from + MAX_IDS)))
-				.query((rs, i) -> map(rs))
-				.list());
-		}
+		List<Account> found = new ArrayList<>(byIds(ids.stream().map(ById::new).toList()).values());
+		found.sort(Comparator.comparingInt(Account::position).thenComparing(Account::id));
 		return found;
+	}
+
+	/** Uma conta pelo id, no {@link TransactionReads}. */
+	private record ById(long id) {
+	}
+
+	/**
+	 * As contas pelo id, as que a transação do banco ainda não leu numa consulta por pedaço (ADR-0053): o caso de uso,
+	 * o "antes" do histórico, o classificador e a abertura não releem a mesma conta.
+	 */
+	private Map<ById, Account> byIds(Collection<ById> ids) {
+		return reads.readAll(KIND, ids, keys -> {
+			List<Long> all = keys.stream().map(ById::id).toList();
+			Map<ById, Account> found = new HashMap<>();
+			for (int from = 0; from < all.size(); from += MAX_IDS) {
+				jdbc.sql(SELECT + " WHERE id IN (:ids)")
+					.param("ids", all.subList(from, Math.min(all.size(), from + MAX_IDS)))
+					.query((rs, i) -> map(rs))
+					.list()
+					.forEach(account -> found.put(new ById(account.id()), account));
+			}
+			return found;
+		});
 	}
 
 	@Override
 	public Account save(Account account) {
-		if (account.id() != null && exists(account.id())) {
-			jdbc.sql("""
+		reads.wrote(KIND);
+		// com id, o UPDATE primeiro: sem uma leitura para saber se a conta existe (#565)
+		if (account.id() != null && jdbc.sql("""
 					UPDATE account SET name = :name, position = :position, archived = :archived,
 					    opened_on = :openedOn, closed_on = :closedOn, details = :details
 					WHERE id = :id""")
@@ -316,7 +383,7 @@ public class JdbcAccountRepository implements AccountRepository {
 				.param("openedOn", text(account.openedOn()))
 				.param("closedOn", text(account.closedOn()))
 				.param("details", detailsJson(account.details()))
-				.update();
+				.update() > 0) {
 			return findById(account.id()).orElseThrow();
 		}
 		KeyHolder key = new GeneratedKeyHolder();
@@ -343,11 +410,8 @@ public class JdbcAccountRepository implements AccountRepository {
 
 	@Override
 	public void delete(long id) {
+		reads.wrote(KIND);
 		jdbc.sql("DELETE FROM account WHERE id = :id").param("id", id).update();
-	}
-
-	private boolean exists(long id) {
-		return jdbc.sql("SELECT count(*) FROM account WHERE id = :id").param("id", id).query(Integer.class).single() > 0;
 	}
 
 	private Account map(ResultSet rs) throws SQLException {

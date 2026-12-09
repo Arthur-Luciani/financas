@@ -2,6 +2,7 @@ package dev.financas.classification.application.correction;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,6 +10,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -20,6 +22,7 @@ import dev.financas.classification.application.Outcome;
 import dev.financas.classification.application.Outcomes;
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.payee.EditPayeesUseCase;
+import dev.financas.classification.application.resolution.GetResolutionUseCase;
 import dev.financas.classification.application.rule.EditRulesUseCase;
 import dev.financas.classification.application.rule.PreviewReport;
 import dev.financas.classification.application.rule.RuleRepository;
@@ -89,9 +92,11 @@ public class CorrectTransactionUseCase {
 
 	private final Outcomes outcomes;
 
+	private final GetResolutionUseCase resolutions;
+
 	public CorrectTransactionUseCase(TransactionRepository transactions, AccountRepository accounts,
 			RuleRepository rules, EditPayeesUseCase editPayees, EditRulesUseCase editRules, Reclassifier reclassifier,
-			ChangeRecorder recorder, Outcomes outcomes) {
+			ChangeRecorder recorder, Outcomes outcomes, GetResolutionUseCase resolutions) {
 		this.transactions = transactions;
 		this.accounts = accounts;
 		this.rules = rules;
@@ -100,6 +105,7 @@ public class CorrectTransactionUseCase {
 		this.reclassifier = reclassifier;
 		this.recorder = recorder;
 		this.outcomes = outcomes;
+		this.resolutions = resolutions;
 	}
 
 	public enum Scope {
@@ -146,9 +152,11 @@ public class CorrectTransactionUseCase {
 	/**
 	 * A transação como ficou e o que a correção gravou (para o aviso).
 	 *
-	 * @param outcome o que foi gravado, com a contagem da alteração
+	 * @param resolution o que a tela de resolução mostra dela depois da correção, lido na mesma transação do banco
+	 *                   (ADR-0053: sem reler o que a correção já leu)
+	 * @param outcome    o que foi gravado, com a contagem da alteração
 	 */
-	public record Corrected(Transaction transaction, Outcome outcome) {
+	public record Corrected(Transaction transaction, GetResolutionUseCase.View resolution, Outcome outcome) {
 	}
 
 	/** A correção da sidebar numa alteração da causa do escopo: transação, favorecidos ou regras. */
@@ -161,8 +169,8 @@ public class CorrectTransactionUseCase {
 		};
 		Recorded<Outcome> recorded = recorder.recorded(cause, () -> apply(command, false));
 		Outcome outcome = recorded.value().withAlong(outcomes.along(recorded.changeSetId(), command.transactionId()));
-		return new Recorded<>(new Corrected(transactions.findExisting(command.transactionId()), outcome),
-				recorded.changeSetId());
+		GetResolutionUseCase.View view = resolutions.of(command.transactionId());
+		return new Recorded<>(new Corrected(view.transaction(), view, outcome), recorded.changeSetId());
 	}
 
 	/**
@@ -176,6 +184,7 @@ public class CorrectTransactionUseCase {
 	}
 
 	/** O que salvar faria (só nos escopos que mexem no cadastro), sem gravar nada. */
+	@Transactional(readOnly = true)
 	public PreviewReport preview(Command command) {
 		return preview(command, Reclassifier.BATCH);
 	}
@@ -184,6 +193,7 @@ public class CorrectTransactionUseCase {
 	 * A prévia passando pelo histórico em lotes de {@code batch} (#558, etapa 5): cada lote com o classificador das
 	 * transações dele e da origem, e a mudança simulada sobre ele; o relatório é o mesmo para qualquer tamanho.
 	 */
+	@Transactional(readOnly = true)
 	public PreviewReport preview(Command command, int batch) {
 		Transaction tx = transactions.findExisting(command.transactionId());
 		if (command.scope() == Scope.ONLY_THIS) {
@@ -279,13 +289,19 @@ public class CorrectTransactionUseCase {
 	// Cada caso é um bloco longo que termina em return; como switch de expressão, todos virariam yield.
 	@SuppressWarnings("RefactorSwitch")
 	private Outcome apply(Command command, boolean review) {
-		Transaction tx = transactions.findExisting(command.transactionId());
+		// a transação e as que ela leva junto (só "Sempre para" e regra levam), numa leitura só (#565): o classificador
+		// é delas (#558)
+		long txId = command.transactionId();
+		Set<Long> adopt = command.scope() == Scope.ONLY_THIS ? Set.of() : command.adopt();
+		Map<Long, Transaction> read = new HashMap<>();
+		transactions.findByIds(Stream.concat(Stream.of(txId), adopt.stream()).toList())
+			.forEach(found -> read.put(found.id(), found));
+		Transaction tx = read.containsKey(txId) ? read.get(txId) : transactions.findExisting(txId);
 		transactions.requireNotOpeningBalance(tx.id());
-		// a transação e as que ela leva junto (só "Sempre para" e regra levam): o classificador é delas (#558)
 		Map<Long, Transaction> adopted = new LinkedHashMap<>();
-		for (long id : command.scope() == Scope.ONLY_THIS ? Set.<Long>of() : command.adopt()) {
+		for (long id : adopt) {
 			if (id != tx.id()) {
-				adopted.put(id, transactions.findExisting(id));
+				adopted.put(id, read.containsKey(id) ? read.get(id) : transactions.findExisting(id));
 			}
 		}
 		List<Transaction> demand = new ArrayList<>(adopted.values());
