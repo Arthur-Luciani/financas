@@ -1,4 +1,4 @@
-import { Component, Injectable, inject, signal } from '@angular/core';
+import { Component, Injectable, signal } from '@angular/core';
 import { Observable, of } from 'rxjs';
 
 import { ChipOption, Chips } from './chips';
@@ -20,7 +20,7 @@ import { SidePanel } from './side-panel';
 import { Skeleton } from './skeleton';
 import { UnsavedChoice } from './unsaved-choice';
 import { CategoryPicker } from './category-picker';
-import { PayeeOption, PayeePicker } from './payee-picker';
+import { PayeePicker } from './payee-picker';
 import { RuleList } from './rule-list';
 import { RuleEntry } from '../../api/types';
 import { AccountStore } from '../../ledger/account-store';
@@ -28,8 +28,8 @@ import { AccountChange } from '../../api/ledger-api';
 import { Account, NewAccount } from '../../api/types';
 
 /**
- * No catálogo, o seletor mostra as categorias do livro, mas a que se cria fica só na página (id negativo): experimentar
- * não grava nada no livro.
+ * No catálogo, o seletor mostra as categorias do livro, mas a que se cria fica só no cache da página (id negativo): experimentar
+ * não grava nada no livro (e ela não entra na lista, que vem do servidor).
  */
 @Injectable()
 class CatalogAccounts extends AccountStore {
@@ -43,7 +43,7 @@ class CatalogAccounts extends AccountStore {
       type: account.type,
       category: true,
       parentId: account.parentId ?? null,
-      position: this.all().length,
+      position: 99,
       archived: false,
       system: null,
       openedOn: null,
@@ -51,7 +51,7 @@ class CatalogAccounts extends AccountStore {
       institution: null,
       identification: null,
     };
-    this.all.update((list) => [...list, created]);
+    this.put([created]);
     return of({ account: created, changeSetId: null });
   }
 }
@@ -147,12 +147,6 @@ export class ComponentsPage {
   protected readonly popOpen = signal(false);
   /** a categoria escolhida no seletor de exemplo (as categorias são as do livro) */
   protected readonly category = signal<number | null>(null);
-  /** os favorecidos de exemplo do seletor de favorecido */
-  protected readonly demoPayees: PayeeOption[] = [
-    { id: 1, name: 'Ana', count: 12, alias: null },
-    { id: 2, name: 'Bruno', count: 3, alias: 'BRUNO S SILVA' },
-    { id: 3, name: 'Padaria Primor', count: 0, alias: null },
-  ];
   protected readonly payee = signal<number | null>(null);
   /** as regras de exemplo da lista de regras (a ordem em que valem) */
   protected readonly demoRules: RuleEntry[] = [1, 2].map((id) => ({
@@ -182,8 +176,8 @@ export class ComponentsPage {
     label: id === 1 ? 'nome contém PADARIA · saída → Padaria' : 'nome contém MERCADO · saída → Mercado',
     followCount: id === 1 ? 4 : 0,
     lastMonth: id === 1 ? '2026-10' : null,
+    position: id,
   }));
-  protected readonly demoRuleOrder = [1, 2];
 
   protected readonly chip = signal('all');
 
@@ -203,8 +197,4 @@ export class ComponentsPage {
   protected readonly query = signal('');
   protected readonly toggleOn = signal(true);
   protected readonly extraOn = signal(false);
-
-  constructor() {
-    inject(AccountStore).ensureLoaded();
-  }
 }

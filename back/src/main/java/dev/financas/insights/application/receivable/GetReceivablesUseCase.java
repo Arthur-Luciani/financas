@@ -4,7 +4,9 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
@@ -13,7 +15,6 @@ import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.account.AccountType;
 import dev.financas.ledger.domain.balance.BalanceMode;
-import dev.financas.ledger.domain.transaction.Entry;
 
 /**
  * Caso de uso: o bloco "A receber" do Início (ADR-0048, item 6): cada devedor com saldo em aberto na conta dele, o
@@ -45,27 +46,25 @@ public class GetReceivablesUseCase {
 
 	public Receivables receivables() {
 		LocalDate today = LocalDate.now(clock);
-		List<Receivable> debtors = accounts.findAll()
+		List<Account> open = accounts.findChildrenOfType(AccountType.RECEIVABLE)
 			.stream()
-			.filter(account -> account.type() == AccountType.RECEIVABLE && !account.isTopLevel() && !account.archived())
-			.map(account -> of(account, today))
+			.filter(account -> !account.archived())
+			.toList();
+		// os saldos e os últimos dias de todos os devedores numa leitura cada (#565, etapa 8)
+		Map<Long, List<LocalDate>> onToday = new LinkedHashMap<>();
+		open.forEach(account -> onToday.put(account.id(), List.of(today)));
+		Map<Long, Map<LocalDate, BigDecimal>> balances = onToday.isEmpty() ? Map.of()
+				: transactions.balancesOf(onToday, BalanceMode.WITH_PENDING);
+		// o último dia com lançamento em cada conta, agregado no banco (#558, etapa 3)
+		Map<Long, LocalDate> last = onToday.isEmpty() ? Map.of() : transactions.lastPostedOnOf(onToday.keySet(), today);
+		List<Receivable> debtors = open.stream()
+			.map(account -> new Receivable(account.id(), account.name(),
+					balances.getOrDefault(account.id(), Map.of()).getOrDefault(today, BigDecimal.ZERO.setScale(2)),
+					last.get(account.id())))
 			.filter(receivable -> receivable.balance().signum() != 0)
 			.sorted(Comparator.comparing(Receivable::balance).reversed())
 			.toList();
 		BigDecimal total = debtors.stream().map(Receivable::balance).reduce(BigDecimal.ZERO, BigDecimal::add);
 		return new Receivables(total.setScale(2), debtors);
-	}
-
-	private Receivable of(Account account, LocalDate today) {
-		BigDecimal balance = transactions.balance(account.id(), today, BalanceMode.WITH_PENDING);
-		LocalDate last = transactions.findByAccount(account.id())
-			.stream()
-			.flatMap(tx -> tx.entries().stream())
-			.filter(entry -> entry.account().id() == account.id())
-			.map(Entry::postedOn)
-			.filter(date -> !date.isAfter(today))
-			.max(Comparator.naturalOrder())
-			.orElse(null);
-		return new Receivable(account.id(), account.name(), balance, last);
 	}
 }

@@ -1,7 +1,9 @@
 package dev.financas.classification.infra.review;
 
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
@@ -33,8 +35,10 @@ public class TrackedReviewMarks implements TrackedAggregate<ReviewMark> {
 	}
 
 	@Override
-	public Optional<ReviewMark> find(long id) {
-		return marks.findByTransaction(id);
+	public Map<Long, ReviewMark> findByIds(Collection<Long> ids) {
+		Map<Long, ReviewMark> found = new HashMap<>();
+		marks.findByTransactions(ids).forEach(mark -> found.put(mark.transactionId(), mark));
+		return found;
 	}
 
 	@Override

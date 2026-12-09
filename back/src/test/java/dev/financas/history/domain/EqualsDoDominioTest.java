@@ -51,9 +51,9 @@ class EqualsDoDominioTest {
 
 	@Test
 	void categoryGuesses() {
-		iguaisSoPeloConteudo(CategoryGuesses.of(Classifier.of(payees("Primor"), List.of(), List.of()), List.of()),
-				CategoryGuesses.of(Classifier.of(payees("Primor"), List.of(), List.of()), List.of()),
-				CategoryGuesses.of(Classifier.of(payees("Outro"), List.of(), List.of()), List.of()));
+		iguaisSoPeloConteudo(CategoryGuesses.of(Classifier.of(payees("Primor"), List.of(), List.of()), List.<CategoryGuesses.Tally>of()),
+				CategoryGuesses.of(Classifier.of(payees("Primor"), List.of(), List.of()), List.<CategoryGuesses.Tally>of()),
+				CategoryGuesses.of(Classifier.of(payees("Outro"), List.of(), List.of()), List.<CategoryGuesses.Tally>of()));
 	}
 
 	@Test

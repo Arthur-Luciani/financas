@@ -128,7 +128,6 @@ export class TrendsPage {
   });
 
   constructor() {
-    this.accounts.ensureLoaded();
     effect((onCleanup) => {
       const end = this.period();
       const size = Number(this.size());

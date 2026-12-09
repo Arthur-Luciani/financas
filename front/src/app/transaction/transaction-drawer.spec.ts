@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 
 import { ACCOUNTS, A_CLASSIFICAR, LAZER, SALDO_INICIAL, MERCADO, counter, fact, transaction, outcome } from '../api/testing';
+import { flushAccountRequests } from '../ledger/testing';
 import { OrderResult, Resolution, Rule, RuleEntry, RuleSuggestion, Transaction } from '../api/types';
 import { RuleDialogStore } from '../shared/rule-dialog-store';
 import { ToastStore } from '../shared/toast';
@@ -70,13 +71,14 @@ describe('sidebar de correção (tela)', () => {
 
   /** Responde o que a sidebar pede (contas, transação, resolução, regras, histórico). */
   function answerReads(): void {
+    flushAccountRequests(http);
     for (const req of http.match(() => true)) {
       const url = req.request.url;
       if (req.request.method !== 'GET') continue;
       if (url === '/api/accounts') req.flush(ACCOUNTS);
       else if (/^\/api\/transactions\/\d+$/.test(url)) req.flush(transaction({ id: Number(url.split('/').at(-1)), ...opened }));
       else if (url.endsWith('/resolution')) req.flush(resolution);
-      else if (url === '/api/rules') req.flush(rules);
+      else if (/^\/api\/rules\/\d+$/.test(url)) req.flush(rules.find((r) => r.rule.id === Number(url.split('/').at(-1))) ?? null);
       else if (url === '/api/rules/suggestions') req.flush(suggestions);
       else if (url.endsWith('/history')) req.flush([]);
       else if (url.endsWith('/source-records')) req.flush([]);
@@ -597,6 +599,7 @@ describe('sidebar de correção (tela)', () => {
       name: null,
       searchedAt: '2026-09-30T10:00:00Z',
       configured: true,
+      reason: null,
       ...over,
     });
 
@@ -616,8 +619,32 @@ describe('sidebar de correção (tela)', () => {
       expect(button('Buscar de novo')).toBeTruthy();
     });
 
-    it('não mostra o botão para "achou", sem busca ainda nem sem o email configurado', async () => {
-      for (const r of [result('FOUND', { name: 'Fone' }), null, result('NOTHING', { configured: false })]) {
+    it('ainda não buscado: diz isso e o botão Buscar agora busca na hora', async () => {
+      await reopen(result('NOT_SEARCHED', { searchedAt: null }));
+
+      expect(orderRow()!.textContent).toContain('Pedido no email: ainda não buscado');
+      button('Buscar agora').click();
+      http.expectOne((r) => r.method === 'POST' && r.url === '/api/orders/1/search').flush(result('NOTHING'));
+      await render();
+
+      expect(orderRow()!.textContent).toContain('Pedido no email: não achado');
+      expect(button('Buscar de novo')).toBeTruthy();
+    });
+
+    it('esperando a fonte: mostra o motivo e o botão Buscar agora', async () => {
+      await reopen(result('WAITING', { searchedAt: null, reason: 'o Ollama não está no ar' }));
+
+      expect(orderRow()!.textContent).toContain('Pedido no email: esperando (o Ollama não está no ar)');
+      expect(button('Buscar agora').disabled).toBe(false);
+    });
+
+    it('não mostra o botão para "achou", para o que não é gasto nem sem o email configurado', async () => {
+      for (const r of [
+        result('FOUND', { name: 'Fone' }),
+        null,
+        result('NOTHING', { configured: false }),
+        result('NOT_SEARCHED', { searchedAt: null, configured: false }),
+      ]) {
         await reopen(r);
         expect(orderRow()).toBeNull();
       }

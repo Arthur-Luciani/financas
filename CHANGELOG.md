@@ -1,5 +1,38 @@
 # Changelog
 
+## [1.19.0](https://github.com/Arthur-Luciani/financas/compare/v1.18.0...v1.19.0) (2026-12-09)
+
+
+### Features
+
+* Nenhuma lista sem limite: corrigir as leituras do banco que os sensores da [#556](https://github.com/Arthur-Luciani/financas/issues/556) apontam e ligar os sensores no CI ([#558](https://github.com/Arthur-Luciani/financas/issues/558)) ([#578](https://github.com/Arthur-Luciani/financas/issues/578)) ([11e9be8](https://github.com/Arthur-Luciani/financas/commit/11e9be8edba2ca89f8a8069ef9bf9a3b081f4036))
+* seletor de favorecido sob demanda ([#591](https://github.com/Arthur-Luciani/financas/issues/591)) ([ed2b53f](https://github.com/Arthur-Luciani/financas/commit/ed2b53fe51af3d5194e4b1d1d8af38182eeba4bf))
+
+
+### Bug Fixes
+
+* **ci:** tratar pull_requests nulo no workflow de webhook ([#612](https://github.com/Arthur-Luciani/financas/issues/612)) ([e489faf](https://github.com/Arthur-Luciani/financas/commit/e489faf33a123bab9fec54830ba6e8d80edd4b72))
+* **demo:** a anotação da demonstração fica em "Sem categoria" em qualquer data ([#593](https://github.com/Arthur-Luciani/financas/issues/593)) ([d70c3fb](https://github.com/Arthur-Luciani/financas/commit/d70c3fb1b2473a62aca01d30841eb17a5ddef3df)), closes [#589](https://github.com/Arthur-Luciani/financas/issues/589)
+
+
+### Performance Improvements
+
+* Comando repetido nas gravações: a alteração, o desfazer e a sincronização relendo o banco, e o sensor em falha ([#565](https://github.com/Arthur-Luciani/financas/issues/565)) ([#608](https://github.com/Arthur-Luciani/financas/issues/608)) ([9e310de](https://github.com/Arthur-Luciani/financas/commit/9e310deea23f572b85a106412df19d5070d1246b))
+
+## [1.18.0](https://github.com/Arthur-Luciani/financas/compare/v1.17.0...v1.18.0) (2026-11-14)
+
+
+### Features
+
+* O Piloto ensina antes de decidir: simulator, discovery e debrief ([#537](https://github.com/Arthur-Luciani/financas/issues/537)) ([#548](https://github.com/Arthur-Luciani/financas/issues/548)) ([9f443e4](https://github.com/Arthur-Luciani/financas/commit/9f443e425216c3bf5f05278d69bb97573be47733))
+* **piloto:** /piloto iniciar traz de volta a issue reaberta em concluida ([#527](https://github.com/Arthur-Luciani/financas/issues/527)) ([51d412f](https://github.com/Arthur-Luciani/financas/commit/51d412f0798f02b5701aa9073bfba0d0639e7c7f)), closes [#521](https://github.com/Arthur-Luciani/financas/issues/521)
+
+
+### Bug Fixes
+
+* busca do pedido esperando a fonte ganha "Buscar agora" e o "Tentar de novo" a reenvia ([#555](https://github.com/Arthur-Luciani/financas/issues/555)) ([c14b0ff](https://github.com/Arthur-Luciani/financas/commit/c14b0ffe7d710ba228583a170e77b054a4bda3cd)), closes [#550](https://github.com/Arthur-Luciani/financas/issues/550)
+* **favorecidos:** favorecido novo não ganha apelido automático ([#509](https://github.com/Arthur-Luciani/financas/issues/509)) ([982b79e](https://github.com/Arthur-Luciani/financas/commit/982b79e0980663fb53265f631eaa7ad0bca305b6))
+
 ## [1.17.0](https://github.com/Arthur-Luciani/financas/compare/v1.16.1...v1.17.0) (2026-11-09)
 
 

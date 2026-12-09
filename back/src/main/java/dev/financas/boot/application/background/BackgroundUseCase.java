@@ -20,8 +20,8 @@ public class BackgroundUseCase {
 		return publications.failures();
 	}
 
-	/** Reenvia as paradas; devolve quantas foram. */
+	/** Reenvia na hora as paradas e as que esperam a fonte; devolve quantas foram. */
 	public int retry() {
-		return publications.retryParked();
+		return publications.retryNow();
 	}
 }

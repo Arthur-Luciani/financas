@@ -6,7 +6,7 @@
 // para onde foram as do favorecido, com o motivo, e o ↵ o escolhe (#262).
 import assert from 'node:assert/strict';
 
-import { abrir, api, doMesmoFavorecido, jornadas, texto } from './suporte.mjs';
+import { abrir, api, doMesmoFavorecido, filaPendente, jornadas, texto, buscarCategoria } from './suporte.mjs';
 
 const jornada = jornadas();
 
@@ -46,7 +46,7 @@ jornada('classificar uma transação em Revisar e desfazer', async ({ page }) =>
   await page.keyboard.press('/');
   await suspensa.waitFor();
   assert.ok(await busca.evaluate((el) => el === document.activeElement), '/ põe o foco na busca');
-  await busca.fill(`${mae.name.slice(0, 3)} ${filha.name}`);
+  await buscarCategoria(page, busca, `${mae.name.slice(0, 3)} ${filha.name}`);
   const marcada = page.locator('.current .row.active');
   assert.ok(texto(await marcada.innerText()).includes(`${mae.name} › ${filha.name}`), 'o ↵ vai na subcategoria achada');
   const resposta = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/review/${alvo}`));
@@ -111,7 +111,7 @@ jornada('mudar uma revisada na própria revisão e desfazer', async ({ page }) =
 
   const previa = page.waitForResponse((r) => r.url().endsWith(`/api/review/${alvo}/edit/preview`));
   const busca = cartao.locator('app-category-picker .search input');
-  await busca.fill(`${mae.name.slice(0, 3)} ${para.name}`);
+  await buscarCategoria(page, busca, `${mae.name.slice(0, 3)} ${para.name}`);
   await busca.press('Enter');
   const oQueMuda = await (await previa).json();
   const linhas = cartao.locator('.effect-lines li');
@@ -139,7 +139,7 @@ jornada('mudar uma revisada na própria revisão e desfazer', async ({ page }) =
 });
 
 jornada('escolher pelo palpite, que vem de para onde foram as do favorecido', async ({ page }) => {
-  const [base, alvo] = doMesmoFavorecido((await api('/review')).pending);
+  const [base, alvo] = doMesmoFavorecido(await filaPendente());
   assert.ok(alvo, 'a demonstração tem duas saídas pendentes do mesmo favorecido');
   const periodo = alvo.transaction.date.slice(0, 7);
   const contas = await api('/accounts');
@@ -229,7 +229,7 @@ jornada('criar uma regra com R na revisão: o diálogo decide pela revisão numa
 // 3 cafés (8,50 a 9,00) em Café, e um café está na fila. O cartão diz o motivo e R abre o diálogo com a regra proposta,
 // que os 3 cafés sustentam (a faixa deles → Café).
 jornada('a cafeteria pede regra: o cartão mostra o motivo e R abre o diálogo com a regra proposta', async ({ page }) => {
-  const alvo = (await api('/review')).pending.find((i) => /GRAO DOURADO/.test(JSON.stringify(i.transaction)));
+  const alvo = (await filaPendente()).find((i) => /GRAO DOURADO/.test(JSON.stringify(i.transaction)));
   assert.ok(alvo, 'a demonstração deixa uma ida à cafeteria na fila');
   const periodo = alvo.transaction.date.slice(0, 7);
   const sugestao = (await api(`/rules/suggestions?transactionId=${alvo.transaction.id}`)).find((s) => s.kind === 'NEEDS_RULE');
@@ -266,8 +266,75 @@ jornada('a cafeteria em O que o Cofre aprendeu: a etiqueta "Regra sugerida" e o 
   const editor = page.locator('.editor').last();
   await editor.waitFor();
   // a cafeteria é cadastrada (sem categoria, para ter o nome do CNPJ): a condição é "é o cadastrado", com o favorecido no seletor
+  // o nome do escolhido vem do servidor pelo id (#573)
+  await editor.locator('.cond', { hasText: 'Favorecido' }).locator('app-payee-picker .field b').waitFor();
   const nome = await editor.locator('.cond', { hasText: 'Favorecido' }).locator('app-payee-picker .field-value').innerText();
   assert.match(nome, /cafeteria gr[aã]o dourado/i, 'o editor abre com o favorecido na condição');
   assert.equal(await editor.locator('.cond', { hasText: 'Valor' }).locator('input').first().inputValue(), '8,50', 'e com a faixa da proposta');
   assert.match(texto(await editor.locator('app-category-picker').innerText()), /Café/, 'e com a categoria dos 3 cafés');
+});
+
+// A fila de um mês com mais pendentes que uma página (#558, etapa 2): "A revisar" mostra 50 por vez, com a paginação no
+// fim, na ordem da fila; decidir a última pendente da página abre a próxima, e a lista vai junto. As pendentes são
+// lançadas à mão num mês antes da demonstração e desfeitas no fim, para as outras jornadas acharem a demo como era.
+jornada('a fila com mais de uma página: a paginação no fim de "A revisar" e decidir a última da página leva à próxima', async ({ page }) => {
+  const periodo = '2025-01';
+  const conta = (await api('/accounts')).find((c) => c.klass === 'ASSET' && c.type === 'CHECKING');
+  assert.ok(conta, 'a demonstração tem uma conta corrente acompanhada');
+  const alteracoes = [];
+  try {
+    for (let i = 1; i <= 55; i++) {
+      const lancada = await api('/transactions', {
+        metodo: 'POST',
+        corpo: { accountId: conta.id, amount: -(10 + i), postedOn: `${periodo}-15`, description: `Compra paginada ${i}` },
+      });
+      alteracoes.push(lancada.changeSetId);
+    }
+    const fila = (await api(`/review?month=${periodo}`)).pending;
+    assert.equal(fila.length, 55);
+
+    await abrir(page, `/revisar/${periodo}`);
+    const bloco = page.locator('.month-block', { has: page.getByRole('heading', { name: /^A revisar/ }) });
+    await bloco.getByRole('heading', { name: 'A revisar · 55' }).waitFor();
+    assert.equal(await bloco.locator('.row').count(), 50, 'a primeira página tem 50');
+    const paginas = bloco.locator('app-pagination');
+    assert.deepEqual((await paginas.locator('button').allInnerTexts()).map(texto), ['‹', '1', '2', '›']);
+
+    await paginas.getByRole('button', { name: '2', exact: true }).click();
+    await bloco.locator('.row-desc', { hasText: /^Compra paginada 51$/ }).waitFor();
+    assert.equal(await bloco.locator('.row').count(), 5, 'a segunda página tem o resto');
+    assert.deepEqual(
+      (await bloco.locator('.row-desc').allInnerTexts()).map(texto),
+      fila.slice(50).map((item) => texto(item.name)),
+      'na ordem da fila',
+    );
+    await paginas.getByRole('button', { name: '1', exact: true }).click();
+    await bloco.locator('.row-desc', { hasText: /^Compra paginada 50$/ }).waitFor();
+
+    // a última pendente da primeira página
+    await bloco.locator('.row').nth(49).click();
+    const nome = page.getByRole('textbox', { name: 'Nome desta transação' });
+    await page.waitForFunction(() => document.querySelector('.current .name-input')?.value === 'Compra paginada 50');
+    const contas = await api('/accounts');
+    const despesa = contas.find((c) => c.klass === 'EXPENSE' && c.parentId === null && !c.archived && c.closedOn === null && c.system === null);
+    assert.ok(despesa, 'a demonstração tem uma categoria de despesa');
+    await page.keyboard.press('/');
+    const busca = page.locator('.current app-category-picker .search input');
+    await buscarCategoria(page, busca, despesa.name);
+    const resposta = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/review/${fila[49].transaction.id}`));
+    await busca.press('Enter');
+    const decisao = await (await resposta).json();
+    alteracoes.push(decisao.changeSetId);
+
+    await bloco.getByRole('heading', { name: 'A revisar · 54' }).waitFor();
+    await page.waitForFunction(() => document.querySelector('.current .name-input')?.value === 'Compra paginada 51');
+    assert.equal(texto(await nome.inputValue()), 'Compra paginada 51', 'o cartão abre a próxima');
+    const ativa = bloco.locator('.row[aria-current="true"]');
+    assert.equal(texto(await ativa.locator('.row-desc').innerText()), 'Compra paginada 51', 'e a lista mostra ela aberta');
+  } finally {
+    for (const id of alteracoes.reverse()) {
+      await api(`/history/${id}/undo`, { metodo: 'POST', corpo: {} });
+    }
+  }
+  assert.equal((await api(`/review?month=${periodo}`)).pending.length, 0, 'a demo voltou como era');
 });

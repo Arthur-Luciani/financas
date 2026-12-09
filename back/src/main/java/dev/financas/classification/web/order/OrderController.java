@@ -25,12 +25,12 @@ class OrderController {
 		this.orders = orders;
 	}
 
-	/** 404 se a transação ainda não foi buscada. */
+	/** Sem resultado guardado, o gasto diz "ainda não buscado" ou "esperando"; 404 se não é gasto ou é anterior ao "desde". */
 	@GetMapping
 	OrderResultView get(@PathVariable long transactionId) {
 		return orders.find(transactionId)
 			.map(OrderResultView::of)
-			.orElseThrow(() -> new NoSuchElementException("Esta transação ainda não foi buscada no email"));
+			.orElseThrow(() -> new NoSuchElementException("Esta transação não tem busca de pedido no email"));
 	}
 
 	/** Busca de novo, síncrona: 409 se já achou, 422 se não é gasto, 503 com o Gmail ou o modelo fora. */
@@ -39,11 +39,16 @@ class OrderController {
 		return OrderResultView.of(orders.searchAgain(transactionId));
 	}
 
-	/** {@code name} só no "achou"; {@code searchedAt} é quando foi buscada. */
-	record OrderResultView(Status status, @Nullable String name, @Nullable Instant searchedAt, boolean configured) {
+	/**
+	 * {@code name} só no "achou"; {@code searchedAt} é quando foi buscada (nulo sem resultado); {@code reason}, por que
+	 * espera (só no {@code WAITING}).
+	 */
+	record OrderResultView(Status status, @Nullable String name, @Nullable Instant searchedAt, boolean configured,
+			@Nullable String reason) {
 
 		static OrderResultView of(Result result) {
-			return new OrderResultView(result.status(), result.name(), result.searchedAt(), result.configured());
+			return new OrderResultView(result.status(), result.name(), result.searchedAt(), result.configured(),
+					result.reason());
 		}
 	}
 }

@@ -2,6 +2,8 @@ package dev.financas.classification.application.review;
 
 import java.time.YearMonth;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -14,12 +16,16 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.financas.classification.application.Also;
 import dev.financas.classification.application.Labels;
 import dev.financas.classification.application.Outcome;
 import dev.financas.classification.application.Outcomes;
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.correction.CorrectTransactionUseCase;
+import dev.financas.classification.application.resolution.GetResolutionUseCase;
+import dev.financas.classification.application.tally.TallyRepository;
+import dev.financas.classification.domain.classifier.Candidates;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.guess.CategoryGuesses;
@@ -32,6 +38,7 @@ import dev.financas.classification.domain.rule.Rule;
 import dev.financas.history.application.ChangeRecorder;
 import dev.financas.history.application.Recorded;
 import dev.financas.history.domain.ChangeCause;
+import dev.financas.ledger.application.LedgerAggregates;
 import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.transaction.EntryStatus;
 import dev.financas.ledger.domain.transaction.ReportedCounterparty;
@@ -58,11 +65,16 @@ public class ReviewUseCase {
 
 	private final CompanyNames companyNames;
 
+	private final TallyRepository tallies;
+
 	private final Outcomes outcomes;
+
+	private final GetResolutionUseCase resolutions;
 
 	public ReviewUseCase(TransactionRepository transactions, Reclassifier reclassifier,
 			CorrectTransactionUseCase correct, ReviewMarkRepository marks,
-			ChangeRecorder recorder, CompanyNames companyNames, Outcomes outcomes) {
+			ChangeRecorder recorder, CompanyNames companyNames, Outcomes outcomes, TallyRepository tallies,
+			GetResolutionUseCase resolutions) {
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
 		this.correct = correct;
@@ -70,6 +82,8 @@ public class ReviewUseCase {
 		this.recorder = recorder;
 		this.companyNames = companyNames;
 		this.outcomes = outcomes;
+		this.tallies = tallies;
+		this.resolutions = resolutions;
 	}
 
 	/** O que a decisão fez dentro da alteração: as que saíram junto e o que foi gravado (ainda sem a contagem). */
@@ -104,10 +118,12 @@ public class ReviewUseCase {
 	/**
 	 * A decisão da revisão.
 	 *
+	 * @param resolution   o que a tela de resolução mostra dela depois da decisão, na mesma transação do banco
 	 * @param leftTheQueue as outras pendentes que saíram da fila junto (o cadastro passou a alcançá-las)
 	 * @param outcome      o que a decisão gravou (para o aviso), com a contagem da alteração
 	 */
-	public record Decision(Transaction transaction, List<Long> leftTheQueue, Outcome outcome) {
+	public record Decision(Transaction transaction, GetResolutionUseCase.View resolution, List<Long> leftTheQueue,
+			Outcome outcome) {
 	}
 
 	/**
@@ -131,9 +147,10 @@ public class ReviewUseCase {
 	/**
 	 * A mudança de uma revisada, feita.
 	 *
-	 * @param outcome o que a mudança gravou (só esta), com a contagem da alteração
+	 * @param resolution o que a tela de resolução mostra dela depois da mudança, na mesma transação do banco
+	 * @param outcome    o que a mudança gravou (só esta), com a contagem da alteração
 	 */
-	public record Edit(Transaction transaction, Outcome outcome) {
+	public record Edit(Transaction transaction, GetResolutionUseCase.View resolution, Outcome outcome) {
 	}
 
 	/** O mês na revisão: a fila e as revisadas, de uma leitura só do Livro. */
@@ -143,31 +160,32 @@ public class ReviewUseCase {
 	/**
 	 * O mês na revisão.
 	 *
-	 * @param month o mês (pela data da operação); nulo = todos
+	 * @param month o mês (pela data da operação)
 	 */
+	@Transactional(readOnly = true)
 	public Month month(YearMonth month) {
-		List<Transaction> all = transactions.findAll();
-		return new Month(queue(month, all), reviewed(month, all));
+		List<Transaction> ofTheMonth = ofTheMonth(month);
+		return new Month(queue(ofTheMonth), reviewed(ofTheMonth));
 	}
 
 	/**
 	 * Lista a fila de revisão.
 	 *
-	 * @param month o mês da fila (pela data da operação); nulo = todos
+	 * @param month o mês da fila (pela data da operação)
 	 */
 	public List<Item> queue(YearMonth month) {
-		return queue(month, transactions.findAll());
+		return queue(ofTheMonth(month));
 	}
 
-	private List<Item> queue(YearMonth month, List<Transaction> all) {
-		List<Transaction> pending = all.stream()
-			.filter(Transaction::isPending)
-			.filter(tx -> month == null || YearMonth.from(tx.date()).equals(month))
-			.toList();
+	/** As transações do mês, filtradas no banco pela data (ADR-0052, item 6: o mês basta; sem mês não há leitura). */
+	private List<Transaction> ofTheMonth(YearMonth month) {
+		return transactions.findByPeriod(month.atDay(1), month.atEndOfMonth(), null);
+	}
+
+	private List<Item> queue(List<Transaction> ofTheMonth) {
+		List<Transaction> pending = ofTheMonth.stream().filter(Transaction::isPending).toList();
 		Map<Long, Resolution> resolutions = reclassifier.resolutionsOf(pending);
-		Classifier classifier = reclassifier.classifier();
-		CategoryGuesses guesses = CategoryGuesses.of(classifier, pending.isEmpty() ? List.of() : all,
-				pending.isEmpty() ? Map.of() : companyNames.activityClasses());
+		CategoryGuesses guesses = pending.isEmpty() ? null : guesses(pending);
 		return pending.stream().map(tx -> {
 			Resolution resolution = resolutions.get(tx.id());
 			String payee = payeeName(tx, resolution, remembersByDefault(tx));
@@ -177,15 +195,24 @@ public class ReviewUseCase {
 	}
 
 	/**
+	 * O palpite das pendentes (#558, etapa 3): o histórico inteiro, agregado no banco ({@link TallyRepository}), e o
+	 * classificador das pendentes, das contrapartes dos grupos e das contas deles.
+	 */
+	private CategoryGuesses guesses(List<Transaction> pending) {
+		List<CategoryGuesses.Tally> tallies = this.tallies.classified();
+		Set<Long> accountIds = tallies.stream().map(CategoryGuesses.Tally::accountId).collect(Collectors.toSet());
+		Classifier classifier = reclassifier.classifierFor(pending, new Also(Set.of(), accountIds, Set.of()),
+				tallies.stream().map(CategoryGuesses.Tally::counterparty).filter(Objects::nonNull).distinct().toList());
+		return CategoryGuesses.of(classifier, tallies,
+				companyNames.activityClasses(Candidates.cnpjs(classifier.payees().all(), List.of())));
+	}
+
+	/**
 	 * As revisadas do mês, da mais antiga para a mais nova: as que têm a marca (a que volta para a fila a
 	 * perde, {@link ForgetReviewOnChangeSetClose}).
 	 */
-	private List<Reviewed> reviewed(YearMonth month, List<Transaction> ledger) {
-		Map<Long, Transaction> all = ledger.stream().collect(Collectors.toMap(Transaction::id, tx -> tx));
-		List<Transaction> done = ledger
-			.stream()
-			.filter(tx -> !tx.isPending() && (month == null || YearMonth.from(tx.date()).equals(month)))
-			.toList();
+	private List<Reviewed> reviewed(List<Transaction> ofTheMonth) {
+		List<Transaction> done = ofTheMonth.stream().filter(tx -> !tx.isPending()).toList();
 		Map<Long, ReviewMark> marked = marks.findByTransactions(done.stream().map(Transaction::id).toList())
 			.stream()
 			.collect(Collectors.toMap(ReviewMark::transactionId, mark -> mark));
@@ -193,6 +220,15 @@ public class ReviewUseCase {
 			.filter(tx -> marked.containsKey(tx.id()))
 			.sorted(Comparator.comparing(Transaction::date).thenComparing(Transaction::id))
 			.toList();
+		// a escolhida pode ser de outro mês: vem pelo id
+		Map<Long, Transaction> all = new HashMap<>();
+		ofTheMonth.forEach(tx -> all.put(tx.id(), tx));
+		Set<Long> outside = reviewed.stream()
+			.map(tx -> marked.get(tx.id()))
+			.filter(mark -> !mark.isChosen() && !all.containsKey(mark.decidedWith()))
+			.map(ReviewMark::decidedWith)
+			.collect(Collectors.toCollection(LinkedHashSet::new));
+		transactions.findByIds(outside).forEach(tx -> all.put(tx.id(), tx));
 		List<Transaction> chosen = reviewed.stream()
 			.map(tx -> marked.get(tx.id()))
 			.filter(mark -> !mark.isChosen())
@@ -224,18 +260,13 @@ public class ReviewUseCase {
 			throw new IllegalArgumentException("A regra da revisão parte de uma transação pendente");
 		}
 		boolean always = byRule || command.scope() == CorrectTransactionUseCase.Scope.PAYEE;
-		Set<Long> pendingBefore = pendingIds();
 		Recorded<Decided> recorded = recorder.recorded(ChangeCause.REVIEW, () -> {
 			Outcome outcome = correct.review(command);
 			if (always) {
 				reclassifier.reapply();
 			}
-			Set<Long> pendingAfter = pendingIds();
-			List<Long> left = pendingBefore.stream()
-				.filter(other -> other != id && !pendingAfter.contains(other))
-				.sorted()
-				.toList();
-			if (!pendingAfter.contains(id)) {
+			List<Long> left = leftTheQueue().stream().filter(other -> other != id).toList();
+			if (!transactions.findExisting(id).isPending()) {
 				ReviewMark chosen = byRule ? ReviewMark.chosenByRule(id) : ReviewMark.chosen(id, always);
 				marks.save(chosen);
 				left.forEach(other -> marks.save(chosen.along(other)));
@@ -243,13 +274,14 @@ public class ReviewUseCase {
 			return new Decided(left, outcome);
 		});
 		Decided decided = recorded.value();
-		return new Recorded<>(new Decision(transactions.findExisting(id), decided.leftTheQueue(),
+		GetResolutionUseCase.View view = resolutions.of(id);
+		return new Recorded<>(new Decision(view.transaction(), view, decided.leftTheQueue(),
 				decided.outcome().withAlong(outcomes.along(recorded.changeSetId(), id))), recorded.changeSetId());
 	}
 
 	/** O que a mudança de uma revisada faria (ADR-0033, item 5), sem gravar nada. */
 	public EditPreview previewEdit(EditCommand command) {
-		EditPlan plan = plan(command, transactions.findAll());
+		EditPlan plan = plan(command);
 		return new EditPreview(plan.staying(), plan.payeeName(), plan.ruleBefore());
 	}
 
@@ -264,18 +296,19 @@ public class ReviewUseCase {
 	public Recorded<Edit> edit(EditCommand command) {
 		long id = command.transactionId();
 		Recorded<Outcome> recorded = recorder.recorded(ChangeCause.REVIEW, () -> {
-			EditPlan plan = plan(command, transactions.findAll());
+			EditPlan plan = plan(command);
 			Boolean extraordinary = plan.transaction().extraordinary() ? Boolean.TRUE : null;
 			Outcome done = correct.review(new CorrectTransactionUseCase.Command(id,
 					CorrectTransactionUseCase.Scope.ONLY_THIS, command.accountId(), null, null, extraordinary, null,
 					Set.of(), null));
 			ReviewMark.edited(id, false, List.of()).forEach(marks::save);
-			Classifier now = reclassifier.classifier();
+			Classifier now = reclassifier.classifierFor(List.of(plan.transaction()), Also.accounts(command.accountId()));
 			recorder.describe("Revisão alterada: " + now.resolve(plan.transaction()).name() + " → "
 					+ Labels.account(now, command.accountId()) + " · só esta");
 			return done;
 		});
-		return new Recorded<>(new Edit(transactions.findExisting(id),
+		GetResolutionUseCase.View view = resolutions.of(id);
+		return new Recorded<>(new Edit(view.transaction(), view,
 				recorded.value().withAlong(outcomes.along(recorded.changeSetId(), id))), recorded.changeSetId());
 	}
 
@@ -286,23 +319,31 @@ public class ReviewUseCase {
 			List<Transaction> staying, Long ruleBefore) {
 	}
 
-	private EditPlan plan(EditCommand command, List<Transaction> all) {
+	private EditPlan plan(EditCommand command) {
 		long id = command.transactionId();
-		Transaction tx = transactions.findExisting(id);
-		ReviewMark mark = marks.findByTransaction(id)
-			.filter(found -> !tx.isPending())
-			.orElseThrow(() -> new IllegalArgumentException("Esta transação não foi revisada"));
-		Classifier now = reclassifier.classifier();
+		// a marca e as da mesma decisão primeiro: a transação e o grupo dela vêm numa leitura só (#565)
+		Optional<ReviewMark> found = marks.findByTransaction(id);
+		List<Long> sameDecision = found.map(mark -> marks.findByDecision(mark.decidedWith())
+			.stream()
+			.map(ReviewMark::transactionId)
+			.filter(other -> other != id)
+			.toList()).orElse(List.of());
+		Map<Long, Transaction> read = new HashMap<>();
+		transactions.findByIds(Stream.concat(Stream.of(id), sameDecision.stream()).toList())
+			.forEach(other -> read.put(other.id(), other));
+		Transaction tx = read.containsKey(id) ? read.get(id) : transactions.findExisting(id);
+		if (found.isEmpty() || tx.isPending()) {
+			throw new IllegalArgumentException("Esta transação não foi revisada");
+		}
+		Classifier now = reclassifier.classifierFor(List.of(tx));
 		boolean rememberable = remembersByDefault(tx);
 		Optional<Payee> payee = rememberable ? now.payees().resolveOrDraft(tx.facts().getFirst().counterparty())
 				: Optional.empty();
 		String payeeName = payeeName(tx, reclassifier.resolutionOf(tx), rememberable);
-		Map<Long, Transaction> byId = all.stream().collect(Collectors.toMap(Transaction::id, found -> found));
-		List<Transaction> group = marks.findAll()
-			.stream()
-			.filter(other -> other.sameDecision(mark) && other.transactionId() != id)
-			.map(other -> byId.get(other.transactionId()))
-			.filter(other -> other != null && !other.isPending())
+		List<Transaction> group = sameDecision.stream()
+			.map(read::get)
+			.filter(Objects::nonNull)
+			.filter(other -> !other.isPending())
 			.sorted(Comparator.comparing(Transaction::id))
 			.toList();
 		Rule deciding = payee.flatMap(p -> decidingFor(now, p, tx)).orElse(null);
@@ -317,12 +358,21 @@ public class ReviewUseCase {
 				: PayeeRules.deciding(classifier.rules(), payee.id(), tx.facts().getFirst());
 	}
 
-	private Set<Long> pendingIds() {
-		return transactions.findAll()
+	/**
+	 * As transações que saíram da fila até aqui na alteração aberta, pela ordem do id: pendentes antes dela (o primeiro
+	 * antes da mudança) e não mais agora (o último depois, ou apagadas). Só a alteração mexe nelas: as que ela não tocou
+	 * ficam como estavam.
+	 */
+	private List<Long> leftTheQueue() {
+		return recorder.openChanges()
 			.stream()
-			.filter(Transaction::isPending)
-			.map(Transaction::id)
-			.collect(Collectors.toSet());
+			.filter(change -> LedgerAggregates.TRANSACTION.equals(change.key().type()))
+			.filter(change -> change.before() instanceof Transaction before && before.isPending())
+			.filter(change -> !(change.after() instanceof Transaction after && after.isPending()))
+			.map(change -> change.key().id())
+			.distinct()
+			.sorted()
+			.toList();
 	}
 
 	/** O favorecido do "Sempre para": o cadastrado ou, sem cadastro, o nome informado como o Cofre o mostra. */

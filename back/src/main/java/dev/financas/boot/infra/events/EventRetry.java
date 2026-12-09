@@ -10,13 +10,15 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
-import org.springframework.modulith.events.IncompleteEventPublications;
+import org.springframework.modulith.events.FailedEventPublications;
+import org.springframework.modulith.events.ResubmissionOptions;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
 
@@ -62,11 +64,19 @@ class EventRetry {
 
 	private Instant pendingAt;
 
+	/**
+	 * O {@link FailedEventPublications} só reenvia o que está em {@code FAILED}, e só depois de ler o lote: o filtro
+	 * entra depois do limite. Por isso o lote e o "em voo" não limitam nada aqui (quem decide o que sai é o
+	 * {@code resubmitter}, por id), e a publicação que não está em {@code FAILED} é marcada antes ({@link #start()}).
+	 */
 	@Autowired
-	EventRetry(SqliteEventPublicationRepository repository, ObjectProvider<IncompleteEventPublications> publications,
+	EventRetry(SqliteEventPublicationRepository repository, ObjectProvider<FailedEventPublications> publications,
 			TaskScheduler taskScheduler, Clock clock) {
-		this(repository, ids -> publications.getObject().resubmitIncompletePublications(p -> ids.contains(p.getIdentifier())),
-				taskScheduler, clock);
+		this(repository, ids -> publications.getObject()
+			.resubmit(ResubmissionOptions.defaults()
+				.withMaxInFlight(Integer.MAX_VALUE)
+				.withBatchSize(Integer.MAX_VALUE)
+				.withFilter(p -> ids.contains(p.getIdentifier()))), taskScheduler, clock);
 	}
 
 	/** Para os testes: o reenvio, o agendador e o relógio de fora. */
@@ -118,6 +128,13 @@ class EventRetry {
 	@EventListener(ApplicationReadyEvent.class)
 	synchronized void start() {
 		Instant now = clock.instant();
+		// O que o Cofre largou no meio (PUBLISHED, PROCESSING ou RESUBMITTED) vira FAILED: só o FAILED é reenviável.
+		try {
+			repository.markStaleFailed();
+		}
+		catch (RuntimeException e) {
+			log.warn("Não foi possível marcar as publicações largadas como falhas: {}", e.toString(), e);
+		}
 		Set<UUID> untouched = new java.util.LinkedHashSet<>();
 		for (RetryState state : repository.incomplete()) {
 			if (state.sourceFailures() == 0 && state.itemFailures() == 0) {
@@ -149,14 +166,31 @@ class EventRetry {
 		}
 	}
 
-	/** O "tentar de novo" da tela: as paradas recomeçam do zero e são reenviadas na hora. Devolve quantas. */
-	synchronized int retryParked() {
+	/**
+	 * O "tentar de novo" da tela: as paradas recomeçam do zero, e as que esperam a fonte mantêm a contagem (se a fonte
+	 * continua fora, a espera seguinte é a da vez, #550); todas são reenviadas na hora. Devolve quantas.
+	 */
+	synchronized int retryNow() {
 		Set<UUID> parked = repository.incomplete().stream().filter(EventRetry::isParked).map(RetryState::id)
 			.collect(Collectors.toSet());
 		parked.forEach(repository::resetFailures);
-		resubmit(parked);
+		Set<UUID> all = new java.util.LinkedHashSet<>(parked);
+		repository.waitingForSource().forEach(state -> all.add(state.id()));
+		resubmit(all);
 		reschedule();
-		return parked.size();
+		return all.size();
+	}
+
+	/**
+	 * A fonte voltou por outro caminho que não um reenvio (a busca feita pela pessoa deu certo, #550): as publicações do
+	 * listener (pelo pedaço do nome) que esperavam a fonte são reenviadas na hora, como quando uma delas conclui.
+	 */
+	void sourceIsBackFor(String listener) {
+		repository.waitingForSource().stream()
+			.map(RetryState::listenerId)
+			.filter(id -> id.contains(listener))
+			.distinct()
+			.forEach(this::sourceIsBack);
 	}
 
 	private void sourceIsBack(String listenerId) {
@@ -208,7 +242,12 @@ class EventRetry {
 	}
 
 	private static boolean isParked(RetryState state) {
-		return state.itemFailures() >= ITEM_FAILURE_LIMIT && state.nextRetryAt() == null;
+		return isParked(state.itemFailures(), state.nextRetryAt());
+	}
+
+	/** Parada: o erro do próprio item chegou ao limite e não há reenvio marcado. */
+	static boolean isParked(int itemFailures, @Nullable Instant nextRetryAt) {
+		return itemFailures >= ITEM_FAILURE_LIMIT && nextRetryAt == null;
 	}
 
 	private static boolean isSourceUnavailable(Throwable error) {

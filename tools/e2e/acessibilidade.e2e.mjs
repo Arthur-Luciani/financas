@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import AxeBuilder from '@axe-core/playwright';
 
-import { abrir, api, doMesmoFavorecido, jornadas } from './suporte.mjs';
+import { abrir, api, doMesmoFavorecido, filaPendente, jornadas, buscarCategoria } from './suporte.mjs';
 
 const jornada = jornadas();
 
@@ -52,6 +52,7 @@ jornada('O editor de regra não tem violação grave de acessibilidade', async (
   await editor.locator('.cond', { hasText: 'Favorecido' }).locator('select').first().selectOption('payee');
   await editor.getByRole('button', { name: 'Favorecido cadastrado' }).click();
   await page.getByRole('combobox', { name: 'Buscar favorecido' }).waitFor();
+  await page.locator('app-payee-picker .options .row').first().waitFor();
   await semViolacaoGrave(page);
   await page.keyboard.press('Escape');
   await editor.getByRole('button', { name: /\+ Condição/ }).click();
@@ -74,7 +75,7 @@ jornada('O cartão de mudar uma revisada não tem violação grave de acessibili
     await bloco.locator('.row', { hasText: item.name }).first().click();
     const cartao = page.locator('.reviewed-card');
     // outra categoria, para o "Ao salvar" aparecer
-    await cartao.locator('app-category-picker .search input').fill(categorias[1].name);
+    await buscarCategoria(page, cartao.locator('app-category-picker .search input'), categorias[1].name);
     await cartao.locator('app-category-picker .search input').press('Enter');
     await cartao.locator('.effect-lines li').first().waitFor();
     await semViolacaoGrave(page);
@@ -90,7 +91,7 @@ jornada('O cartão de mudar uma revisada não tem violação grave de acessibili
 });
 
 jornada('O cartão com palpite não tem violação grave de acessibilidade', async ({ page }) => {
-  const [base, alvo] = doMesmoFavorecido((await api('/review')).pending);
+  const [base, alvo] = doMesmoFavorecido(await filaPendente());
   assert.ok(alvo, 'a demonstração tem duas saídas pendentes do mesmo favorecido');
   const periodo = alvo.transaction.date.slice(0, 7);
   const categoria = (await api('/accounts')).find((c) => c.klass === 'EXPENSE' && !c.archived && c.closedOn === null);

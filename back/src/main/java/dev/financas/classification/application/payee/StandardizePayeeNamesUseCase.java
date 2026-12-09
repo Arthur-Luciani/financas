@@ -2,14 +2,19 @@ package dev.financas.classification.application.payee;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.financas.classification.application.Also;
 import dev.financas.classification.application.Reclassifier;
+import dev.financas.classification.application.tally.CounterpartyTally;
+import dev.financas.classification.application.tally.TallyRepository;
 import dev.financas.classification.application.company.CompanyNames;
+import dev.financas.classification.domain.classifier.Candidates;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
@@ -18,9 +23,7 @@ import dev.financas.classification.domain.payee.PayeeNames;
 import dev.financas.history.application.ChangeRecorder;
 import dev.financas.history.application.Recorded;
 import dev.financas.history.domain.ChangeCause;
-import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.transaction.ReportedCounterparty;
-import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * Padronizar nomes (#145): grava como apelido o nome que o banco manda todo em maiúsculas, escrito como
@@ -32,24 +35,21 @@ public class StandardizePayeeNamesUseCase {
 
 	private final PayeeRepository payees;
 
-	private final TransactionRepository transactions;
+	private final TallyRepository tallies;
 
 	private final Reclassifier reclassifier;
-
-	private final EditPayeesUseCase editPayees;
 
 	private final ChangeRecorder recorder;
 
 	private final CompanyNames companyNames;
 
-	public StandardizePayeeNamesUseCase(PayeeRepository payees, TransactionRepository transactions,
-			Reclassifier reclassifier, EditPayeesUseCase editPayees, ChangeRecorder recorder,
+	public StandardizePayeeNamesUseCase(PayeeRepository payees, TallyRepository tallies,
+			Reclassifier reclassifier, ChangeRecorder recorder,
 			CompanyNames companyNames) {
 		this.companyNames = companyNames;
 		this.payees = payees;
-		this.transactions = transactions;
+		this.tallies = tallies;
 		this.reclassifier = reclassifier;
-		this.editPayees = editPayees;
 		this.recorder = recorder;
 	}
 
@@ -79,48 +79,68 @@ public class StandardizePayeeNamesUseCase {
 			recorder.describe("Padronizar nomes: " + candidates.size()
 					+ (candidates.size() == 1 ? " favorecido" : " favorecidos"));
 			for (Candidate c : candidates) {
-				editPayees.save(c.payee().withNickname(c.to()));
+				// só o apelido muda: os identificadores, e com eles as transações e as regras do favorecido, ficam, e
+				// não há o que conferir (a conferência relia o agrupamento das contrapartes a cada um, #565 etapa 7)
+				payees.save(c.payee().withNickname(c.to()));
 			}
 			return candidates.size();
 		});
 	}
 
+	/** Quantos favorecidos por lote. */
+	private static final int BATCH = 500;
+
 	private record Candidate(Payee payee, String from, String to) {
 	}
 
 	private List<Candidate> candidates() {
-		Classifier classifier = reclassifier.classifier();
-		List<Transaction> all = transactions.findAll();
+		List<CounterpartyTally> all = tallies.byCounterparty();
+		Classifier classifier = reclassifier.classifierFor(List.of(), Also.NOTHING,
+				all.stream().map(CounterpartyTally::counterparty).filter(Objects::nonNull).distinct().toList());
 		List<Candidate> result = new ArrayList<>();
-		for (Payee payee : payees.findAll()) {
-			if (payee.nickname() != null) {
-				continue;
+		// o cadastro em lotes por id (ADR-0052, item 6): nenhuma leitura da tabela inteira de uma vez
+		long after = 0;
+		while (true) {
+			List<Payee> batch = payees.findAfter(after, BATCH);
+			if (batch.isEmpty()) {
+				break;
 			}
-			// quem já mostra o nome da empresa não ganha apelido por aqui: o apelido o esconderia (ADR-0046)
-			if (PayeeNames.of(payee, null, companyNames.byCnpj())
-				.filter(shown -> shown.source() == PayeeNameSource.COMPANY)
-				.isPresent()) {
-				continue;
+			after = batch.getLast().id();
+			// o lote incompleto é o último: nada de uma leitura a mais só para vê-la vazia (#565, etapa 7)
+			boolean last = batch.size() < BATCH;
+			Map<String, String> companies = companyNames.byCnpj(Candidates.cnpjs(batch, List.of()));
+			for (Payee payee : batch) {
+				if (payee.nickname() != null) {
+					continue;
+				}
+				// quem já mostra o nome da empresa não ganha apelido por aqui: o apelido o esconderia (ADR-0046)
+				if (PayeeNames.of(payee, null, companies)
+					.filter(shown -> shown.source() == PayeeNameSource.COMPANY)
+					.isPresent()) {
+					continue;
+				}
+				String from = reportedNameOf(payee, classifier, all);
+				String to = EditPayeesUseCase.standardized(from);
+				if (to != null) {
+					result.add(new Candidate(payee, from, to));
+				}
 			}
-			String from = reportedNameOf(payee, classifier, all);
-			String to = EditPayeesUseCase.standardized(from);
-			if (to != null) {
-				result.add(new Candidate(payee, from, to));
+			if (last) {
+				break;
 			}
 		}
 		return result;
 	}
 
 	/**
-	 * O nome como a fonte informou, com os acentos: o da primeira transação do favorecido; sem
-	 * transação, o nome do identificador (a chave).
+	 * O nome como a fonte informou, com os acentos: o da primeira transação do favorecido (pelos grupos da
+	 * contraparte, na ordem da primeira de cada um); sem transação, o nome do identificador (a chave).
 	 */
-	private static String reportedNameOf(Payee payee, Classifier classifier, List<Transaction> all) {
+	private static String reportedNameOf(Payee payee, Classifier classifier, List<CounterpartyTally> all) {
 		Optional<String> reported = all.stream()
-			.filter(tx -> !tx.facts().isEmpty())
-			.filter(tx -> classifier.payeeOf(tx).filter(p -> Objects.equals(p.id(), payee.id())).isPresent())
-			.map(tx -> tx.facts().getFirst().counterparty())
+			.map(CounterpartyTally::counterparty)
 			.filter(Objects::nonNull)
+			.filter(counterparty -> classifier.payeeOf(counterparty).filter(p -> Objects.equals(p.id(), payee.id())).isPresent())
 			.map(ReportedCounterparty::name)
 			.filter(name -> name != null && !name.isBlank())
 			.map(String::strip)

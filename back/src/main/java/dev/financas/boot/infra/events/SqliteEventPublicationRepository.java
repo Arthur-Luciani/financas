@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -222,6 +223,10 @@ class SqliteEventPublicationRepository implements EventPublicationRepository {
 
 	// ---- o que o EventRetry precisa
 
+	/** Esperando a fonte: incompleta, com reenvio marcado e a última falha de fonte fora (a seção "Em segundo plano"). */
+	private static final String WAITING_FOR_SOURCE = " WHERE completion_date IS NULL AND next_retry_at IS NOT NULL "
+			+ "AND source_failures > 0 AND last_failure = 'SOURCE'";
+
 	/** O estado de reenvio de uma publicação. */
 	record RetryState(UUID id, String listenerId, Status status, int sourceFailures, int itemFailures,
 			Instant nextRetryAt) {
@@ -238,6 +243,17 @@ class SqliteEventPublicationRepository implements EventPublicationRepository {
 			.list();
 	}
 
+	/**
+	 * Na subida, o que ficou incompleto sem estar {@code FAILED} (o Cofre caiu antes de tratar, no meio ou antes de o
+	 * reenvio terminar) passa a {@code FAILED}, o único estado que o {@code FailedEventPublications} reenvia. Não mexe
+	 * nas contagens nem na hora marcada.
+	 */
+	void markStaleFailed() {
+		jdbc.sql("UPDATE event_publication SET status = :failed WHERE completion_date IS NULL AND status <> :failed")
+			.param("failed", Status.FAILED.name())
+			.update();
+	}
+
 	/** As publicações à espera de reenvio com a hora marcada até {@code now}. */
 	List<RetryState> due(Instant now) {
 		return jdbc.sql(retrySelect() + " WHERE completion_date IS NULL AND next_retry_at IS NOT NULL "
@@ -249,11 +265,15 @@ class SqliteEventPublicationRepository implements EventPublicationRepository {
 
 	/** As publicações do listener que esperam o reenvio porque a fonte estava fora. */
 	List<RetryState> waitingForSource(String listenerId) {
-		return jdbc.sql(retrySelect() + " WHERE completion_date IS NULL AND next_retry_at IS NOT NULL "
-				+ "AND source_failures > 0 AND listener_id = :listener")
+		return jdbc.sql(retrySelect() + WAITING_FOR_SOURCE + " AND listener_id = :listener")
 			.param("listener", listenerId)
 			.query(this::retry)
 			.list();
+	}
+
+	/** As que esperam a fonte voltar, de todos os listeners (o "tentar de novo", #550). */
+	List<RetryState> waitingForSource() {
+		return jdbc.sql(retrySelect() + WAITING_FOR_SOURCE).query(this::retry).list();
 	}
 
 	/** A hora marcada mais cedo, se alguma publicação espera. */
@@ -291,9 +311,20 @@ class SqliteEventPublicationRepository implements EventPublicationRepository {
 	}
 
 	List<FailedRow> failed() {
+		return failed("", Map.of());
+	}
+
+	/** As que falharam, de um listener (pelo pedaço do {@code listener_id}, o nome da classe). */
+	List<FailedRow> failedOf(String listener) {
+		return failed(" AND listener_id LIKE :listener", Map.of("listener", "%" + listener + "%"));
+	}
+
+	private List<FailedRow> failed(String filter, Map<String, ?> params) {
 		return jdbc.sql("SELECT id, listener_id, event_type, serialized_event, last_error, last_failure, source_failures, "
 				+ "item_failures, next_retry_at FROM event_publication WHERE completion_date IS NULL "
-				+ "AND (source_failures > 0 OR item_failures > 0) ORDER BY publication_date").query((rs, row) -> {
+				+ "AND (source_failures > 0 OR item_failures > 0)" + filter + " ORDER BY publication_date")
+			.params(params)
+			.query((rs, row) -> {
 			String next = rs.getString("next_retry_at");
 			return new FailedRow(UUID.fromString(rs.getString("id")), rs.getString("listener_id"),
 					event(rs.getString("event_type"), rs.getString("serialized_event")),

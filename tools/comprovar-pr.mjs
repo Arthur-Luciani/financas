@@ -22,7 +22,7 @@ import {
   closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, normalize, resolve } from 'node:path';
+import { basename, dirname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const PORTA_PADRAO = 7321;
@@ -113,8 +113,45 @@ function lerEstado() {
   try { return JSON.parse(readFileSync(ESTADO, 'utf8')); } catch { return null; }
 }
 
+/**
+ * O processo existe? O `EPERM` é de um processo vivo de outro usuário: conta como vivo, para não apagar o que é de
+ * alguém. PID que não é inteiro positivo (estado cortado ao meio; o 0 seria o grupo de processos) não é processo.
+ */
+export function pidVivo(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch (erro) { return erro.code === 'EPERM'; }
+}
+
+/** Apaga o `estado.json` e a pasta da demo dele, só se ela estiver dentro da pasta de trabalho do script. */
+function apagarEstado(estado) {
+  rmSync(ESTADO, { force: true });
+  if (typeof estado.pasta === 'string' && resolve(estado.pasta).startsWith(PASTA_TRABALHO + sep)) {
+    try {
+      rmSync(estado.pasta, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    } catch (erro) {
+      console.warn(`Aviso: a pasta ${estado.pasta} da demonstração antiga não saiu (${erro.code ?? erro.message}); o resto segue sem ela.`);
+    }
+  }
+}
+
+/**
+ * O `estado.json` de uma subida anterior (#553). Um job morto no meio (o `cancel-in-progress` do CI no runner local)
+ * não roda o `encerrar()` e deixa o arquivo para trás: com o PID morto e a porta sem responder como demonstração,
+ * ele é resto, e é descartado com um aviso (devolve `true`). Com o PID vivo, ou a porta respondendo, a recusa é a
+ * de sempre. Sem estado, devolve `false`.
+ */
+export async function descartarEstadoMorto({ estado = lerEstado(), vivo = pidVivo, consultar = health, apagar = apagarEstado } = {}) {
+  if (!estado) return false;
+  if (vivo(estado.pid) || (await consultar(estado.porta))?.demo === true) {
+    throw falha('Já há uma demonstração subida por este script: rode `encerrar` antes.');
+  }
+  console.warn(`Aviso: descartado o estado de uma demonstração que já terminou (PID ${estado.pid}, porta ${estado.porta}): o encerrar dela não rodou.`);
+  apagar(estado);
+  return true;
+}
+
 export async function subir({ jar, semBuild = false, porta = PORTA_PADRAO, raiz = RAIZ } = {}) {
-  if (lerEstado()) throw falha('Já há uma demonstração subida por este script: rode `encerrar` antes.');
+  await descartarEstadoMorto();
   if (await health(porta)) throw falha(`A porta ${porta} já está em uso (talvez a demonstração do atalho ou outra execução): feche e tente de novo.`);
   const caminhoJar = resolve(jar ?? join(raiz, 'back', 'target', 'financas.jar'));
   if (!semBuild && !jar) {

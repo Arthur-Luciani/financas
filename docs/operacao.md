@@ -289,13 +289,18 @@ A consulta do CNPJ e a busca do pedido rodam sozinhas, por evento (ADR-0045). Qu
 CNPJ, ou a transação com data e valor), o erro e em que pé está:
 
 - **Esperando a fonte voltar** (BrasilAPI, Gmail ou Ollama fora): o Cofre tenta de novo sozinho (1 min, 5 min, 30 min, 2 h e depois a cada 12 h) e
-  não para. Nada a fazer além de religar a fonte; a linha some quando a tentativa dá certo.
+  não para. Basta religar a fonte; a linha some quando a tentativa dá certo. Para não esperar a hora marcada, o **Tentar de novo** a reenvia na
+  hora, sem zerar a contagem.
 - **Falhou N vezes**: erro do próprio item, ainda com tentativas; o Cofre tenta de novo na hora marcada.
-- **Parou**: erro do próprio item na 5ª tentativa. Só volta pelo botão **Tentar de novo**, que zera a contagem e reenvia todas as paradas.
+- **Parou**: erro do próprio item na 5ª tentativa. Só volta pelo botão **Tentar de novo**, que zera a contagem e reenvia todas as paradas
+  (e, junto, as que esperam a fonte).
   Use depois de corrigir a causa (a linha diz o erro). Se a causa não é sua, abra uma issue com o texto da linha.
 
-No drawer de uma transação, quando o email está configurado e a busca deu "não achado" ou "mais de um pedido serve", a linha **Pedido no email**
-tem o botão **Buscar de novo**: busca na hora e mostra o resultado, ou o motivo (Gmail ou Ollama fora). Com "achou" o botão não existe.
+No drawer de um gasto, quando o email está configurado e a busca deu "não achado" ou "mais de um pedido serve", a linha **Pedido no email**
+tem o botão **Buscar de novo**: busca na hora e mostra o resultado, ou o motivo (Gmail ou Ollama fora). O gasto (a partir do "desde") ainda sem
+resultado diz "ainda não buscado", ou "esperando" com o motivo quando a busca falhou com o Gmail ou o Ollama fora, e tem o botão **Buscar agora**.
+Quando a busca pela pessoa dá certo, as outras buscas de pedido que esperavam a fonte vão na hora, sem esperar a hora marcada.
+Com "achou" o botão não existe.
 
 ## Os pedidos do email
 
@@ -557,6 +562,7 @@ Cada execução gasta minutos (ou fila, no runner do PC), então o CI só roda o
 | Release (workflow `Release`) | a cada push na `main` o `release-please`; ao criar a release, `package` (o jar, sem os testes: o CI do mesmo commit os roda) e `installer` (runtime, pacote, fumaça e `.exe`) |
 | Segunda-feira e à mão (workflow `Mutação`) | o PIT nos pacotes `domain` (#175), com o relatório HTML no artefato `relatorio-pit`; não bloqueia PR nem tem meta de pontuação |
 | PR fechado (workflow `Anexos do PR`) | `limpar`, exceto nos PRs do Dependabot e do release-please |
+| Push para a `main` e à mão (workflow `Harness score`) | o [harness-score](https://github.com/paladini/harness-score) (versão fixada no workflow), com o relatório no resumo da execução; o SVG do badge do README vai para a branch `badges`, só quando muda (#551). No PR que mexe no workflow, só mede |
 | Portão, comentário de parecer, merge numa entrega, plano na `main`, comando na issue (`/piloto …`, `/seguir`), evento da sessão, issue fechada e de hora em hora (workflow `Piloto`) | o `tools/piloto.mjs`, no runner do GitHub (veja [O Piloto](#o-piloto)) |
 
 Uma mudança só em `back/src` ou `front/src` não roda o `windows`: o pacote, a fumaça e o instalador são

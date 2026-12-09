@@ -48,6 +48,6 @@ public class GetMonthUseCase {
 	/** O resumo do mês, pela data da operação. */
 	public MonthSummary summary(YearMonth period) {
 		List<Transaction> txs = transactions.findByPeriod(period.atDay(1), period.atEndOfMonth(), null);
-		return MonthSummary.of(period, txs, accounts.findAll(), names.of(txs));
+		return MonthSummary.of(period, txs, accounts.findByIds(MonthSummary.accountIds(txs)), names.of(txs));
 	}
 }

@@ -2,10 +2,14 @@ package dev.financas.ledger.infra.account;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
@@ -52,71 +56,91 @@ public class TrackedAccounts implements TrackedAggregate<Account> {
 	}
 
 	@Override
-	public Optional<Account> find(long id) {
-		return accounts.findById(id);
+	public Map<Long, Account> findByIds(Collection<Long> ids) {
+		Map<Long, Account> found = new HashMap<>();
+		accounts.findByIds(ids).forEach(account -> found.put(account.id(), account));
+		return found;
 	}
 
+	/**
+	 * Os nomes conferidos contra os candidatos de todos os nomes que voltam, lidos de uma vez, e os apagados conferidos
+	 * numa leitura por condição (#565). O plano lido segue o que já voltou: um nome que uma conta deste trecho
+	 * deixou livre (ou tomou) vale para as seguintes, como se fosse relido.
+	 */
 	@Override
 	public void restore(List<Account> states, List<Long> removedIds) {
-		// As contas que saem não disputam nome: quem volta pode tomar o de uma criada na mesma alteração.
-		// A conferência é contra o plano como ficará (estados aplicados, apagadas fora).
-		ChartOfAccounts plan = new ChartOfAccounts(accounts.findAll());
-		for (Account state : states) {
-			plan = plan.with(state);
-		}
-		List<Account> remaining = plan.accounts().stream().filter(a -> !removedIds.contains(a.id())).toList();
-		ChartOfAccounts finalPlan = new ChartOfAccounts(remaining);
-		for (Account state : states) {
-			finalPlan.ensureNameAvailable(state.name(), state.id());
-		}
-		for (long id : removedIds) {
-			Account account = accounts.findById(id).orElseThrow();
-			if (transactions.hasEntries(id)) {
-				throw new IllegalStateException("\"" + account.name() + "\" já tem lançamentos e não pode ser apagada");
+		// quem tem hoje cada nome que volta (candidatos lidos de uma vez); o banco exige nome único a cada gravação
+		Map<String, Long> holders = new HashMap<>();
+		if (!states.isEmpty()) {
+			List<Account> candidates = accounts.findNameCandidates(states.stream().map(Account::name).toList());
+			candidates.forEach(account -> holders.put(nameKey(account.name()), account.id()));
+			// As contas que saem não disputam nome (a criada na mesma alteração, por exemplo): a conferência é contra
+			// o plano como ficará, com os estados aplicados e as apagadas fora (#597).
+			ChartOfAccounts plan = new ChartOfAccounts(
+					candidates.stream().filter(account -> !removedIds.contains(account.id())).toList());
+			for (Account state : states) {
+				plan = plan.with(state);
 			}
-			if (!anchors.findByAccount(id).isEmpty()) {
-				throw new IllegalStateException(
-						"\"" + account.name() + "\" já tem âncoras de saldo e não pode ser apagada");
-			}
-			if (remaining.stream().anyMatch(other -> Objects.equals(other.parentId(), id))) {
-				throw new IllegalStateException("\"" + account.name() + "\" tem subcontas e não pode ser apagada");
+			for (Account state : states) {
+				plan.ensureNameAvailable(state.name(), state.id());
 			}
 		}
-		// O banco também exige nome único a cada gravação: quem toma o nome de outra conta que ainda o tem
-		// (a que sai, ou a que ainda vai ser renomeada) espera a vez. Sem avanço, apaga as que saem.
-		List<Account> pending = new ArrayList<>(states);
-		boolean removed = removedIds.isEmpty();
-		while (!pending.isEmpty()) {
-			List<Account> waiting = new ArrayList<>();
-			for (Account state : pending) {
-				if (holdsName(state)) {
-					waiting.add(state);
+		// Quem toma o nome de uma conta que ainda o tem (a que sai, ou a que ainda vai ser renomeada) espera a vez.
+		List<Account> pending = saveWhatCan(states, holders);
+		if (!removedIds.isEmpty()) {
+			Map<Long, Account> removed = findByIds(removedIds);
+			Set<Long> withEntries = transactions.accountsWithEntries(removedIds);
+			Map<Long, ?> withAnchors = anchors.findByAccounts(removedIds);
+			Map<Long, Set<Long>> children = accounts.childrenOf(removedIds);
+			Set<Long> deleted = new HashSet<>();
+			for (long id : removedIds) {
+				Account account = Optional.ofNullable(removed.get(id)).orElseThrow();
+				if (withEntries.contains(id)) {
+					throw new IllegalStateException(
+							"\"" + account.name() + "\" já tem lançamentos e não pode ser apagada");
 				}
-				else {
-					accounts.save(state);
+				if (withAnchors.containsKey(id)) {
+					throw new IllegalStateException(
+							"\"" + account.name() + "\" já tem âncoras de saldo e não pode ser apagada");
 				}
-			}
-			if (waiting.size() == pending.size()) {
-				if (removed) {
-					throw new IllegalStateException("Já existe uma conta chamada \"" + waiting.getFirst().name() + "\"");
+				// a filha apagada antes (a ordem do desfazer apaga as filhas antes da mãe) não conta mais
+				if (!deleted.containsAll(children.getOrDefault(id, Set.of()))) {
+					throw new IllegalStateException("\"" + account.name() + "\" tem subcontas e não pode ser apagada");
 				}
-				removedIds.forEach(accounts::delete);
-				removed = true;
+				accounts.delete(id);
+				deleted.add(id);
+				holders.values().removeIf(holder -> holder == id);
 			}
-			pending = waiting;
 		}
-		if (!removed) {
-			removedIds.forEach(accounts::delete);
+		if (!saveWhatCan(pending, holders).isEmpty()) {
+			throw new IllegalStateException("Já existe uma conta chamada \"" + pending.getFirst().name() + "\"");
 		}
 	}
 
-	/** Outra conta, hoje no banco, tem o nome do estado? */
-	private boolean holdsName(Account state) {
-		String wanted = Account.normalizeName(state.name()).toLowerCase(Locale.ROOT);
-		return accounts.findAll()
-			.stream()
-			.anyMatch(other -> !Objects.equals(other.id(), state.id())
-					&& other.name().toLowerCase(Locale.ROOT).equals(wanted));
+	/** Grava, em passadas, os estados cujo nome nenhuma outra conta tem hoje; devolve os que ainda esperam. */
+	private List<Account> saveWhatCan(List<Account> states, Map<String, Long> holders) {
+		List<Account> pending = new ArrayList<>(states);
+		boolean progress = true;
+		while (progress && !pending.isEmpty()) {
+			List<Account> waiting = new ArrayList<>();
+			for (Account state : pending) {
+				Long holder = holders.get(nameKey(state.name()));
+				if (holder != null && !holder.equals(state.id())) {
+					waiting.add(state);
+					continue;
+				}
+				Account saved = accounts.save(state);
+				holders.values().removeIf(id -> id.equals(saved.id()));
+				holders.put(nameKey(saved.name()), saved.id());
+			}
+			progress = waiting.size() < pending.size();
+			pending = waiting;
+		}
+		return pending;
+	}
+
+	private static String nameKey(String name) {
+		return Account.normalizeName(name).toLowerCase(Locale.ROOT);
 	}
 
 	@Override

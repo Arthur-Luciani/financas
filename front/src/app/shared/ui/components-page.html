@@ -259,11 +259,12 @@
   <section>
     <div class="section-title">Seletor de favorecido · app-payee-picker</div>
     <p class="hint">
-      Escolher um favorecido cadastrado, no card de regra e no diálogo Dividir: busca pelo nome e pelo apelido, os mais usados em cima e
-      todos de A a Z embaixo; as teclas são as da base comum (<code>ComboList</code> e <code>comboKey</code>).
+      Escolher um favorecido cadastrado, no card de regra e no diálogo Dividir: sob demanda (#573): sem busca, os mais usados e a dica de
+      buscar entre todos; com busca, o que o servidor acha pelo nome e pelo apelido (os favorecidos são os do livro); as teclas são as da
+      base comum (<code>ComboList</code> e <code>comboKey</code>).
     </p>
     <div class="demo-picker">
-      <app-payee-picker [options]="demoPayees" [value]="payee()" (valueChange)="payee.set($event)" />
+      <app-payee-picker [value]="payee()" (valueChange)="payee.set($event)" />
     </div>
   </section>
 
@@ -273,7 +274,7 @@
       As regras em ordem, cada uma lida como frase (QUANDO … ENTÃO …), com quantas transações a seguem; subir, descer, ligar e desligar.
       Clicar na frase pede o diálogo de regra, que quem hospeda a lista abre.
     </p>
-    <div class="card list"><app-rule-list [rules]="demoRules" [order]="demoRuleOrder" [reorderable]="false" /></div>
+    <div class="card list"><app-rule-list [rules]="demoRules" scope="ALL" [total]="2" [reorderable]="false" /></div>
   </section>
 
   <section>

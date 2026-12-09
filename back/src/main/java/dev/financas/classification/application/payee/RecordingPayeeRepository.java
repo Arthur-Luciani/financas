@@ -1,6 +1,7 @@
 package dev.financas.classification.application.payee;
 
 import java.time.Clock;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -11,8 +12,10 @@ import org.springframework.stereotype.Component;
 import dev.financas.classification.application.ClassificationAggregates;
 import dev.financas.classification.domain.Stamp;
 import dev.financas.classification.domain.payee.Payee;
+import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.history.application.ChangeRecorder;
 import dev.financas.history.application.DomainEventPublisher;
+import dev.financas.history.domain.AggregateChange;
 import dev.financas.history.domain.AggregateKey;
 
 /**
@@ -43,7 +46,7 @@ public class RecordingPayeeRepository implements PayeeRepository {
 
 	@Override
 	public Payee save(Payee payee) {
-		Payee before = payee.id() == null ? null : delegate.findById(payee.id()).orElse(null);
+		Payee before = payee.id() == null ? null : before(payee.id());
 		Payee saved = delegate.save(stamped(payee, before));
 		recorder.changed(key(saved.id()), before, saved);
 		events.publishAll(payee, saved.id());
@@ -52,9 +55,19 @@ public class RecordingPayeeRepository implements PayeeRepository {
 
 	@Override
 	public void delete(long id) {
-		Payee before = delegate.findById(id).orElse(null);
+		Payee before = before(id);
 		delegate.delete(id);
 		recorder.changed(key(id), before, null);
+	}
+
+	@Override
+	public int count() {
+		return delegate.count();
+	}
+
+	@Override
+	public List<Payee> findAfter(long afterId, int limit) {
+		return delegate.findAfter(afterId, limit);
 	}
 
 	@Override
@@ -67,11 +80,30 @@ public class RecordingPayeeRepository implements PayeeRepository {
 		return delegate.findById(id);
 	}
 
+	@Override
+	public List<Payee> findOwners(Collection<PayeeIdentifier> identifiers) {
+		return delegate.findOwners(identifiers);
+	}
+
+	@Override
+	public List<Payee> findByIds(Collection<Long> ids) {
+		return delegate.findByIds(ids);
+	}
+
 	private Payee stamped(Payee payee, Payee before) {
 		if (before == null) {
 			return payee.withStamp(Stamp.createdAt(clock.instant()));
 		}
 		return payee.withStamp(before.decidesTheSameAs(payee) ? before.stamp() : Stamp.changed(before.stamp(), clock.instant()));
+	}
+
+	/**
+	 * O antes: o último depois que a alteração aberta já tem, ou, se ele ainda não mudou nela, o que está no banco (o
+	 * primeiro antes sempre vem do banco, ADR-0016; #565).
+	 */
+	private Payee before(long id) {
+		Optional<AggregateChange> open = recorder.openChange(key(id));
+		return open.isPresent() ? (Payee) open.get().after() : delegate.findById(id).orElse(null);
 	}
 
 	private static AggregateKey key(long id) {

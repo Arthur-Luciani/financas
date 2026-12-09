@@ -1,5 +1,8 @@
 package dev.financas.classification.application.review;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
@@ -8,7 +11,7 @@ import dev.financas.history.domain.AggregateChange;
 import dev.financas.history.domain.ChangeCause;
 import dev.financas.history.domain.OpenChangeSet;
 import dev.financas.ledger.application.LedgerAggregates;
-import dev.financas.ledger.application.transaction.TransactionRepository;
+import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * A transação que volta para a fila perde a marca de revisão (ADR-0033, item 4): a revisão que a tirou
@@ -21,25 +24,28 @@ public class ForgetReviewOnChangeSetClose implements ChangeSetClosing {
 
 	private final ReviewMarkRepository marks;
 
-	private final TransactionRepository transactions;
-
-	public ForgetReviewOnChangeSetClose(ReviewMarkRepository marks, TransactionRepository transactions) {
+	public ForgetReviewOnChangeSetClose(ReviewMarkRepository marks) {
 		this.marks = marks;
-		this.transactions = transactions;
 	}
 
+	/**
+	 * As pendentes saem do último depois de cada transação na alteração (relido do banco ao gravar), e as marcas delas
+	 * numa leitura só (#565, etapa 4).
+	 */
 	@Override
 	public void closing(OpenChangeSet changeSet) {
 		if (changeSet.cause() == ChangeCause.UNDO) {
 			return;
 		}
+		List<Long> pending = new ArrayList<>();
 		for (AggregateChange change : changeSet.changes()) {
-			long id = change.key().id();
-			if (change.key().type().equals(LedgerAggregates.TRANSACTION)
-					&& transactions.findById(id).filter(tx -> tx.isPending()).isPresent()
-					&& marks.findByTransaction(id).isPresent()) {
-				marks.delete(id);
+			if (change.key().type().equals(LedgerAggregates.TRANSACTION) && change.after() instanceof Transaction tx
+					&& tx.isPending()) {
+				pending.add(change.key().id());
 			}
+		}
+		if (!pending.isEmpty()) {
+			marks.deleteAll(pending);
 		}
 	}
 }

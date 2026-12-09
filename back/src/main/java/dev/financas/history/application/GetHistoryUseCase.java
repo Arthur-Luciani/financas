@@ -25,8 +25,8 @@ public class GetHistoryUseCase {
 
 	/** Uma página do histórico, com o total de alterações (até {@code upTo}, se dado). */
 	public HistoryPage page(int offset, int limit, Long upTo) {
-		List<ChangeHistory.ChangeSetSummary> newest = history.page(0, 1, upTo);
-		return new HistoryPage(history.count(upTo), newest.isEmpty() ? null : newest.getFirst().id(),
+		// a mais nova numa consulta própria, sem pedir a primeira página de novo (#565, etapa 8)
+		return new HistoryPage(history.count(upTo), history.newest(upTo),
 				history.page(Math.max(0, offset), Math.max(1, Math.min(limit, MAX_LIMIT)), upTo));
 	}
 

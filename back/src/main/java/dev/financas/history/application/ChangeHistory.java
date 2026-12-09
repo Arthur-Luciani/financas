@@ -29,6 +29,10 @@ public interface ChangeHistory {
 	/** Quantas alterações há até {@code upTo} (inclusive; nulo = todos). */
 	int count(Long upTo);
 
+	/** A alteração mais nova até {@code upTo} (inclusive; nulo = todas); nula sem alterações. */
+	@org.jspecify.annotations.Nullable
+	Long newest(Long upTo);
+
 	/** As alterações que mexeram no agregado, do mais novo para o mais velho (a linha do tempo). */
 	List<ChangeSetSummary> touching(AggregateKey key);
 

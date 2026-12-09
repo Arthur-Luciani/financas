@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -42,6 +43,9 @@ public final class JoinSuggestions {
 
 	public static final int REVERSAL_DAYS = 30;
 
+	/** A maior distância, em dias, entre as duas de um par: a dos dois limites. */
+	public static final int MAX_DAYS = REVERSAL_DAYS > TRANSFER_DAYS ? REVERSAL_DAYS : TRANSFER_DAYS;
+
 	public enum Kind {
 		TRANSFER, ARRIVED, REVERSAL
 	}
@@ -59,15 +63,10 @@ public final class JoinSuggestions {
 	}
 
 	public static List<JoinSuggestion> find(Collection<Transaction> all, Classifier classifier, Set<String> dismissed) {
-		Map<BigDecimal, List<Transaction>> byValue = new LinkedHashMap<>();
-		for (Transaction tx : all) {
-			Classifier.theFact(tx)
-				.ifPresent(fact -> byValue.computeIfAbsent(fact.amount().abs(), k -> new ArrayList<>()).add(tx));
-		}
 		record Candidate(JoinSuggestion suggestion, long distance) {
 		}
 		List<Candidate> candidates = new ArrayList<>();
-		for (List<Transaction> group : byValue.values()) {
+		for (List<Transaction> group : byValue(all).values()) {
 			for (int i = 0; i < group.size(); i++) {
 				for (int j = i + 1; j < group.size(); j++) {
 					pair(group.get(i), group.get(j), classifier).filter(s -> !dismissed.contains(s.signature()))
@@ -87,6 +86,59 @@ public final class JoinSuggestions {
 			}
 		}
 		return result;
+	}
+
+	/**
+	 * As transações que podem entrar numa sugestão, na ordem de {@code all}: os grupos inteiros de mesmo valor absoluto
+	 * em que há um par possível, de valores que somam zero com datas a até {@value #MAX_DAYS} dias (o maior dos
+	 * dois limites). Dá a {@link #find} o mesmo que todas as transações: um par só se forma dentro do grupo, e o grupo
+	 * inteiro mantém a ordem dos pares. É o que a consulta do banco devolve (#558, etapa 4).
+	 */
+	public static List<Transaction> candidates(Collection<Transaction> all) {
+		Set<Transaction> kept = new HashSet<>();
+		for (List<Transaction> group : byValue(all).values()) {
+			if (hasPossiblePair(group)) {
+				kept.addAll(group);
+			}
+		}
+		return all.stream().filter(kept::contains).toList();
+	}
+
+	/** As assinaturas de todos os pares que a regra aceita, antes dos descartes: os descartes que {@link #find} olha. */
+	public static Set<String> signatures(Collection<Transaction> all, Classifier classifier) {
+		Set<String> signatures = new LinkedHashSet<>();
+		for (List<Transaction> group : byValue(all).values()) {
+			for (int i = 0; i < group.size(); i++) {
+				for (int j = i + 1; j < group.size(); j++) {
+					pair(group.get(i), group.get(j), classifier).ifPresent(s -> signatures.add(s.signature()));
+				}
+			}
+		}
+		return signatures;
+	}
+
+	/** As transações de um fato só pelo valor absoluto dele, na ordem em que aparecem. */
+	private static Map<BigDecimal, List<Transaction>> byValue(Collection<Transaction> all) {
+		Map<BigDecimal, List<Transaction>> byValue = new LinkedHashMap<>();
+		for (Transaction tx : all) {
+			Classifier.theFact(tx)
+				.ifPresent(fact -> byValue.computeIfAbsent(fact.amount().abs(), k -> new ArrayList<>()).add(tx));
+		}
+		return byValue;
+	}
+
+	private static boolean hasPossiblePair(List<Transaction> group) {
+		for (int i = 0; i < group.size(); i++) {
+			for (int j = i + 1; j < group.size(); j++) {
+				Transaction a = group.get(i);
+				Transaction b = group.get(j);
+				if (a.facts().getFirst().amount().add(b.facts().getFirst().amount()).signum() == 0
+						&& distance(a, b) <= MAX_DAYS) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/** A assinatura do par, na mesma ordem qualquer que seja o lado: os ids dos lançamentos de fato. */

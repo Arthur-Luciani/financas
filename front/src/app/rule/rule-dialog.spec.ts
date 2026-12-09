@@ -220,8 +220,10 @@ describe('diálogo de regra (tela)', () => {
       if (url === '/api/accounts') req.flush(ACCOUNTS);
       else if (/^\/api\/transactions\/\d+$/.test(url)) req.flush(transaction({ id: Number(url.split('/').at(-1)) }));
       else if (url.endsWith('/resolution')) req.flush(resolutionAnswer);
-      else if (url === '/api/rules') req.flush(rulesAnswer);
-      else if (url === '/api/payees') req.flush([]);
+      else if (/^\/api\/rules\/\d+$/.test(url)) {
+        const id = Number(url.split('/').at(-1));
+        req.flush((rulesAnswer as { rule: { id: number } }[]).find((r) => r.rule.id === id) ?? null);
+      } else if (url === '/api/payees/options') req.flush({ items: [], total: 0 });
     }
   }
 

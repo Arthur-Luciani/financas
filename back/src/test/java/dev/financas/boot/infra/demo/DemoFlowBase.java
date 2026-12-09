@@ -16,6 +16,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.MethodOrderer.OrderAnnotation;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -35,7 +36,8 @@ import tools.jackson.databind.JsonNode;
 import dev.financas.boot.CofreApplication;
 
 /**
- * Base dos fluxos da demonstração semeada (ADR-0024, item 3): o perfil {@code demo} sobe com "hoje" em 19/10/2026,
+ * Base dos fluxos da demonstração semeada (ADR-0024, item 3): o perfil {@code demo} sobe com "hoje" em 19/10/2026
+ * (outra data pelo {@code demo.teste.agora}),
  * a fonte de demonstração entrega a vida fictícia, e tudo passa pela sincronização, pela classificação e pelo
  * histórico de verdade. Cada classe tem o seu contexto e o seu banco; os métodos andam em ordem, e o que um grava
  * (a sincronização, o desfazer) o seguinte vê.
@@ -50,10 +52,11 @@ abstract class DemoFlowBase {
 	@TestConfiguration
 	static class FixedClock {
 
+		/** "Hoje" da demonstração: 19/10/2026, ou o {@code demo.teste.agora} da classe ({@code @TestPropertySource}). */
 		@Bean
 		@Primary
-		Clock fixedClock() {
-			return Clock.fixed(Instant.parse("2026-10-19T15:00:00Z"), ZoneId.of("America/Sao_Paulo"));
+		Clock fixedClock(@Value("${demo.teste.agora:2026-10-19T15:00:00Z}") Instant now) {
+			return Clock.fixed(now, ZoneId.of("America/Sao_Paulo"));
 		}
 	}
 
@@ -100,6 +103,27 @@ abstract class DemoFlowBase {
 		}
 	}
 
+	/**
+	 * A anotação "Dividido com a Bia" que a demonstração põe à mão no mês anterior fica em "Sem categoria" e fora da
+	 * rotina: a jornada da coluna estreita (#493, {@code tools/e2e/listas.e2e.mjs}) a procura lá, em qualquer data (#589).
+	 */
+	void theNoteStaysUncategorizedAndExtraordinary(String previousMonth) {
+		JsonNode month = get("/api/month/{period}", previousMonth);
+		List<JsonNode> uncategorized = new ArrayList<>();
+		for (JsonNode group : month.get("spending")) {
+			if (group.get("accountId").isNull()) {
+				for (JsonNode part : group.get("parts")) {
+					part.get("lines").forEach(uncategorized::add);
+				}
+			}
+		}
+		assertThat(uncategorized).as("a transação anotada, em \"Sem categoria\" e fora da rotina")
+			.anySatisfy(line -> {
+				assertThat(line.get("note").asString()).isEqualTo("Dividido com a Bia");
+				assertThat(line.get("extraordinary").asBoolean()).isTrue();
+			});
+	}
+
 	List<JsonNode> queue(String period) {
 		return list(get("/api/review?month={month}", period).get("pending"));
 	}
@@ -119,7 +143,8 @@ abstract class DemoFlowBase {
 	}
 
 	static List<JsonNode> list(JsonNode array) {
-		return StreamSupport.stream(array.spliterator(), false).toList();
+		// as listas de Favorecidos e Regras vêm em página: os itens (#558, etapa 7)
+		return StreamSupport.stream((array.has("items") ? array.get("items") : array).spliterator(), false).toList();
 	}
 
 	JsonNode get(String uri, Object... variables) {

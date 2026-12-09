@@ -1,25 +1,25 @@
 package dev.financas.classification.application.rule;
 
+import java.time.Clock;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 import java.util.function.UnaryOperator;
-import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.financas.classification.application.Also;
 import dev.financas.classification.application.Labels;
 import dev.financas.classification.application.Outcome;
 import dev.financas.classification.application.Outcomes;
 import dev.financas.classification.application.Reclassifier;
+import dev.financas.classification.application.resolution.ResolutionRepository;
 import dev.financas.classification.domain.classifier.Classifier;
-import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.preview.RulePreview;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.rule.RuleOrder;
@@ -49,13 +49,19 @@ public class EditRulesUseCase {
 
 	private final Outcomes outcomes;
 
+	private final ResolutionRepository resolutions;
+
+	private final Clock clock;
+
 	public EditRulesUseCase(RuleRepository rules, TransactionRepository transactions, Reclassifier reclassifier,
-			ChangeRecorder recorder, Outcomes outcomes) {
+			ChangeRecorder recorder, Outcomes outcomes, ResolutionRepository resolutions, Clock clock) {
+		this.clock = clock;
 		this.rules = rules;
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
 		this.recorder = recorder;
 		this.outcomes = outcomes;
+		this.resolutions = resolutions;
 	}
 
 	/**
@@ -64,33 +70,152 @@ public class EditRulesUseCase {
 	 * @param label       a regra em prosa
 	 * @param followCount quantas transações a seguem (dela vem o nome, a conta ou o extraordinário)
 	 * @param lastMonth   o último mês com transação que a segue; nulo se nenhuma
+	 * @param position    o lugar dela na ordem em que valem, de 1 em diante
 	 */
-	public record Entry(Rule rule, String label, int followCount, YearMonth lastMonth) {
+	public record Entry(Rule rule, String label, int followCount, YearMonth lastMonth, int position) {
 	}
 
-	/** Todas as regras, em ordem de prioridade. */
-	public List<Entry> list() {
-		Classifier classifier = reclassifier.classifier();
-		Map<Long, Integer> counts = new HashMap<>();
-		Map<Long, YearMonth> last = new HashMap<>();
-		List<Transaction> all = transactions.findAll();
-		Map<Long, Resolution> resolutions = reclassifier.resolutionsOf(all);
-		for (Transaction tx : all) {
-			Resolution r = resolutions.get(tx.id());
-			Set<Long> following = new HashSet<>();
-			Stream.of(r.accountRuleId(), r.nameRuleId(), r.extraordinaryRuleId())
-				.filter(Objects::nonNull)
-				.forEach(following::add);
-			for (Long id : following) {
-				counts.merge(id, 1, Integer::sum);
-				last.merge(id, YearMonth.from(tx.date()), (a, b) -> a.isAfter(b) ? a : b);
-			}
+	/** O filtro da lista de regras. */
+	public enum Filter {
+		ALL, ON, OFF, IDLE
+	}
+
+	/** Quantas regras cada filtro mostra, sem a busca. */
+	public record Counts(int all, int off, int idle) {
+	}
+
+	/** Uma página da lista: as regras dela, quantas há com o filtro e a busca, e as contagens dos filtros. */
+	public record Page(List<Entry> items, int total, Counts counts) {
+	}
+
+	/** Os meses sem ninguém seguir uma regra ligada até ela ficar "sem uso" (o mesmo da tela). */
+	static final int IDLE_MONTHS = 3;
+
+	private static final int BATCH = 200;
+
+	/**
+	 * Uma página das regras na ordem em que valem, com o uso de cada uma agregado no banco (#558, etapas 3 e 7). Sem
+	 * busca e sem o filtro "Sem uso", a página sai do SQL; com eles, as regras passam em lotes pela mesma ordem.
+	 */
+	@Transactional(readOnly = true)
+	public Page page(String query, Filter filter, int limit, int offset) {
+		Map<Long, ResolutionRepository.RuleUse> uses = resolutions.ruleUses();
+		Counts counts = counts(uses);
+		String q = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+		List<Rule> found = new ArrayList<>();
+		int total;
+		if (q.isEmpty() && filter != Filter.IDLE) {
+			Boolean enabled = filter == Filter.ON ? Boolean.TRUE : filter == Filter.OFF ? Boolean.FALSE : null;
+			total = filter == Filter.ON ? counts.all() - counts.off() : filter == Filter.OFF ? counts.off() : counts.all();
+			found.addAll(rules.findEffective(enabled, limit, offset));
 		}
-		return classifier.rules()
+		else {
+			Boolean enabled = filter == Filter.ON ? Boolean.TRUE : filter == Filter.OFF ? Boolean.FALSE : null;
+			int matched = 0;
+			for (int from = 0;; from += BATCH) {
+				List<Rule> lot = rules.findEffective(enabled, BATCH, from);
+				Classifier classifier = reclassifier.classifierFor(List.of(), Also.rules(lot));
+				for (Rule rule : lot) {
+					if (filter == Filter.IDLE && !idle(rule, uses.get(rule.id()))) {
+						continue;
+					}
+					if (!q.isEmpty() && !matches(rule, classifier, q)) {
+						continue;
+					}
+					if (matched >= offset && found.size() < limit) {
+						found.add(rule);
+					}
+					matched++;
+				}
+				if (lot.size() < BATCH) {
+					break;
+				}
+			}
+			total = matched;
+		}
+		return new Page(entries(found, uses), total, counts);
+	}
+
+	/** As regras dadas como na tela, com a posição de cada uma. */
+	public List<Entry> entries(List<Rule> registered) {
+		return entries(registered, resolutions.ruleUses());
+	}
+
+	/** Uma regra como na tela. */
+	public Entry entry(long id) {
+		return entries(List.of(rules.findExisting(id))).getFirst();
+	}
+
+	private List<Entry> entries(List<Rule> registered, Map<Long, ResolutionRepository.RuleUse> uses) {
+		if (registered.isEmpty()) {
+			return List.of();
+		}
+		Map<Long, Integer> positions = rules.positionsOf(registered.stream().map(Rule::id).toList());
+		Classifier classifier = reclassifier.classifierFor(List.of(), Also.rules(registered));
+		return registered.stream().map(rule -> {
+			ResolutionRepository.RuleUse use = uses.get(rule.id());
+			return new Entry(rule, Labels.rule(rule, classifier, true), use == null ? 0 : use.count(),
+					use == null ? null : YearMonth.from(use.last()), positions.getOrDefault(rule.id(), 0));
+		}).toList();
+	}
+
+	/** Os filtros contam sem trazer as regras: o total e as desligadas pelo SQL, as sem uso pelo agregado do uso. */
+	private Counts counts(Map<Long, ResolutionRepository.RuleUse> uses) {
+		int all = rules.count();
+		int off = rules.countEnabled(false);
+		int followedRecently = (int) rules.findByIds(uses.keySet())
 			.stream()
-			.map(rule -> new Entry(rule, Labels.rule(rule, classifier, true), counts.getOrDefault(rule.id(), 0),
-					last.get(rule.id())))
-			.toList();
+			.filter(rule -> rule.enabled() && !idle(rule, uses.get(rule.id())))
+			.count();
+		return new Counts(all, off, all - off - followedRecently);
+	}
+
+	/** Ligada e sem nenhuma transação que a siga nos últimos meses (a mesma conta da tela). */
+	private boolean idle(Rule rule, ResolutionRepository.RuleUse use) {
+		if (!rule.enabled()) {
+			return false;
+		}
+		if (use == null) {
+			return true;
+		}
+		return ChronoUnit.MONTHS.between(YearMonth.from(use.last()), YearMonth.now(clock)) >= IDLE_MONTHS;
+	}
+
+	/** A busca casa a frase da regra ou o nome da conta de destino, sem olhar a caixa. */
+	private static boolean matches(Rule rule, Classifier classifier, String q) {
+		if (Labels.rule(rule, classifier, true).toLowerCase(Locale.ROOT).contains(q)) {
+			return true;
+		}
+		Long counter = rule.then().counterAccountId();
+		return counter != null && classifier.account(counter)
+			.map(account -> account.name().toLowerCase(Locale.ROOT).contains(q))
+			.orElse(false);
+	}
+
+	/**
+	 * Sobe ({@code delta} -1) ou desce (1) a regra uma posição entre as do escopo, trocando a prioridade com a
+	 * vizinha, sem ler as outras (#558, etapa 7). Sem vizinha daquele lado, nada muda.
+	 */
+	@Transactional
+	public Recorded<Void> move(long id, int delta, RuleRepository.Scope scope) {
+		if (delta != -1 && delta != 1) {
+			throw new IllegalArgumentException("Informe subir (-1) ou descer (1)");
+		}
+		return recorder.recorded(ChangeCause.RULES, () -> {
+			Rule rule = rules.findExisting(id);
+			RuleRepository.Scope within = scope == RuleRepository.Scope.PAYEE && rule.when().payeeId() == null
+					? RuleRepository.Scope.GENERAL : scope;
+			rules.neighbor(rule, delta, within).ifPresent(neighbor -> {
+				if (delta < 0) {
+					putAbove(rule, neighbor);
+				}
+				else {
+					putAbove(neighbor, rule);
+				}
+			});
+			recorder.describe(delta < 0 ? "Regra subiu" : "Regra desceu");
+			return null;
+		});
 	}
 
 	/**
@@ -105,7 +230,7 @@ public class EditRulesUseCase {
 	@Transactional
 	public Recorded<Saved> create(Rule rule) {
 		return saved(recorder.recorded(ChangeCause.RULES, () -> {
-			Classifier classifier = reclassifier.classifier();
+			Classifier classifier = reclassifier.classifierFor(List.of(), Also.rules(rule));
 			check(rule, classifier);
 			Rule saved = saveOnTop(rule.withId(null));
 			recorder.describe("Regra criada: " + Labels.rule(saved, classifier));
@@ -118,7 +243,7 @@ public class EditRulesUseCase {
 	public Recorded<Saved> update(long id, Rule rule) {
 		return saved(recorder.recorded(ChangeCause.RULES, () -> {
 			Rule current = rules.findExisting(id);
-			Classifier classifier = reclassifier.classifier();
+			Classifier classifier = reclassifier.classifierFor(List.of(), Also.rules(rule));
 			check(rule, classifier);
 			Rule saved = rules.save(rule.withId(id).withPriority(current.priority()));
 			boolean onlySwitched = current.withEnabled(saved.enabled()).decidesTheSameAs(saved)
@@ -131,7 +256,8 @@ public class EditRulesUseCase {
 
 	/** A regra gravada com o que ela ensinou, contando as transações que a alteração mudou. */
 	private Recorded<Saved> saved(Recorded<Rule> recorded) {
-		Outcome outcome = Outcomes.rule(recorded.value(), reclassifier.classifier())
+		Outcome outcome = Outcomes.rule(recorded.value(),
+				reclassifier.classifierFor(List.of(), Also.rules(recorded.value())))
 			.withAlong(outcomes.along(recorded.changeSetId(), null));
 		return new Recorded<>(new Saved(recorded.value(), outcome), recorded.changeSetId());
 	}
@@ -141,7 +267,8 @@ public class EditRulesUseCase {
 		return recorder.recorded(ChangeCause.RULES, () -> {
 			Rule current = rules.findExisting(id);
 			rules.delete(id);
-			recorder.describe("Regra excluída: " + Labels.rule(current, reclassifier.classifier()));
+			recorder.describe(
+					"Regra excluída: " + Labels.rule(current, reclassifier.classifierFor(List.of(), Also.rules(current))));
 			return null;
 		});
 	}
@@ -150,7 +277,11 @@ public class EditRulesUseCase {
 	@Transactional
 	public Recorded<Void> reorder(List<Long> ids) {
 		return recorder.recorded(ChangeCause.RULES, () -> {
-			List<Rule> all = rules.findAll();
+			// a nova ordem cita todas as regras, uma vez cada: as lidas são as dela (#558, etapa 6)
+			List<Rule> all = rules.findByIds(ids);
+			if (ids.size() != rules.count()) {
+				throw new IllegalArgumentException("A nova ordem precisa ter todas as regras, uma vez cada");
+			}
 			RuleOrder.changed(all, RuleOrder.reorder(all, ids)).forEach(rules::save);
 			recorder.describe("Ordem das regras");
 			return null;
@@ -158,46 +289,82 @@ public class EditRulesUseCase {
 	}
 
 	/** O que mudaria: sem id, uma regra nova no topo; com id, a regra editada no lugar. */
+	@Transactional(readOnly = true)
 	public PreviewReport preview(Rule rule) {
-		Classifier now = reclassifier.classifier();
-		List<Rule> after = new ArrayList<>(now.rules());
-		Rule draft;
-		if (rule.id() == null) {
-			draft = rule.withId(RulePreview.DRAFT_ID).withPriority(topPriority(now));
-		}
-		else {
-			Rule current = rules.findExisting(rule.id());
-			after.removeIf(r -> r.id().equals(rule.id()));
-			draft = rule.withPriority(current.priority());
-		}
-		check(draft, now);
-		after.add(draft);
-		Classifier with = now.withRules(after);
-		return PreviewReport.of(
-				RulePreview.of(transactions.findAll(), now, with, draft, null, UnaryOperator.identity()), now, with);
+		return preview(rule, Reclassifier.BATCH);
+	}
+
+	/**
+	 * A prévia passando pelo histórico em lotes de {@code batch} (#558, etapa 5): cada lote com o classificador das
+	 * transações dele; o relatório é o mesmo para qualquer tamanho.
+	 */
+	@Transactional(readOnly = true)
+	public PreviewReport preview(Rule rule, int batch) {
+		Integer priority = rule.id() == null ? null : rules.findExisting(rule.id()).priority();
+		check(rule, reclassifier.classifierFor(List.of(), Also.rules(rule)));
+		PreviewReport.Combined combined = new PreviewReport.Combined(rule.id() == null ? RulePreview.DRAFT_ID : rule.id());
+		Reclassifier.inBatches(transactions::findBatch, batch, lot -> {
+			Classifier now = reclassifier.classifierFor(lot, Also.rules(rule));
+			Rule draft = priority == null ? rule.withId(RulePreview.DRAFT_ID).withPriority(topPriority(now))
+					: rule.withPriority(priority);
+			List<Rule> after = new ArrayList<>(now.rules());
+			after.removeIf(r -> r.id().equals(draft.id()));
+			after.add(draft);
+			Classifier with = now.withRules(after);
+			combined.add(RulePreview.of(lot, now, with, draft, null, UnaryOperator.identity()), now, with);
+		});
+		return combined.report();
 	}
 
 	/** O que mudaria ao excluir a regra: o que volta para a revisão ou cai na regra de baixo. */
+	@Transactional(readOnly = true)
 	public PreviewReport previewDelete(long id) {
+		return previewDelete(id, Reclassifier.BATCH);
+	}
+
+	/** A prévia da exclusão em lotes de {@code batch}, como {@link #preview(Rule, int)}. */
+	@Transactional(readOnly = true)
+	public PreviewReport previewDelete(long id, int batch) {
 		rules.findExisting(id);
-		Classifier now = reclassifier.classifier();
-		Classifier without = now.withRules(now.rules().stream().filter(r -> r.id() != id).toList());
-		return PreviewReport.of(
-				RulePreview.of(transactions.findAll(), now, without, null, null, UnaryOperator.identity()), now,
-				without);
+		PreviewReport.Combined combined = new PreviewReport.Combined(null);
+		Reclassifier.inBatches(transactions::findBatch, batch, lot -> {
+			Classifier now = reclassifier.classifierFor(lot);
+			Classifier without = now.withRules(now.rules().stream().filter(r -> r.id() != id).toList());
+			combined.add(RulePreview.of(lot, now, without, null, null, UnaryOperator.identity()), now, without);
+		});
+		return combined.report();
 	}
 
 	/** Grava a regra nova (sem id) no topo da lista, renumerando as outras; devolve a gravada. Numa alteração. */
 	public Rule saveOnTop(Rule rule) {
-		List<Rule> all = rules.findAll();
-		Rule saved = null;
-		for (Rule changed : RuleOrder.changed(all, RuleOrder.onTop(all, rule))) {
-			Rule result = rules.save(changed);
-			if (changed.id() == null) {
-				saved = result;
+		// acima da que vale primeiro, sem renumerar as outras (#558, etapa 6)
+		return rules.save(rule.withPriority(rules.minPriority().orElse(2) - 1));
+	}
+
+	/**
+	 * Põe {@code moved} logo acima de {@code above} na ordem manual, mexendo só nas regras entre as duas (#558, etapa
+	 * 6): elas trocam de lugar entre as prioridades que já tinham, e as de fora ficam como estão.
+	 */
+	public void putAbove(Rule moved, Rule above) {
+		int from = Math.min(moved.priority(), above.priority());
+		int to = Math.max(moved.priority(), above.priority());
+		List<Rule> slice = rules.findByPriorityBetween(from, to);
+		List<Integer> priorities = slice.stream().map(Rule::priority).toList();
+		List<Rule> ordered = new ArrayList<>(slice);
+		ordered.removeIf(rule -> rule.id().equals(moved.id()));
+		int at = 0;
+		while (at < ordered.size() && !ordered.get(at).id().equals(above.id())) {
+			at++;
+		}
+		ordered.add(at, moved);
+		Map<Long, Integer> before = new HashMap<>();
+		slice.forEach(rule -> before.put(rule.id(), rule.priority()));
+		for (int i = 0; i < ordered.size(); i++) {
+			Rule next = ordered.get(i).withPriority(priorities.get(i));
+			if (!before.get(next.id()).equals(next.priority())) {
+				rules.save(next);
 			}
 		}
-		return saved;
 	}
 
 	/** A prioridade de quem fica acima de todas (para simular uma regra nova). */

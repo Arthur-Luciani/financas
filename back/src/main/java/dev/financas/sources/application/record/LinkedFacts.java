@@ -13,7 +13,6 @@ import org.springframework.stereotype.Component;
 
 import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.transaction.Entry;
-import dev.financas.ledger.domain.transaction.EntryStatus;
 import dev.financas.ledger.domain.transaction.Transaction;
 import dev.financas.sources.domain.reconciliation.LinkedFact;
 import dev.financas.sources.domain.record.SourceRecord;
@@ -55,12 +54,11 @@ public class LinkedFacts {
 		return linked;
 	}
 
-	/** A data do pendente mais antigo da conta que ainda não foi efetivado nem removido. */
+	/**
+	 * A data do pendente mais antigo da conta que ainda não foi efetivado nem removido: o mesmo que o menor dia dos
+	 * pendentes de {@link #of}, numa consulta só, para a sincronização não ler a conta duas vezes (#565, etapa 4).
+	 */
 	public Optional<LocalDate> oldestOpenPending(long connectionId, long accountId) {
-		return of(connectionId, accountId).stream()
-			.map(LinkedFact::entry)
-			.filter(entry -> entry.status() == EntryStatus.PENDING)
-			.map(Entry::postedOn)
-			.min(LocalDate::compareTo);
+		return records.oldestOpenPending(connectionId, accountId);
 	}
 }

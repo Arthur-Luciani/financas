@@ -1,7 +1,10 @@
 package dev.financas.classification.application.review;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -11,6 +14,7 @@ import org.springframework.stereotype.Component;
 import dev.financas.classification.application.ClassificationAggregates;
 import dev.financas.classification.domain.review.ReviewMark;
 import dev.financas.history.application.ChangeRecorder;
+import dev.financas.history.domain.AggregateChange;
 import dev.financas.history.domain.AggregateKey;
 
 /**
@@ -47,17 +51,59 @@ public class RecordingReviewMarkRepository implements ReviewMarkRepository {
 	}
 
 	@Override
+	public List<ReviewMark> findByDecision(long decidedWith) {
+		return delegate.findByDecision(decidedWith);
+	}
+
+	@Override
 	public void save(ReviewMark mark) {
-		ReviewMark before = delegate.findByTransaction(mark.transactionId()).orElse(null);
+		ReviewMark before = before(mark.transactionId());
 		delegate.save(mark);
 		recorder.changed(key(mark.transactionId()), before, mark);
 	}
 
 	@Override
 	public void delete(long transactionId) {
-		ReviewMark before = delegate.findByTransaction(transactionId).orElse(null);
+		ReviewMark before = before(transactionId);
 		delegate.delete(transactionId);
 		recorder.changed(key(transactionId), before, null);
+	}
+
+	/**
+	 * O antes de todas numa leitura só (#565, etapa 4): as que a alteração aberta já tem saem dela, as outras do banco
+	 * de uma vez. Só as que têm marca mudam.
+	 */
+	@Override
+	public void deleteAll(Collection<Long> transactionIds) {
+		Map<Long, ReviewMark> before = new LinkedHashMap<>();
+		List<Long> unknown = new ArrayList<>();
+		for (long id : transactionIds) {
+			Optional<AggregateChange> open = recorder.openChange(key(id));
+			if (open.isPresent()) {
+				before.put(id, (ReviewMark) open.get().after());
+			}
+			else {
+				unknown.add(id);
+			}
+		}
+		if (!unknown.isEmpty()) {
+			delegate.findByTransactions(unknown).forEach(mark -> before.put(mark.transactionId(), mark));
+		}
+		before.forEach((id, mark) -> {
+			if (mark != null) {
+				delegate.delete(id);
+				recorder.changed(key(id), mark, null);
+			}
+		});
+	}
+
+	/**
+	 * O antes: o último depois que a alteração aberta já tem, ou, se ele ainda não mudou nela, o que está no banco (o
+	 * primeiro antes sempre vem do banco, ADR-0016; #565).
+	 */
+	private ReviewMark before(long id) {
+		Optional<AggregateChange> open = recorder.openChange(key(id));
+		return open.isPresent() ? (ReviewMark) open.get().after() : delegate.findByTransaction(id).orElse(null);
 	}
 
 	private static AggregateKey key(long transactionId) {

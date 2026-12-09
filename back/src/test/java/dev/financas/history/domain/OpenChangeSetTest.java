@@ -115,6 +115,46 @@ class OpenChangeSetTest {
 	}
 
 	@Test
+	void anAggregateNotYetInTheChangeSetHasNoChange() {
+		OpenChangeSet changeSet = OpenChangeSet.of(ChangeCause.TRANSACTION).record(TX_1, "pendente", "Mercado");
+
+		assertThat(changeSet.changeOf(TX_2)).isEmpty();
+		assertThat(changeSet.changeOf(ACCOUNT_1)).isEmpty();
+	}
+
+	@Test
+	void anAggregateInTheChangeSetHasItsFirstBeforeAndLastAfter() {
+		OpenChangeSet changeSet = OpenChangeSet.of(ChangeCause.TRANSACTION)
+			.record(TX_1, "pendente", "Mercado")
+			.record(TX_1, "Mercado", "Farmácia");
+
+		assertThat(changeSet.changeOf(TX_1)).contains(new AggregateChange(TX_1, "pendente", "Farmácia"));
+	}
+
+	@Test
+	void aDeletionInTheChangeSetIsAChangeWithoutAfter() {
+		OpenChangeSet changeSet = OpenChangeSet.of(ChangeCause.TRANSACTION).record(TX_1, "Mercado", null);
+
+		assertThat(changeSet.changeOf(TX_1)).contains(new AggregateChange(TX_1, "Mercado", null));
+	}
+
+	@Test
+	void anAggregateThatWentBackToWhatItWasHasNoChangeAnymore() {
+		OpenChangeSet changeSet = OpenChangeSet.of(ChangeCause.TRANSACTION)
+			.record(TX_1, "pendente", "Mercado")
+			.record(TX_1, "Mercado", "pendente");
+
+		assertThat(changeSet.changeOf(TX_1)).isEmpty();
+	}
+
+	@Test
+	void savingWithoutChangingLeavesNoChange() {
+		OpenChangeSet changeSet = OpenChangeSet.of(ChangeCause.TRANSACTION).record(TX_1, "Mercado", "Mercado");
+
+		assertThat(changeSet.changeOf(TX_1)).isEmpty();
+	}
+
+	@Test
 	void anAggregateKeyNeedsATypeAndTheCauseHasALabel() {
 		assertThatThrownBy(() -> new AggregateKey(" ", 1)).isInstanceOf(IllegalArgumentException.class);
 		assertThat(new AggregateKey("transaction", 1)).isEqualTo(TX_1);

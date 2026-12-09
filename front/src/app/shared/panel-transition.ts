@@ -269,7 +269,8 @@ const samePlace = (a: DOMRect, b: DOMRect): boolean => sameSize(a, b) && Math.ab
 /** O elemento se desenha (fundo, borda ou sombra)? Senão só os filhos têm o que mostrar. */
 function paints(el: HTMLElement): boolean {
   const style = getComputedStyle(el);
-  const empty = (value: string): boolean => value === '' || value === 'none';
+  // `none` como palavra: o jsdom 31 computa a sombra ausente como `currentcolor none`
+  const empty = (value: string): boolean => value.trim() === '' || value.trim().split(/\s+/).includes('none');
   return (
     !['', 'transparent', 'rgba(0, 0, 0, 0)'].includes(style.backgroundColor) ||
     !empty(style.backgroundImage) ||

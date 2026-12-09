@@ -89,8 +89,8 @@ public class JdbcChangeHistory implements ChangeHistory {
 
 	@Override
 	public List<ChangeSetSummary> page(int offset, int limit, Long upTo) {
-		return jdbc.sql(SUMMARY + " WHERE (:upTo IS NULL OR b.id <= :upTo) ORDER BY b.id DESC LIMIT :limit OFFSET :offset")
-			.param("upTo", upTo)
+		return jdbc.sql(SUMMARY + " WHERE b.id <= :upTo ORDER BY b.id DESC LIMIT :limit OFFSET :offset")
+			.param("upTo", upTo == null ? Long.MAX_VALUE : upTo)
 			.param("limit", limit)
 			.param("offset", offset)
 			.query((rs, i) -> summary(rs))
@@ -99,17 +99,30 @@ public class JdbcChangeHistory implements ChangeHistory {
 
 	@Override
 	public int count(Long upTo) {
-		return jdbc.sql("SELECT COUNT(*) FROM change_set WHERE (:upTo IS NULL OR id <= :upTo)")
-			.param("upTo", upTo)
+		return jdbc.sql("SELECT COUNT(*) FROM change_set WHERE id <= :upTo")
+			.param("upTo", upTo == null ? Long.MAX_VALUE : upTo)
 			.query(Integer.class)
 			.single();
 	}
 
 	@Override
+	@org.jspecify.annotations.Nullable
+	public Long newest(Long upTo) {
+		return jdbc.sql("SELECT max(id) FROM change_set WHERE id <= :upTo")
+			.param("upTo", upTo == null ? Long.MAX_VALUE : upTo)
+			.query((rs, i) -> {
+				long id = rs.getLong(1);
+				return rs.wasNull() ? null : id;
+			})
+			.list()
+			.getFirst();
+	}
+
+	@Override
 	public List<ChangeSetSummary> touching(AggregateKey key) {
 		return jdbc.sql(SUMMARY + """
-				 WHERE EXISTS (SELECT 1 FROM aggregate_change c
-				    WHERE c.change_set_id = b.id AND c.aggregate_type = :type AND c.aggregate_id = :id)
+				 WHERE b.id IN (SELECT c.change_set_id FROM aggregate_change c
+				    WHERE c.aggregate_type = :type AND c.aggregate_id = :id)
 				ORDER BY b.id DESC""")
 			.param("type", key.type())
 			.param("id", key.id())

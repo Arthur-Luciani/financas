@@ -10,7 +10,9 @@ import {
   JoinSuggestion,
   OrderResult,
   Payee,
-  PayeeEntry,
+  PayeeOptions,
+  PayeePage,
+  RulePage,
   StandardizeProposal,
   PayeeIdentifierKind,
   Preview,
@@ -31,6 +33,22 @@ import {
 export type { RuleChange } from './types';
 
 /** A Classificação: revisão, correção, favorecidos, regras e sugestões (R3). */
+/** O que as listas paginadas pedem: a página (`limit` e `offset`), a busca e o filtro. */
+export interface ListParams {
+  limit?: number;
+  offset?: number;
+  q?: string;
+  filter?: string;
+}
+
+function listParams(params: ListParams & { focus?: number | null }): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') out[key] = String(value);
+  }
+  return out;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ClassificationApi {
   private readonly http = inject(HttpClient);
@@ -53,9 +71,9 @@ export class ClassificationApi {
     return this.http.post<Preview>(`/api/transactions/${transactionId}/correction/preview`, correction);
   }
 
-  /** O mês na revisão: as pendentes (a fila) e as revisadas; sem mês, todos. */
-  review(month?: string): Observable<ReviewMonth> {
-    return this.http.get<ReviewMonth>('/api/review', month ? { params: { month } } : {});
+  /** O mês na revisão: as pendentes (a fila) e as revisadas. */
+  review(month: string): Observable<ReviewMonth> {
+    return this.http.get<ReviewMonth>('/api/review', { params: { month } });
   }
 
   /** Classifica na revisão (a correção leva a conta). */
@@ -73,8 +91,21 @@ export class ClassificationApi {
     return this.http.post<ReviewEditResult>(`/api/review/${transactionId}/edit`, edit);
   }
 
-  payees(): Observable<PayeeEntry[]> {
-    return this.http.get<PayeeEntry[]>('/api/payees');
+  /** Uma página de Favorecidos, com a busca e o filtro no servidor (#558, etapa 7). */
+  payeesPage(params: ListParams & { focus?: number | null }): Observable<PayeePage> {
+    return this.http.get<PayeePage>('/api/payees', { params: listParams(params) });
+  }
+
+  /**
+   * O seletor de favorecido (#573): com `ids`, esses favorecidos; com `q`, os que casam por parte do nome; sem nenhum
+   * dos dois, os mais usados. Com o total do cadastro.
+   */
+  payeeOptions(params: { q?: string; ids?: number[]; limit?: number }): Observable<PayeeOptions> {
+    const query: Record<string, string> = {};
+    if (params.q) query['q'] = params.q;
+    if (params.ids?.length) query['ids'] = params.ids.join(',');
+    if (params.limit) query['limit'] = String(params.limit);
+    return this.http.get<PayeeOptions>('/api/payees/options', { params: query });
   }
 
   /** A prévia do "Padronizar nomes": os apelidos que seriam gravados, sem gravar. */
@@ -114,8 +145,19 @@ export class ClassificationApi {
     return this.http.get<ChangeSet[]>(`/api/payees/${id}/history`);
   }
 
-  rules(): Observable<RuleEntry[]> {
-    return this.http.get<RuleEntry[]>('/api/rules');
+  /** Uma página das regras na ordem em que valem, com a busca e o filtro no servidor (#558, etapa 7). */
+  rulesPage(params: ListParams & { filter?: 'ALL' | 'ON' | 'OFF' | 'IDLE' }): Observable<RulePage> {
+    return this.http.get<RulePage>('/api/rules', { params: listParams(params) });
+  }
+
+  /** Uma regra, com o uso e o lugar dela na ordem. */
+  rule(id: number): Observable<RuleEntry> {
+    return this.http.get<RuleEntry>(`/api/rules/${id}`);
+  }
+
+  /** Sobe (-1) ou desce (1) a regra uma posição entre as do escopo. */
+  moveRule(id: number, delta: -1 | 1, scope: 'ALL' | 'PAYEE' | 'GENERAL'): Observable<{ changeSetId: number | null }> {
+    return this.http.put<{ changeSetId: number | null }>(`/api/rules/${id}/move`, { delta, scope });
   }
 
   /** Nova regra, no topo. */
@@ -130,11 +172,6 @@ export class ClassificationApi {
 
   deleteRule(id: number): Observable<{ changeSetId: number | null }> {
     return this.http.delete<{ changeSetId: number | null }>(`/api/rules/${id}`);
-  }
-
-  /** A ordem nova (todas as regras, uma vez cada). */
-  orderRules(ids: number[]): Observable<{ changeSetId: number | null }> {
-    return this.http.put<{ changeSetId: number | null }>('/api/rules/order', { ids });
   }
 
   /** A prévia de criar (sem id), editar (com id) ou apagar uma regra. */
@@ -162,14 +199,17 @@ export class ClassificationApi {
     return this.http.post<void>('/api/join-suggestions/dismiss', { signature });
   }
 
-  /** O resultado da busca do pedido no email; `null` se a transação ainda não foi buscada (404). */
+  /**
+   * O resultado da busca do pedido no email; o gasto sem resultado diz "ainda não buscado" ou "esperando". `null` (404)
+   * quando a transação não tem busca: não é gasto, ou é anterior ao "desde".
+   */
   orderResult(transactionId: number): Observable<OrderResult | null> {
     return this.http
       .get<OrderResult>(`/api/orders/${transactionId}`)
       .pipe(catchError((e) => (e instanceof HttpErrorResponse && e.status === 404 ? of(null) : throwError(() => e))));
   }
 
-  /** O "buscar de novo": síncrono; 409 se já achou, 422 se não é gasto, 503 com o Gmail ou o modelo fora. */
+  /** O "buscar de novo" (ou "agora"): síncrono; 409 se já achou, 422 se não é gasto, 503 com o Gmail ou o modelo fora. */
   searchOrderAgain(transactionId: number): Observable<OrderResult> {
     return this.http.post<OrderResult>(`/api/orders/${transactionId}/search`, {});
   }

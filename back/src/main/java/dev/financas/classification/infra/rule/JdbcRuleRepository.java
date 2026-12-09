@@ -3,12 +3,21 @@ package dev.financas.classification.infra.rule;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -20,6 +29,7 @@ import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.rule.TextMatch;
 import dev.financas.classification.infra.StampColumns;
+import dev.financas.history.application.TransactionReads;
 import dev.financas.ledger.domain.transaction.Channel;
 
 /** As regras com {@link JdbcClient}, uma linha por regra; os meios como {@code "PIX,TED"}. */
@@ -33,8 +43,21 @@ public class JdbcRuleRepository implements RuleRepository {
 
 	private final JdbcClient jdbc;
 
+	private final TransactionReads reads;
+
+	/** Sem transação do Spring (os testes de repositório): nada a esquecer. */
 	public JdbcRuleRepository(JdbcClient jdbc) {
+		this(jdbc, TransactionReads.NONE);
+	}
+
+	/**
+	 * Toda gravação esquece as regras lidas pela transação do banco (ADR-0053): as candidatas do
+	 * {@link JdbcCandidateRuleRepository} são lidas por ela.
+	 */
+	@Autowired
+	public JdbcRuleRepository(JdbcClient jdbc, TransactionReads reads) {
 		this.jdbc = jdbc;
+		this.reads = reads;
 	}
 
 	@Override
@@ -43,14 +66,207 @@ public class JdbcRuleRepository implements RuleRepository {
 	}
 
 	@Override
+	public List<Rule> findByIds(Collection<Long> ids) {
+		List<Rule> found = new ArrayList<>(byIds(ids).values());
+		found.sort(Comparator.comparingInt(Rule::priority).thenComparing(Rule::id));
+		return found;
+	}
+
+	/** Uma regra pelo id, no {@link TransactionReads} (o tipo das candidatas, esquecido em toda gravação). */
+	private record ById(long id) {
+	}
+
+	/**
+	 * As regras pelo id, as que a transação do banco ainda não leu numa consulta por pedaço (ADR-0053): o caso de uso,
+	 * o "antes" do histórico e o fechamento da alteração não releem a mesma regra.
+	 */
+	private Map<Long, Rule> byIds(Collection<Long> ids) {
+		Map<Long, Rule> byId = new LinkedHashMap<>();
+		reads.readAll(JdbcCandidateRuleRepository.KIND, ids.stream().map(ById::new).toList(), keys -> {
+			List<Long> all = List.copyOf(new TreeSet<>(keys.stream().map(ById::id).toList()));
+			Map<ById, Rule> found = new HashMap<>();
+			for (int from = 0; from < all.size(); from += 400) {
+				jdbc.sql("SELECT * FROM rule WHERE id IN (:ids)")
+					.param("ids", all.subList(from, Math.min(all.size(), from + 400)))
+					.query((rs, i) -> map(rs))
+					.list()
+					.forEach(rule -> found.put(new ById(rule.id()), rule));
+			}
+			return found;
+		}).forEach((key, rule) -> byId.put(key.id(), rule));
+		return byId;
+	}
+
+	@Override
+	public List<Rule> findByPayee(long payeeId) {
+		return findByPayees(List.of(payeeId));
+	}
+
+	@Override
+	public boolean existsWithPayee(long payeeId) {
+		return jdbc.sql("SELECT EXISTS (SELECT 1 FROM rule WHERE payee_id = :payee)")
+			.param("payee", payeeId)
+			.query(Integer.class)
+			.single() == 1;
+	}
+
+	@Override
+	public List<Rule> findByPriorityBetween(int from, int to) {
+		return jdbc.sql("SELECT * FROM rule WHERE priority BETWEEN :from AND :to ORDER BY priority, id")
+			.param("from", from)
+			.param("to", to)
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	@Override
+	public OptionalInt maxPriority() {
+		return extreme("DESC");
+	}
+
+	@Override
+	public OptionalInt minPriority() {
+		return extreme("ASC");
+	}
+
+	private OptionalInt extreme(String order) {
+		return jdbc.sql("SELECT priority FROM rule ORDER BY priority " + order + " LIMIT 1")
+			.query(Integer.class)
+			.optional()
+			.map(OptionalInt::of)
+			.orElseGet(OptionalInt::empty);
+	}
+
+	/** A especificidade da regra em SQL: uma condição preenchida vale um ({@code Rule.Conditions.specificity}). */
+	private static final String SPECIFICITY = """
+			(payee_id IS NOT NULL) + (counterparty_op IS NOT NULL) + (description_op IS NOT NULL)
+			    + (channels IS NOT NULL) + (direction IS NOT NULL) + (amount_min IS NOT NULL OR amount_max IS NOT NULL)
+			    + (day_min IS NOT NULL OR day_max IS NOT NULL) + (account_id IS NOT NULL) + (document IS NOT NULL)""";
+
+	@Override
+	public List<Rule> findEffective(Boolean enabled, int limit, int offset) {
+		return jdbc.sql("SELECT * FROM rule " + (enabled == null ? "" : "WHERE enabled = " + (enabled ? 1 : 0))
+				+ " ORDER BY (" + SPECIFICITY + ") DESC, priority, id LIMIT :limit OFFSET :offset")
+			.param("limit", limit)
+			.param("offset", offset)
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	@Override
+	public int countEnabled(boolean enabled) {
+		return jdbc.sql("SELECT count(*) FROM rule WHERE enabled = :enabled")
+			.param("enabled", enabled ? 1 : 0)
+			.query(Integer.class)
+			.single();
+	}
+
+	@Override
+	public Map<Long, Integer> positionsOf(Collection<Long> ids) {
+		Map<Long, Integer> positions = new HashMap<>();
+		if (ids.isEmpty()) {
+			return positions;
+		}
+		jdbc.sql("SELECT id, pos FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY (" + SPECIFICITY
+				+ ") DESC, priority, id) AS pos FROM rule) WHERE id IN (:ids)")
+			.param("ids", List.copyOf(ids))
+			.query((rs, i) -> positions.put(rs.getLong("id"), rs.getInt("pos")))
+			.list();
+		return positions;
+	}
+
+	@Override
+	public Optional<Rule> neighbor(Rule rule, int delta, Scope scope) {
+		String inScope = switch (scope) {
+			case ALL -> "";
+			case PAYEE -> " AND payee_id = :payee";
+			case GENERAL -> " AND payee_id IS NULL";
+		};
+		String spec = "(" + SPECIFICITY + ")";
+		StatementSpec query;
+		if (delta < 0) {
+			query = jdbc.sql("SELECT * FROM rule WHERE (" + spec + " > :spec OR (" + spec
+					+ " = :spec AND (priority < :priority OR (priority = :priority AND id < :id))))" + inScope
+					+ " ORDER BY " + spec + " ASC, priority DESC, id DESC LIMIT 1");
+		}
+		else {
+			query = jdbc.sql("SELECT * FROM rule WHERE (" + spec + " < :spec OR (" + spec
+					+ " = :spec AND (priority > :priority OR (priority = :priority AND id > :id))))" + inScope
+					+ " ORDER BY " + spec + " DESC, priority, id LIMIT 1");
+		}
+		query = query.param("spec", rule.when().specificity()).param("priority", rule.priority()).param("id", rule.id());
+		if (scope == Scope.PAYEE) {
+			query = query.param("payee", rule.when().payeeId());
+		}
+		return query.query((rs, i) -> map(rs)).optional();
+	}
+
+	@Override
+	public List<Rule> findByPayees(Collection<Long> payeeIds) {
+		List<Rule> found = new ArrayList<>();
+		rulesOfPayees(jdbc, reads, payeeIds).values().forEach(found::addAll);
+		found.sort(Comparator.comparingInt(Rule::priority).thenComparing(Rule::id));
+		return found;
+	}
+
+	/** As regras de um favorecido, no {@link TransactionReads}: a mesma chave aqui e nas candidatas. */
+	private record OfPayee(long payeeId) {
+	}
+
+	/**
+	 * As regras de cada favorecido (todas, ligadas ou não), pelo {@link TransactionReads}: as que a transação do banco
+	 * ainda não leu numa consulta por pedaço de ids; o favorecido sem regra fica com a lista vazia. As candidatas
+	 * ({@link JdbcCandidateRuleRepository}) e o {@link #findByPayees} dividem a mesma leitura.
+	 */
+	static Map<Long, List<Rule>> rulesOfPayees(JdbcClient jdbc, TransactionReads reads, Collection<Long> payeeIds) {
+		Map<Long, List<Rule>> byId = new LinkedHashMap<>();
+		reads.readAll(JdbcCandidateRuleRepository.KIND, payeeIds.stream().map(OfPayee::new).toList(), keys -> {
+			Map<OfPayee, List<Rule>> byPayee = new HashMap<>();
+			keys.forEach(key -> byPayee.put(key, new ArrayList<>()));
+			List<Long> all = List.copyOf(new TreeSet<>(keys.stream().map(OfPayee::payeeId).toList()));
+			for (int from = 0; from < all.size(); from += 400) {
+				jdbc.sql("SELECT * FROM rule WHERE payee_id IN (:ids)")
+					.param("ids", all.subList(from, Math.min(all.size(), from + 400)))
+					.query((rs, i) -> map(rs))
+					.list()
+					.forEach(rule -> byPayee.get(new OfPayee(rule.when().payeeId())).add(rule));
+			}
+			Map<OfPayee, List<Rule>> immutable = new HashMap<>();
+			byPayee.forEach((key, rules) -> immutable.put(key, List.copyOf(rules)));
+			return immutable;
+		}).forEach((key, rules) -> byId.put(key.payeeId(), rules));
+		return byId;
+	}
+
+	@Override
+	public List<Rule> findGeneral(int limit) {
+		return jdbc.sql("SELECT * FROM rule WHERE payee_id IS NULL ORDER BY (" + SPECIFICITY
+				+ ") DESC, priority, id LIMIT :limit")
+			.param("limit", limit)
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	@Override
+	public int countGeneral() {
+		return jdbc.sql("SELECT count(*) FROM rule WHERE payee_id IS NULL").query(Integer.class).single();
+	}
+
+	@Override
+	public int count() {
+		return jdbc.sql("SELECT count(*) FROM rule").query(Integer.class).single();
+	}
+
+	@Override
 	public Optional<Rule> findById(long id) {
-		return jdbc.sql("SELECT * FROM rule WHERE id = :id").param("id", id).query((rs, i) -> map(rs)).optional();
+		return Optional.ofNullable(byIds(List.of(id)).get(id));
 	}
 
 	@Override
 	public Rule save(Rule rule) {
-		if (rule.id() != null && exists(rule.id())) {
-			params(jdbc.sql("""
+		reads.wrote(JdbcCandidateRuleRepository.KIND);
+		// com id, o UPDATE primeiro: sem uma leitura para saber se a regra existe (#565)
+		if (rule.id() != null && params(jdbc.sql("""
 					UPDATE rule SET priority = :priority, enabled = :enabled, payee_id = :payeeId,
 					    counterparty_op = :counterpartyOp, counterparty_text = :counterpartyText,
 					    description_op = :descriptionOp, description_text = :descriptionText, channels = :channels,
@@ -58,7 +274,7 @@ public class JdbcRuleRepository implements RuleRepository {
 					    day_max = :dayMax, account_id = :accountId, document = :document, title = :title,
 					    counter_account_id = :counterAccountId, extraordinary = :extraordinary,
 					    created_at = :createdAt, updated_at = :updatedAt
-					WHERE id = :id"""), rule).update();
+					WHERE id = :id"""), rule).update() > 0) {
 			return findById(rule.id()).orElseThrow();
 		}
 		KeyHolder key = new GeneratedKeyHolder();
@@ -71,11 +287,8 @@ public class JdbcRuleRepository implements RuleRepository {
 
 	@Override
 	public void delete(long id) {
+		reads.wrote(JdbcCandidateRuleRepository.KIND);
 		jdbc.sql("DELETE FROM rule WHERE id = :id").param("id", id).update();
-	}
-
-	private boolean exists(long id) {
-		return jdbc.sql("SELECT count(*) FROM rule WHERE id = :id").param("id", id).query(Integer.class).single() > 0;
 	}
 
 	private static StatementSpec params(StatementSpec spec, Rule rule) {
@@ -104,7 +317,7 @@ public class JdbcRuleRepository implements RuleRepository {
 			.param("updatedAt", StampColumns.updatedAt(rule.stamp()));
 	}
 
-	private static Rule map(ResultSet rs) throws SQLException {
+	static Rule map(ResultSet rs) throws SQLException {
 		String channels = rs.getString("channels");
 		String direction = rs.getString("direction");
 		Rule.Conditions when = new Rule.Conditions(longOrNull(rs, "payee_id"),

@@ -8,6 +8,8 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -100,6 +102,17 @@ public record MonthSummary(YearMonth period, Totals spent, BigDecimal income, Bi
 		BigDecimal income = sum(incomeGroups).total();
 		return new MonthSummary(period, spent, income, income.subtract(spent.total()), pending, provisional,
 				spendingGroups, incomeGroups);
+	}
+
+	/** As contas de contrapartida que {@link #of} consulta: as do plano de contas que o mês usa. */
+	public static Set<Long> accountIds(Collection<Transaction> transactions) {
+		Set<Long> ids = new TreeSet<>();
+		for (Transaction tx : transactions) {
+			for (Entry counter : tx.counters()) {
+				ids.add(counter.account().id());
+			}
+		}
+		return ids;
 	}
 
 	private static Long topOf(Account account) {

@@ -1,0 +1,120 @@
+name: Notificar OpenBot
+
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  notificar:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issues' && github.event.label.name == 'piloto:parada') ||
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '<!-- piloto:parada')) ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure'))
+    steps:
+      - name: Enviar evento assinado ao OpenBot
+        env:
+          WEBHOOK_URL: ${{ secrets.OPENBOT_WEBHOOK_URL }}
+          WEBHOOK_SECRET: ${{ secrets.OPENBOT_WEBHOOK_SECRET }}
+          GH_EVENT: ${{ github.event_name }}
+          GH_REPO: ${{ github.repository }}
+          GH_RUN_ID: ${{ github.run_id }}
+          GH_RUN_ATTEMPT: ${{ github.run_attempt }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          WF_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          WF_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          WF_PRS: ${{ toJson(github.event.workflow_run.pull_requests) }}
+        run: |
+          node -e '
+            const crypto = require("crypto");
+
+            const url = process.env.WEBHOOK_URL;
+            const secret = process.env.WEBHOOK_SECRET;
+            if (!url || !secret) {
+              console.log("OPENBOT_WEBHOOK_URL ou OPENBOT_WEBHOOK_SECRET nao configurados; pulando envio.");
+              process.exit(0);
+            }
+
+            const eventName = process.env.GH_EVENT;
+            let prs = [];
+            try {
+              const parsed = JSON.parse(process.env.WF_PRS || "[]");
+              if (Array.isArray(parsed)) prs = parsed;
+            } catch {
+              prs = [];
+            }
+
+            if (eventName === "workflow_run" && process.env.WF_CONCLUSION === "success") {
+              const isIntermediateOnly =
+                prs.length > 0 &&
+                prs.every((p) => p.base && typeof p.base.ref === "string" && p.base.ref.startsWith("entrega/"));
+              if (isIntermediateOnly) {
+                console.log("CI verde em etapa intermediaria do Piloto (base entrega/*); pulando webhook.");
+                process.exit(0);
+              }
+            }
+
+            let type = "teste";
+            if (eventName === "issues" || eventName === "issue_comment") {
+              type = "piloto_parada";
+            } else if (eventName === "workflow_run") {
+              type = process.env.WF_CONCLUSION === "success" ? "pr_pronto" : "ci_falhou";
+            }
+
+            const payload = {
+              type,
+              occurredAt: new Date().toISOString(),
+              data: {
+                repo: process.env.GH_REPO,
+                event: eventName,
+                issueNumber: process.env.ISSUE_NUMBER ? Number(process.env.ISSUE_NUMBER) : null,
+                conclusion: process.env.WF_CONCLUSION || null,
+                headBranch: process.env.WF_BRANCH || null,
+                baseBranches: prs.map((p) => p.base && p.base.ref).filter(Boolean)
+              }
+            };
+
+            const body = JSON.stringify(payload);
+            const timestamp = Math.floor(Date.now() / 1000).toString();
+            const deliveryId = `gh-${process.env.GH_RUN_ID}-${process.env.GH_RUN_ATTEMPT}`;
+            const signed = `${timestamp}.${deliveryId}.${body}`;
+            const sig = crypto.createHmac("sha256", secret).update(signed, "utf8").digest("hex");
+
+            (async () => {
+              const res = await fetch(url, {
+                method: "POST",
+                headers: {
+                  "content-type": "application/json",
+                  "x-openbot-timestamp": timestamp,
+                  "x-openbot-delivery-id": deliveryId,
+                  "x-openbot-signature": `sha256=${sig}`
+                },
+                body
+              });
+
+              console.log(`Webhook OpenBot respondeu HTTP ${res.status}`);
+              if (res.status === 200 || res.status === 202) {
+                process.exit(0);
+              }
+              if (res.status === 503) {
+                console.log("Host do OpenBot offline ou ocupado no momento (503).");
+                process.exit(0);
+              }
+              const text = await res.text().catch(() => "");
+              console.error(`Falha no webhook (${res.status}): ${text}`);
+              process.exit(1);
+            })().catch((err) => {
+              console.error(err);
+              process.exit(1);
+            });
+          '

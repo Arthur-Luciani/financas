@@ -4,9 +4,9 @@
   "type": "module",
   "description": "Ferramentas de desenvolvimento (não entram no jar nem no instalador). verificar.mjs não precisa de nada daqui; comprovar-pr.mjs e as jornadas de e2e/ precisam (npm ci --prefix tools).",
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
+    "@axe-core/playwright": "4.14.1",
     "gifenc": "1.0.3",
-    "playwright": "1.64.1",
+    "playwright": "1.65.1",
     "pngjs": "7.0.0"
   }
 }

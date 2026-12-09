@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 import dev.financas.ledger.domain.Money;
 import dev.financas.ledger.domain.account.AccountClass;
+import dev.financas.ledger.domain.account.AccountRef;
 import dev.financas.ledger.domain.account.SystemAccount;
 import dev.financas.ledger.domain.transaction.Entry;
 import dev.financas.ledger.domain.transaction.EntryStatus;
@@ -22,14 +23,19 @@ public final class Spending {
 	public static BigDecimal of(Transaction tx) {
 		BigDecimal spent = Money.ZERO;
 		for (Entry counter : tx.counters()) {
-			if (counter.status() == EntryStatus.REMOVED) {
-				continue;
-			}
-			boolean suspenseOutflow = counter.account().isSystem(SystemAccount.SUSPENSE) && counter.amount().signum() > 0;
-			if (suspenseOutflow || counter.account().klass() == AccountClass.EXPENSE) {
+			if (counter.status() != EntryStatus.REMOVED && counts(counter.account(), counter.amount())) {
 				spent = spent.add(counter.amount());
 			}
 		}
 		return spent;
+	}
+
+	/**
+	 * A contrapartida (não removida) nessa conta, com esse valor, entra no gasto? A que está em despesa (o reembolso
+	 * abate) e a saída ainda em "A classificar".
+	 */
+	public static boolean counts(AccountRef account, BigDecimal amount) {
+		boolean suspenseOutflow = account.isSystem(SystemAccount.SUSPENSE) && amount.signum() > 0;
+		return suspenseOutflow || account.klass() == AccountClass.EXPENSE;
 	}
 }

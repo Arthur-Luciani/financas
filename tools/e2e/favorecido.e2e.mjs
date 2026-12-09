@@ -65,7 +65,7 @@ jornada('"São diferentes" tira a sugestão de juntar e ela não volta', async (
   const bloco = painel.locator('.merge', { hasText: sugestao.name }).first();
   assert.ok(texto(await bloco.innerText()).includes('Este'), 'a comparação mostra os dois lados');
   await bloco.getByRole('button', { name: 'São diferentes' }).click();
-  await page.waitForResponse((r) => r.url().endsWith('/api/payees') && r.request().method() === 'GET');
+  await page.waitForResponse((r) => new URL(r.url()).pathname === '/api/payees' && r.request().method() === 'GET');
   await painel.locator('.merge', { hasText: sugestao.name }).waitFor({ state: 'detached' });
 
   const depois = (await api('/payees')).find((p) => p.id === favorecido.id);

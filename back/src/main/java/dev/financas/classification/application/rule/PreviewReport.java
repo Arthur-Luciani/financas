@@ -2,11 +2,17 @@ package dev.financas.classification.application.rule;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import dev.financas.classification.application.Labels;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.preview.RulePreview;
+import dev.financas.classification.domain.rule.Rule;
+import dev.financas.classification.domain.rule.RuleOrder;
 import dev.financas.ledger.domain.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
@@ -51,6 +57,84 @@ public record PreviewReport(@Nullable Long draftId, List<Change> changes, List<C
 		return new PreviewReport(result.draftId(), changes(result.changes()), changes(result.classified()),
 				counts(result.takenFrom(), now), counts(result.shadowedBy(), after),
 				result.manual().stream().map(tx -> manual(tx, now)).toList(), result.matchCount());
+	}
+
+	/**
+	 * A prévia lote a lote (#558, etapa 5): cada lote do histórico vem com o cadastro de agora e o simulado dele (o
+	 * classificador sob demanda das transações do lote), e o relatório junta os lotes como se fosse uma passada só. As
+	 * listas voltam da mais recente; as contagens somam por regra, na ordem efetiva.
+	 */
+	public static final class Combined {
+
+		private static final Comparator<Change> CHANGE_RECENT_FIRST = Comparator.comparing(Change::date)
+			.thenComparingLong(Change::transactionId)
+			.reversed();
+
+		private static final Comparator<Manual> MANUAL_RECENT_FIRST = Comparator.comparing(Manual::date)
+			.thenComparingLong(Manual::transactionId)
+			.reversed();
+
+		private final List<Change> changes = new ArrayList<>();
+
+		private final List<Change> classified = new ArrayList<>();
+
+		private final List<Manual> manual = new ArrayList<>();
+
+		private final Map<Long, RuleCount> takenFrom = new LinkedHashMap<>();
+
+		private final Map<Long, RuleCount> shadowedBy = new LinkedHashMap<>();
+
+		/** As regras das contagens, para a ordem efetiva: as de agora (a simulada nunca é contada). */
+		private final Map<Long, Rule> rules = new LinkedHashMap<>();
+
+		private @Nullable Long draftId;
+
+		private int matchCount;
+
+		/** @param draftId a regra simulada, se já se sabe (a prévia de um histórico sem transações não tem lote) */
+		public Combined(@Nullable Long draftId) {
+			this.draftId = draftId;
+		}
+
+		/** Junta um lote: o resultado dele, com o cadastro de agora e o simulado do lote. */
+		public Combined add(RulePreview.Result result, Classifier now, Classifier after) {
+			PreviewReport part = of(result, now, after);
+			draftId = part.draftId();
+			changes.addAll(part.changes());
+			classified.addAll(part.classified());
+			manual.addAll(part.manual());
+			merge(takenFrom, part.takenFrom(), now, after);
+			merge(shadowedBy, part.shadowedBy(), now, after);
+			matchCount += part.matchCount();
+			return this;
+		}
+
+		private void merge(Map<Long, RuleCount> into, List<RuleCount> counts, Classifier now, Classifier after) {
+			for (RuleCount count : counts) {
+				into.merge(count.ruleId(), count,
+						(a, b) -> new RuleCount(a.ruleId(), a.label(), a.count() + b.count()));
+				now.rule(count.ruleId())
+					.or(() -> after.rule(count.ruleId()))
+					.ifPresent(rule -> rules.putIfAbsent(rule.id(), rule));
+			}
+		}
+
+		public PreviewReport report() {
+			return new PreviewReport(draftId, changes.stream().sorted(CHANGE_RECENT_FIRST).toList(),
+					classified.stream().sorted(CHANGE_RECENT_FIRST).toList(), ordered(takenFrom), ordered(shadowedBy),
+					manual.stream().sorted(MANUAL_RECENT_FIRST).toList(), matchCount);
+		}
+
+		private List<RuleCount> ordered(Map<Long, RuleCount> counts) {
+			List<RuleCount> result = new ArrayList<>();
+			for (Rule rule : RuleOrder.sorted(rules.values())) {
+				RuleCount count = counts.get(rule.id());
+				if (count != null) {
+					result.add(count);
+				}
+			}
+			return result;
+		}
 	}
 
 	private static List<Change> changes(List<RulePreview.Change> changes) {

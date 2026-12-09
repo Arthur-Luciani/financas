@@ -29,7 +29,7 @@ class BackgroundController {
 		return new BackgroundView(background.failures().stream().map(FailureView::of).toList());
 	}
 
-	/** Reenvia as publicações paradas; devolve quantas. */
+	/** Reenvia na hora as publicações paradas e as que esperam a fonte; devolve quantas. */
 	@PostMapping("/retry")
 	RetryView retry() {
 		return new RetryView(background.retry());

@@ -1,7 +1,10 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
+import { PayeeOption } from '../../api/types';
+import { flushPayeeRequests } from '../payee-options.testing';
 import { PayeePicker } from './payee-picker';
-import { PayeeOption } from './payee-picker';
 
 const OPTIONS: PayeeOption[] = [
   { id: 1, name: 'Zé da Feira', count: 1, alias: null },
@@ -11,23 +14,32 @@ const OPTIONS: PayeeOption[] = [
   { id: 5, name: 'Ótica', count: 4, alias: null },
   { id: 6, name: 'Banca', count: 2, alias: null },
   { id: 7, name: 'Sem uso', count: 0, alias: null },
+  ...[1, 2, 3, 4, 5].map((n) => ({ id: 10 + n, name: `Extra ${n}`, count: 1, alias: null })),
 ];
 
 describe('app-payee-picker', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<PayeePicker>>;
   let el: HTMLElement;
   let picked: number[];
+  let server: PayeeOption[];
 
+  /** desenha e responde o que o seletor pediu ao servidor, como ele responderia */
   async function render(): Promise<void> {
-    fixture.detectChanges();
-    await fixture.whenStable();
+    const http = TestBed.inject(HttpTestingController);
+    for (let i = 0; i < 2; i++) {
+      fixture.detectChanges();
+      await new Promise((r) => setTimeout(r));
+      flushPayeeRequests(http, server);
+      await fixture.whenStable();
+    }
     fixture.detectChanges();
   }
 
-  async function create(value: number | null = null, touch = false): Promise<void> {
+  async function create(value: number | null = null, touch = false, options = OPTIONS): Promise<void> {
     TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    server = options;
     fixture = TestBed.createComponent(PayeePicker);
-    fixture.componentRef.setInput('options', OPTIONS);
     fixture.componentRef.setInput('value', value);
     fixture.componentRef.setInput('touch', touch);
     picked = [];
@@ -54,11 +66,21 @@ describe('app-payee-picker', () => {
     return ev;
   }
 
-  async function type(text: string): Promise<void> {
+  /** digita sem esperar a resposta da busca */
+  async function typeOnly(text: string): Promise<void> {
     search().value = text;
     search().dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  /** digita e espera a busca: a pausa do digitar e a resposta do servidor */
+  async function type(text: string): Promise<void> {
+    await typeOnly(text);
+    await new Promise((r) => setTimeout(r, 150));
     await render();
   }
+
+  const notes = (): string[] => [...el.querySelectorAll('.options .none')].map((n) => n.textContent!.trim());
 
   it('fechado mostra "escolha…" ou o nome escolhido', async () => {
     await create();
@@ -69,26 +91,25 @@ describe('app-payee-picker', () => {
     expect(field().querySelector('b')!.textContent).toBe('Mercado');
   });
 
-  it('aberto, tem a busca com o foco, os cinco mais usados e todos de A a Z', async () => {
+  it('aberto, tem a busca com o foco, os dez mais usados e a dica de buscar entre todos', async () => {
     await create();
     await open();
     expect(field().getAttribute('aria-expanded')).toBe('true');
     expect(document.activeElement).toBe(search());
-    expect(headings()).toEqual(['Mais usados', 'Todos, de A a Z']);
-    const all = labels();
-    expect(all.slice(0, 5)).toEqual(['Mercado', 'Aurora', 'Ótica', 'Padaria', 'Banca']);
-    expect(all.slice(5)).toEqual(['Aurora', 'Banca', 'Mercado', 'Ótica', 'Padaria', 'Sem uso', 'Zé da Feira']);
+    expect(headings()).toEqual(['Mais usados']);
+    expect(labels()).toEqual(['Mercado', 'Aurora', 'Ótica', 'Padaria', 'Banca', 'Extra 1', 'Extra 2', 'Extra 3', 'Extra 4', 'Extra 5']);
+    expect(notes()).toEqual(['Digite para buscar entre os 12 favorecidos cadastrados']);
     expect(el.querySelector('.options .row .row-hint')!.textContent).toBe('30 transações');
   });
 
   it('usa o singular com uma transação', async () => {
     await create();
     await open();
-    const zeh = [...el.querySelectorAll('.options .row')].find((r) => r.textContent!.includes('Zé da Feira'))!;
-    expect(zeh.querySelector('.row-hint')!.textContent).toBe('1 transação');
+    const extra = [...el.querySelectorAll('.options .row')].find((r) => r.textContent!.includes('Extra 1'))!;
+    expect(extra.querySelector('.row-hint')!.textContent).toBe('1 transação');
   });
 
-  it('busca pelo nome e pelo apelido, sem acento e sem caixa, os mais usados primeiro', async () => {
+  it('busca no servidor pelo nome e pelo apelido, sem acento e sem caixa, os mais usados primeiro', async () => {
     await create();
     await open();
     await type('otica');
@@ -96,10 +117,28 @@ describe('app-payee-picker', () => {
     expect(headings()).toEqual([]);
     await type('ltda');
     expect(labels()).toEqual(['Aurora']);
+    expect(el.querySelector('.options .row .row-hint')!.textContent).toBe('AURORA LTDA');
     await type('a');
     expect(labels()[0]).toBe('Mercado');
+    await type('feira');
+    expect(labels()).toEqual(['Zé da Feira']);
     await type('xyz');
     expect(el.querySelector('.none')!.textContent).toContain('Nenhum favorecido.');
+  });
+
+  it('enquanto a busca não volta, mostra "Buscando…" e o ↵ não escolhe um achado velho', async () => {
+    await create();
+    await open();
+    await typeOnly('banca');
+    expect(notes()).toEqual(['Buscando…']);
+    expect(labels()).toEqual([]);
+    await press('Enter');
+    expect(picked).toEqual([]);
+    await new Promise((r) => setTimeout(r, 150));
+    await render();
+    expect(labels()).toEqual(['Banca']);
+    await press('Enter');
+    expect(picked).toEqual([6]);
   });
 
   it('marca o escolhido', async () => {
@@ -108,6 +147,65 @@ describe('app-payee-picker', () => {
     const marked = [...el.querySelectorAll('.options .row[aria-selected="true"]')];
     expect(marked.length).toBe(1);
     expect(marked[0].querySelector('.mark')!.textContent).toBe('✓');
+  });
+
+  it('o escolhido fora dos mais usados fica à vista, em cima', async () => {
+    await create(7);
+    await open();
+    expect(headings()).toEqual(['Escolhido', 'Mais usados']);
+    expect(labels()[0]).toBe('Sem uso');
+    const marked = [...el.querySelectorAll('.options .row[aria-selected="true"]')];
+    expect(marked.map((r) => r.querySelector('.label')!.textContent!.trim())).toEqual(['Sem uso']);
+  });
+
+  it('o escolhido entre os mais usados não se repete em cima', async () => {
+    await create(3);
+    await open();
+    expect(headings()).toEqual(['Mais usados']);
+    expect(labels().filter((l) => l === 'Mercado')).toHaveLength(1);
+  });
+
+  it('a busca que falha diz que falhou, em vez de "Nenhum favorecido."', async () => {
+    await create();
+    await open();
+    await typeOnly('banca');
+    await new Promise((r) => setTimeout(r, 150));
+    const http = TestBed.inject(HttpTestingController);
+    for (const req of http.match((r) => r.url === '/api/payees/options' && r.params.has('q'))) {
+      req.flush('falhou', { status: 500, statusText: 'Erro' });
+    }
+    await render();
+    expect(notes()).toEqual(['Não deu para buscar os favorecidos. Tente de novo.']);
+    expect(labels()).toEqual([]);
+  });
+
+  it('os mais usados que falham dizem que falharam e convidam a buscar', async () => {
+    await create();
+    field().click();
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    for (const req of http.match((r) => r.url === '/api/payees/options' && !r.params.has('q') && !r.params.has('ids'))) {
+      req.flush('falhou', { status: 500, statusText: 'Erro' });
+    }
+    await render();
+    expect(notes()).toEqual(['Não deu para carregar os favorecidos. Digite para buscar.']);
+  });
+
+  it('reaberta, o mesmo texto busca de novo, sem mostrar o achado da vez anterior', async () => {
+    await create();
+    await open();
+    await type('banca');
+    expect(labels()).toEqual(['Banca']);
+    await press('Escape');
+    await press('Escape');
+    expect(el.querySelector('.pop')).toBeNull();
+    await open();
+    server = OPTIONS.map((o) => (o.id === 6 ? { ...o, name: 'Banca do Zé' } : o));
+    await typeOnly('banca');
+    expect(notes()).toEqual(['Buscando…']);
+    await new Promise((r) => setTimeout(r, 150));
+    await render();
+    expect(labels()).toEqual(['Banca do Zé']);
   });
 
   it('↑/↓ andam, ↵ escolhe e fecha', async () => {
@@ -193,15 +291,25 @@ describe('app-payee-picker', () => {
     expect(picked).toEqual([6]);
   });
 
-  it('sem nenhum favorecido com transação, não há "Mais usados"', async () => {
-    await create();
-    fixture.componentRef.setInput(
-      'options',
+  it('sem nenhum favorecido com transação, não há "Mais usados", só a dica', async () => {
+    await create(
+      null,
+      false,
       OPTIONS.map((o) => ({ ...o, count: 0 })),
     );
-    await render();
     await open();
     expect(headings()).toEqual([]);
-    expect(labels().length).toBe(OPTIONS.length);
+    expect(labels()).toEqual([]);
+    expect(notes()).toEqual(['Digite para buscar entre os 12 favorecidos cadastrados']);
+  });
+
+  it('com todos entre os mais usados, não há dica; sem nenhum cadastrado, "Nenhum favorecido."', async () => {
+    await create(null, false, OPTIONS.slice(1, 4));
+    await open();
+    expect(labels()).toEqual(['Mercado', 'Aurora', 'Padaria']);
+    expect(notes()).toEqual([]);
+    await create(null, false, []);
+    await open();
+    expect(notes()).toEqual(['Nenhum favorecido.']);
   });
 });

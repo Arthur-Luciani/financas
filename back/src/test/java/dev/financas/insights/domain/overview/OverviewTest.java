@@ -72,7 +72,7 @@ class OverviewTest {
 						ClassificationSource.MANUAL),
 				removed);
 
-		Overview overview = Overview.of(coverage, txs, List.of(), TODAY);
+		Overview overview = Overview.of(coverage, Overview.toReview(txs), List.of(), TODAY);
 
 		assertThat(overview.toReview()).extracting(PendingMonth::period, PendingMonth::count, PendingMonth::outflow)
 			.containsExactly(tuple(YearMonth.of(2026, 8), 2, valor("30.00")),
