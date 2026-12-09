@@ -33,6 +33,7 @@ jobs:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           WF_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           WF_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          WF_PRS: ${{ toJson(github.event.workflow_run.pull_requests) }}
         run: |
           node -e '
             const crypto = require("crypto");
@@ -45,6 +46,23 @@ jobs:
             }
 
             const eventName = process.env.GH_EVENT;
+            let prs = [];
+            try {
+              prs = JSON.parse(process.env.WF_PRS || "[]");
+            } catch {
+              prs = [];
+            }
+
+            if (eventName === "workflow_run" && process.env.WF_CONCLUSION === "success") {
+              const isIntermediateOnly =
+                prs.length > 0 &&
+                prs.every((p) => p.base && typeof p.base.ref === "string" && p.base.ref.startsWith("entrega/"));
+              if (isIntermediateOnly) {
+                console.log("CI verde em etapa intermediaria do Piloto (base entrega/*); pulando webhook.");
+                process.exit(0);
+              }
+            }
+
             let type = "teste";
             if (eventName === "issues" || eventName === "issue_comment") {
               type = "piloto_parada";
@@ -60,7 +78,8 @@ jobs:
                 event: eventName,
                 issueNumber: process.env.ISSUE_NUMBER ? Number(process.env.ISSUE_NUMBER) : null,
                 conclusion: process.env.WF_CONCLUSION || null,
-                headBranch: process.env.WF_BRANCH || null
+                headBranch: process.env.WF_BRANCH || null,
+                baseBranches: prs.map((p) => p.base && p.base.ref).filter(Boolean)
               }
             };
 
