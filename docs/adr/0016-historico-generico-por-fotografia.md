@@ -63,7 +63,8 @@ pode depender de nenhum deles (ADR-0015, item 4).
   o seu fato não é uma `Transaction` válida). Pelo mesmo motivo o repositório de transações grava
   em conjunto (`saveAll(gravar, apagar)`): primeiro os upserts, depois a limpeza.
 - O `restore` passa pelas regras que ainda valem: o nome que volta não pode ter sido tomado por
-  outra conta; a conta criada só sai se não tem lançamentos nem subcontas.
+  outra conta que fica (a criada na mesma alteração, que sai junto, não conta: o nome só é gravado depois
+  de ela sair, #597); a conta criada só sai se não tem lançamentos, âncoras nem subcontas.
 
 ### 4. Fatos e decisões separados pela causa do lote
 - Sem tabela à parte para fatos (a V13 do v0): com a fotografia completa, a diferença é **quem
