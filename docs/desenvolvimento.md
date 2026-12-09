@@ -140,7 +140,9 @@ build (`DatabaseTablesTest`, em qualquer modo). O que roda fora de uma unidade (
 próprio `FlowTest`) não é observado. E os de **escala**, comandos e linhas por rota (`ScaleSensor`): o `ScaleFlowTest`
 sincroniza só um mês pelo `FakePluggy` (o mês modelo do `HistoryGenerator`, as transações efetivadas de setembro das
 fixtures) e o `ScaleManyFlowTest`, o mesmo mês com os onze anteriores, num banco seu; as rotas quentes pedem o mesmo
-mês nos dois, e a classe que terminar por último compara. Cada rota tem um orçamento fixo de comandos
+mês nos dois (e as gravações quentes, a revisão de uma pendente, a correção da transação e o desfazer dela, gravam
+nos dois; o `POST /api/rules` e a sincronização ficam fora, porque gravam mais com mais histórico por definição, e
+o sensor de comando repetido os protege), e a classe que terminar por último compara. Cada rota tem um orçamento fixo de comandos
 (`ScaleFlowTest.BUDGET`, o que ela executa): uma consulta a mais reprova mesmo sem crescer, e a rota sem orçamento
 também; baixar o número é tirar uma consulta. A rota que executa mais comandos com muito histórico é achado de
 comandos (o N+1), a que lê mais linhas, de linhas (a leitura sem limite), salvo as de `ScaleFlowTest.ROWS_MAY_GROW`, cada
@@ -151,8 +153,8 @@ entra na lista do `ScaleFlowTest`.
 - Cada achado diz onde está e o que fazer, e vai para `back/target/sensores/resumo.md` (a contagem na primeira linha,
   uma seção por sensor). O CI põe o arquivo no relatório da execução e, com achados, um aviso com a contagem.
 - A chave é uma por sensor, em `SensorMode` (`boot/support/sensors`): em aviso (`WARN`), o achado só vai para o
-  relatório; em falha (`FAIL`), o teste que o achou reprova. A leitura completa, o plano e a escala estão em falha
-  (#558); o comando repetido segue em aviso até a [#565](https://github.com/Arthur-Luciani/financas/issues/565) a virar.
+  relatório; em falha (`FAIL`), o teste que o achou reprova. Os quatro estão em falha, sem exceções: a leitura completa, o plano e
+  a escala desde a #558, o comando repetido desde a [#565](https://github.com/Arthur-Luciani/financas/issues/565).
 - Cada sensor tem um autoteste que reprova no modo falha com uma fixture que viola (`boot/support/sensors/fixture` e
   as unidades de fixture do `RepeatedStatementSensorTest`, do `QueryPlanSensorTest`, que também reprova se a versão do
   SQLite mudar o formato do plano, e do `ScaleSensorTest`, com um controlador de fixture sobre um banco de um mês e um
