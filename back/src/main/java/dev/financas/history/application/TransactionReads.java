@@ -19,6 +19,13 @@ import java.util.function.Supplier;
  */
 public interface TransactionReads {
 
+	/**
+	 * O tipo das linhas que somem junto com a transação do livro apagada (a FK em cascata do banco, que não passa por
+	 * repositório nenhum), pela chave do id da transação ({@code Long}). Quem lê uma dessas tabelas pela peça usa este
+	 * tipo, e quem apaga transações chama {@link #wrote(String, Collection)} com ele e os ids apagados (#565, etapa 8).
+	 */
+	String GONE_WITH_TRANSACTION = "gone-with-transaction";
+
 	/** Sem transação, sem memória: toda leitura vai ao banco (os testes de repositório sem Spring). */
 	TransactionReads NONE = new TransactionReads() {
 

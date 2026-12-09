@@ -78,6 +78,7 @@ public class SuggestionsUseCase {
 	 * O banco acha as contrapartes distintas de cada escopo; o cadastro diz quais são a mesma (o favorecido, ou o nome
 	 * sem cadastro); as transações vêm pelos nomes informados delas, e o domínio filtra o resto.
 	 */
+	@Transactional(readOnly = true)
 	public List<RuleSuggestion> forTransaction(long transactionId) {
 		Transaction tx = transactions.findExisting(transactionId);
 		Optional<String> keyOf = RuleSuggestions.keyOf(tx);

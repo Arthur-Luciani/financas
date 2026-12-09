@@ -58,6 +58,9 @@ class JdbcChangeHistoryTest {
 
 		assertThat(history.count(null)).isEqualTo(6);
 		assertThat(history.count(anchor)).isEqualTo(5);
+		assertThat(history.newest(anchor)).isEqualTo(anchor);
+		assertThat(history.newest(null)).isGreaterThan(anchor);
+		assertThat(history.newest(0L)).isNull();
 		assertThat(history.page(0, 2, anchor)).extracting(ChangeSetSummary::id).containsExactly(ids.get(4), ids.get(3));
 		assertThat(history.page(2, 2, anchor)).extracting(ChangeSetSummary::id).containsExactly(ids.get(2), ids.get(1));
 		assertThat(history.page(4, 2, anchor)).extracting(ChangeSetSummary::id).containsExactly(ids.get(0));

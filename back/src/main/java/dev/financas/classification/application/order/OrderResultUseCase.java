@@ -76,13 +76,14 @@ public class OrderResultUseCase {
 		if (!transaction.isConfirmedExpense()) {
 			throw new NotAnExpenseException("Só o gasto tem pedido no email");
 		}
-		if (results.findByTransactionId(transactionId).map(OrderSearch::outcome).orElse(null) instanceof SearchOutcome.Found) {
+		// "já achou?" sem ler o resultado, que a gravação lê na transação dela (#565)
+		if (results.isFound(transactionId)) {
 			throw new IllegalStateException("O pedido desta transação já foi achado");
 		}
 		if (settings.current().isEmpty()) {
 			throw new IllegalStateException("O email não está configurado (tela Sistema)");
 		}
-		if (search.execute(transactionId, true) == SearchOrderUseCase.Result.SKIPPED) {
+		if (search.execute(transaction, true) == SearchOrderUseCase.Result.SKIPPED) {
 			throw new IllegalStateException("O gasto é anterior ao \"desde\" do email: não é buscado");
 		}
 		// o Gmail e o Ollama responderam: as buscas que esperavam por eles (esta inclusive) não esperam a hora marcada

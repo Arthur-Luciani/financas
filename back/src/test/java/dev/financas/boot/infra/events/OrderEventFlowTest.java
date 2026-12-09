@@ -32,6 +32,7 @@ import dev.financas.classification.application.order.EmailSettingsStore;
 import dev.financas.classification.application.order.EmailSettingsUseCase;
 import dev.financas.classification.application.order.OrderSearchRepository;
 import dev.financas.classification.application.order.OrderSettings;
+import dev.financas.classification.domain.order.SearchOutcome;
 import dev.financas.classification.infra.order.FakeMailbox;
 import dev.financas.classification.infra.order.FakeOllama;
 import dev.financas.classification.infra.order.PendingOrdersRepository;
@@ -229,6 +230,24 @@ class OrderEventFlowTest extends FlowTest {
 		assertThat(mailbox.searches.get() - before).isEqualTo(3);
 		assertThat(events("ExpenseRecorded", first) + events("ExpenseRecorded", second) + events("ExpenseRecorded", third))
 			.isEqualTo(3);
+	}
+
+	@Test
+	void anOrderClaimedByACloserExpenseLeavesTheFirstOneAmbiguous() throws InterruptedException {
+		order("2026-09-30", "<ev-disputa@loja.example>", "Você comprou: Garrafa térmica\nTotal R$ 57,30",
+				"Garrafa térmica");
+
+		long first = expense("-57.30", "2026-09-29", "Loja Disputa A");
+		await(() -> results.findByTransactionId(first)
+			.map(found -> found.outcome() instanceof SearchOutcome.Found)
+			.orElse(false));
+		long closer = expense("-57.30", "2026-09-30", "Loja Disputa B");
+
+		// a mais próxima do email fica com o pedido, e a primeira, relida na gravação dela, vira ambígua
+		await(() -> results.findByTransactionId(closer)
+			.map(found -> found.outcome() instanceof SearchOutcome.Found)
+			.orElse(false));
+		assertThat(results.findByTransactionId(first).orElseThrow().outcome()).isInstanceOf(SearchOutcome.Ambiguous.class);
 	}
 
 	@Test

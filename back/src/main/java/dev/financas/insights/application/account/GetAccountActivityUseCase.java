@@ -61,16 +61,28 @@ public class GetAccountActivityUseCase {
 	/** O patrimônio no fim do dia (hoje, sem {@code date}) e cada conta acompanhada. */
 	public NetWorthView netWorth(LocalDate date) {
 		LocalDate day = date != null ? date : coverage.today();
+		List<AccountCoverage> tracked = coverage.accounts();
+		// os saldos de todas as contas numa leitura por modo (#565, etapa 8)
+		Map<Long, List<LocalDate>> onTheDay = new LinkedHashMap<>();
+		tracked.forEach(account -> onTheDay.put(account.account().id(), List.of(day)));
+		Map<Long, Map<LocalDate, BigDecimal>> posted = onTheDay.isEmpty() ? Map.of()
+				: transactions.balancesOf(onTheDay, BalanceMode.POSTED);
+		Map<Long, Map<LocalDate, BigDecimal>> withPending = onTheDay.isEmpty() ? Map.of()
+				: transactions.balancesOf(onTheDay, BalanceMode.WITH_PENDING);
 		Map<Account, BigDecimal> balances = new LinkedHashMap<>();
-		List<AccountSummary> summaries = coverage.accounts().stream().map(account -> {
+		List<AccountSummary> summaries = tracked.stream().map(account -> {
 			long id = account.account().id();
-			BigDecimal posted = transactions.balance(id, day, BalanceMode.POSTED);
-			balances.put(account.account(), posted);
-			return new AccountSummary(account.account(), account.account().klass().toNormal(posted),
-					account.account().klass().toNormal(transactions.balance(id, day, BalanceMode.WITH_PENDING)),
-					account.lastAnchor(), account.ranges());
+			BigDecimal balance = on(posted, id, day);
+			balances.put(account.account(), balance);
+			return new AccountSummary(account.account(), account.account().klass().toNormal(balance),
+					account.account().klass().toNormal(on(withPending, id, day)), account.lastAnchor(),
+					account.ranges());
 		}).toList();
 		return new NetWorthView(day, NetWorth.of(balances), summaries);
+	}
+
+	private static BigDecimal on(Map<Long, Map<LocalDate, BigDecimal>> balances, long id, LocalDate day) {
+		return balances.getOrDefault(id, Map.of()).getOrDefault(day, BigDecimal.ZERO.setScale(2));
 	}
 
 	/**

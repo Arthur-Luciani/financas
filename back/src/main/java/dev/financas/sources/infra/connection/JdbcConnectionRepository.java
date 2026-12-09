@@ -5,7 +5,10 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -35,28 +38,29 @@ public class JdbcConnectionRepository implements ConnectionRepository {
 
 	@Override
 	public List<Connection> findPage(int offset, int limit) {
-		return jdbc.sql("SELECT * FROM source_connection ORDER BY id LIMIT :limit OFFSET :offset")
+		return withLinks(jdbc.sql("SELECT * FROM source_connection ORDER BY id LIMIT :limit OFFSET :offset")
 			.param("limit", limit)
 			.param("offset", offset)
-			.query(this::connection)
-			.list();
+			.query(this::header)
+			.list());
 	}
 
 	@Override
 	public List<Connection> findBatch(long afterId, int limit) {
-		return jdbc.sql("SELECT * FROM source_connection WHERE id > :after ORDER BY id LIMIT :limit")
+		return withLinks(jdbc.sql("SELECT * FROM source_connection WHERE id > :after ORDER BY id LIMIT :limit")
 			.param("after", afterId)
 			.param("limit", limit)
-			.query(this::connection)
-			.list();
+			.query(this::header)
+			.list());
 	}
 
 	@Override
 	public Optional<Connection> findById(long id) {
 		return jdbc.sql("SELECT * FROM source_connection WHERE id = :id")
 			.param("id", id)
-			.query(this::connection)
-			.optional();
+			.query(this::header)
+			.optional()
+			.map(header -> withLinks(List.of(header)).getFirst());
 	}
 
 	@Override
@@ -64,8 +68,9 @@ public class JdbcConnectionRepository implements ConnectionRepository {
 		return jdbc.sql("SELECT * FROM source_connection WHERE source = :source AND external_id = :external")
 			.param("source", source.name())
 			.param("external", externalId)
-			.query(this::connection)
-			.optional();
+			.query(this::header)
+			.optional()
+			.map(header -> withLinks(List.of(header)).getFirst());
 	}
 
 	/** Grava a conexão e inclui os vínculos novos; devolve a conexão com o id, sem reler. */
@@ -116,17 +121,34 @@ public class JdbcConnectionRepository implements ConnectionRepository {
 		return connection.withId(id);
 	}
 
-	private Connection connection(ResultSet rs, int row) throws SQLException {
-		long id = rs.getLong("id");
-		List<AccountLink> links = jdbc
-			.sql("SELECT external_id, kind, name, account_id FROM source_account WHERE connection_id = :id ORDER BY id")
-			.param("id", id)
-			.query((r, i) -> new AccountLink(r.getString("external_id"), AccountKind.valueOf(r.getString("kind")),
-					r.getString("name"), r.getObject("account_id") == null ? null : r.getLong("account_id")))
-			.list();
-		return new Connection(id, SourceKind.valueOf(rs.getString("source")), rs.getString("external_id"),
+	/** A linha da conexão, sem os vínculos. */
+	private record Header(long id, SourceKind source, String externalId, ConnectionStatus status, String detail,
+			Instant lastSync, Instant sourceUpdated) {
+	}
+
+	private Header header(ResultSet rs, int row) throws SQLException {
+		return new Header(rs.getLong("id"), SourceKind.valueOf(rs.getString("source")), rs.getString("external_id"),
 				ConnectionStatus.valueOf(rs.getString("status")), rs.getString("status_detail"),
-				parse(rs.getString("last_sync_at")), parse(rs.getString("source_updated_at")), links);
+				parse(rs.getString("last_sync_at")), parse(rs.getString("source_updated_at")));
+	}
+
+	/** Os vínculos de todas as conexões numa consulta (#565, etapa 8: a lista sem uma consulta por conexão). */
+	private List<Connection> withLinks(List<Header> headers) {
+		if (headers.isEmpty()) {
+			return List.of();
+		}
+		Map<Long, List<AccountLink>> links = new HashMap<>();
+		jdbc.sql("SELECT connection_id, external_id, kind, name, account_id FROM source_account"
+				+ " WHERE connection_id IN (:ids) ORDER BY id")
+			.param("ids", headers.stream().map(Header::id).toList())
+			.query((r, i) -> links.computeIfAbsent(r.getLong("connection_id"), id -> new ArrayList<>())
+				.add(new AccountLink(r.getString("external_id"), AccountKind.valueOf(r.getString("kind")),
+						r.getString("name"), r.getObject("account_id") == null ? null : r.getLong("account_id"))))
+			.list();
+		return headers.stream()
+			.map(h -> new Connection(h.id(), h.source(), h.externalId(), h.status(), h.detail(), h.lastSync(),
+					h.sourceUpdated(), links.getOrDefault(h.id(), List.of())))
+			.toList();
 	}
 
 	private static String format(Instant instant) {

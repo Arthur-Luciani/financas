@@ -882,6 +882,84 @@ residual e os eventos em segundo plano.
 
 ### Handoff
 
+**Feito.**
+- Saldos das rotas de leitura em lote: `TransactionRepository.balancesOf` (os pares conta e dia numa consulta por
+  pedaço), `firstPostedOnOf`, `lastPostedOnOf` e `accountsWithEntries` no port; o `CoverageReader` monta a cobertura de
+  todas as contas com as âncoras, os saldos e os primeiros dias numa leitura cada (`of(List<Account>)`), e o patrimônio
+  (`GetAccountActivityUseCase.netWorth`) e o "A receber" (`GetReceivablesUseCase`) leem os saldos de todas as contas de
+  uma vez. Zera `GET /api/net-worth`, `/overview`, `/month/{period}` e `/receivables`.
+- Transação só de leitura nos casos de uso que só leem, para a peça do ADR-0053 valer neles: a lista de favorecidos
+  (`ListPayeesUseCase.execute`), a de regras e as prévias de regra (`EditRulesUseCase.page`, `preview`,
+  `previewDelete`), a prévia da correção (`CorrectTransactionUseCase.preview`), a Revisar (`ReviewUseCase.month`) e as
+  sugestões (`SuggestionsUseCase.forTransaction`). A lista de favorecidos monta as regras dos favorecidos e as gerais
+  numa chamada só (o uso das regras lido uma vez).
+- A resolução (`JdbcResolutionRepository.find`) e a marca da revisão (`JdbcReviewMarkRepository.findByTransaction`) de
+  uma transação pela peça, cada uma esquecida na gravação; das resoluções em lote (`findByTransactions`), só o último
+  lote fica, como nas transações (a atualização das resoluções passa pelo livro inteiro numa transação), e as marcas em
+  lote vão sempre ao banco; a resolução, que some em cascata com a transação, no tipo `TransactionReads.GONE_WITH_TRANSACTION`,
+  que o `JdbcTransactionRepository` esquece nos ids que apaga (nota no ADR-0053). Zera `POST /api/review/{id}/edit`.
+- Pedidos do email: a busca de novo passa a transação já lida (`SearchOrderUseCase.execute(Transaction, …)`) e pergunta
+  "já achou?" sem ler o resultado (`OrderSearchRepository.isFound`); a busca de um período passa as transações do
+  período e acha as já buscadas numa consulta (`executeAll`, `searchedAmong`); o desempate lê as datas e os resultados
+  das outras numa leitura cada (`findByIds`, `findByTransactionIds`). Zera `eventos-pedidos` e
+  `POST /api/orders/{transactionId}/search`.
+- `GET /api/history`: a alteração mais nova numa consulta própria (`ChangeHistory.newest`), sem pedir a primeira página
+  de novo. `GET /api/connections`: os vínculos de todas as conexões numa consulta (`JdbcConnectionRepository.withLinks`).
+  `GET /api/health`: a versão do banco numa consulta à tabela do Flyway, em vez do `Flyway.info()`, que lia o catálogo do
+  SQLite duas vezes.
+- Testes: `ResolutionAndMarkReadsInTransactionTest` (novo: a resolução e a marca lidas uma vez, esquecidas na gravação,
+  só o último lote de resoluções guardado, e a resolução esquecida com a transação apagada), `JdbcTransactionRepositoryTest` (os saldos e os dias de várias contas
+  iguais aos de uma), `JdbcChangeHistoryTest` (`newest`), `OrderEventFlowTest` (o pedido disputado: a primeira vira
+  ambígua pelo desempate).
+
+**Medido** (`mvn -B install -Dskip.installnodenpm -Dskip.npm`, `back/target/sensores/resumo.md`):
+
+| | antes (entrega, `bf9a8d8`) | depois |
+|---|---|---|
+| Achados de comando repetido | 51 | 0 ("Nenhum achado") |
+| Plano, Escala, Leitura completa | 0 / 0 / 0 | 0 / 0 / 0 |
+| Tempo dos `*FlowTest` (soma do Surefire) | 133,8 s | 134,1 s |
+| Testes do back | 1555 | 1561 |
+
+O tempo varia entre execuções na mesma máquina (uma medição intermediária desta etapa deu 129,0 s); nada aqui lê mais.
+Na Escala, os comandos por rota só caem (`GET /api/payees` 18 → 15, `/api/rules/suggestions` 14 → 12, `/api/review`
+12 → 11, `POST /api/review/{id}` 25 → 24); os orçamentos não mudam.
+
+**Decisões.**
+- A cascata do banco na peça: um tipo só (`GONE_WITH_TRANSACTION`), pela chave do id da transação, que quem apaga
+  transações esquece; o `ledger` não conhece a tabela da resolução, só o tipo da peça (nota no ADR-0053, item 3).
+- As perguntas de sim ou não ("já foi buscada?", "já achou?") são consultas próprias, que não leem o resultado: quem o
+  lê é a gravação, na transação dela, depois da busca na rede (o desempate continua vendo o que outra busca gravou
+  enquanto esta rodava).
+- A busca de um período segue gravando uma transação por vez (o resultado aparece à medida que sai, e uma falha da
+  fonte no meio guarda o que já foi buscado); a gravação de cada uma recomeça a contagem do sensor na tabela dela. Ela
+  parte das transações, da configuração e das já buscadas lidas no começo: a gravação, que lê o resultado na transação
+  dela, não troca o que outra busca gravou enquanto esta rodava (a de novo, outra publicação), como a de novo já não
+  trocava um "achou".
+
+**Pegadinhas.**
+- A transação só de leitura (`readOnly = true`) é para a peça valer; nenhum desses casos de uso grava, e as prévias
+  calculam sem gravar.
+- Um gasto reclassificado ou um "desde" mudado no meio de uma busca de período longa não para a busca daquele
+  período: ela parte do que leu no começo (antes relia a transação e a configuração a cada uma, o N+1 da etapa). O
+  "desde" mudado publica a busca do período novo à parte.
+- O `balancesOf` deixa de fora a conta sem data; quem o chama sem nenhuma conta não chama (o `IN` vazio não existe).
+
+**Pendências.**
+- O sensor de comando repetido em `FAIL` e os orçamentos das gravações na escala → etapa 9 deste plano.
+
+**Verificado:** `cd back && mvn -B install -Dskip.installnodenpm -Dskip.npm` verde, `node tools/verificar.mjs` ("nada a
+apontar").
+
+**Code review** (`/code-review` sobre `origin/entrega/565-comando-repetido...HEAD`): a resolução em lote guardada até o
+fim da transação (o livro inteiro na atualização das resoluções) → resolvida aqui (só o último lote fica, como nas
+transações; o lote das marcas vai sempre ao banco); a busca de período sobrescrevendo o que outra busca gravou no meio → resolvida aqui (a
+gravação não troca o resultado gravado enquanto esta rodava); a configuração e a transação lidas no começo da busca de
+período → descartada (reler a cada uma é o N+1 que a etapa tira; pegadinha acima); a versão do banco contando as linhas
+`DELETE` e `SCHEMA` do Flyway → resolvida aqui; o `wrote` da cascata depois do `DELETE` → resolvida aqui (antes, como
+os outros); o `@Nullable` do `newest` → resolvida aqui; o pedaço de ids repetido no repositório dos pedidos → resolvida
+aqui (`Chunks`).
+
 ## 9. Sensor de comando repetido em falha e orçamento das gravações na escala
 
 **Revisar:** não — ativa o último sensor do ADR-0052 em `FAIL` e fixa os orçamentos das gravações quentes na escala.
