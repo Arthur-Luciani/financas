@@ -824,6 +824,13 @@ Nada aqui lê mais: as leituras só caem.
   fora de transação → etapa 8 deste plano (leituras, como o Handoff da etapa 5 mandou).
 - `POST /api/orders/{transactionId}/search`, os eventos e as rotas de leitura → etapa 8 deste plano.
 
+**Code review** (`/code-review` sobre `origin/entrega/565-comando-repetido...HEAD`): o N+1 por ramos diferentes a cada
+volta, que o sensor novo não vê → resolvida aqui (anotado no ADR-0052, o preço da regra decidida na parada); o
+"Padronizar nomes" sem a conferência das regras → descartada (só o apelido muda, e a conferência por favorecido era ela
+mesma o laço que relia o agrupamento, as regras e as contas); o `prepare` sem transação → resolvida aqui (Javadoc: só
+vale na transação do desfazer, que é a única que o chama); as âncoras de muitas contas num `IN` só → resolvida aqui (em
+pedaços de 400, como as contas).
+
 ## 8. Leituras e eventos sem comando repetido
 
 **Revisar:** não — limpeza interna das releituras e N+1 restantes; nenhum comportamento visível muda.

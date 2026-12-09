@@ -76,6 +76,8 @@ caso de uso, o "antes" do histórico e o classificador lendo cada um a sua chave
 regra, a de origem e a de destino) não é o problema que o N+1 descreve, e zerá-lo pediria que cada requisição soubesse
 de antemão tudo o que vai ler de cada tipo. O laço, que é o N+1 de verdade, continua sendo achado; a releitura da mesma
 chave também, e a peça do [ADR-0053](0053-leituras-da-transacao-do-banco.md) a resolve. Continua sem lista de exceções.
+O preço: o laço que lê a mesma coisa por caminhos diferentes a cada volta (um `if` com a leitura nos dois ramos, a
+recursão numa árvore) só aparece quando um dos caminhos se repete; com uma volta por caminho, passa.
 
 ### 2. O observador JDBC é nosso, no suporte de teste
 Um proxy do JDK sobre o `DataSource`, a `Connection`, o `Statement`/`PreparedStatement` e o `ResultSet`, ligado só no

@@ -62,17 +62,23 @@ public class JdbcBalanceAssertionRepository implements BalanceAssertionRepositor
 		return byAccount;
 	}
 
-	/** As âncoras das contas numa consulta, por data; a conta sem âncora fica com a lista vazia. */
+	/** Quantas contas por consulta. */
+	private static final int MAX_IDS = 400;
+
+	/** As âncoras das contas numa consulta (por pedaço de ids), por data; a conta sem âncora fica com a lista vazia. */
 	private Map<Long, List<BalanceAssertion>> load(List<Long> accountIds) {
 		Map<Long, List<BalanceAssertion>> byAccount = new LinkedHashMap<>();
 		accountIds.forEach(id -> byAccount.put(id, new ArrayList<>()));
-		jdbc.sql("""
-				SELECT account_id, date, balance, source_record_id FROM balance_assertion
-				WHERE account_id IN (:accounts) ORDER BY account_id, date""")
-			.param("accounts", accountIds)
-			.query((rs, i) -> assertion(rs))
-			.list()
-			.forEach(anchor -> byAccount.get(anchor.accountId()).add(anchor));
+		// em pedaços, abaixo do limite de parâmetros do SQLite
+		for (int from = 0; from < accountIds.size(); from += MAX_IDS) {
+			jdbc.sql("""
+					SELECT account_id, date, balance, source_record_id FROM balance_assertion
+					WHERE account_id IN (:accounts) ORDER BY account_id, date""")
+				.param("accounts", accountIds.subList(from, Math.min(accountIds.size(), from + MAX_IDS)))
+				.query((rs, i) -> assertion(rs))
+				.list()
+				.forEach(anchor -> byAccount.get(anchor.accountId()).add(anchor));
+		}
 		Map<Long, List<BalanceAssertion>> immutable = new LinkedHashMap<>();
 		byAccount.forEach((id, anchors) -> immutable.put(id, List.copyOf(anchors)));
 		return immutable;

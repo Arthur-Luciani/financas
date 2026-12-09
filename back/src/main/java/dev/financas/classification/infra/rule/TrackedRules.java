@@ -95,7 +95,9 @@ public class TrackedRules implements TrackedAggregate<Rule> {
 
 	/**
 	 * As contas de todas as regras que o desfazer vai restaurar, numa leitura: os trechos de regra entre os de
-	 * favorecido (juntar, separar) as conferem sem ler cada um as suas (#565, etapa 7).
+	 * favorecido (juntar, separar) as conferem sem ler cada um as suas (#565, etapa 7). Só vale dentro da transação do
+	 * desfazer ({@code UndoChangeSetUseCase.execute}): é a peça do ADR-0053 que guarda o que se leu aqui para o
+	 * {@link #restore}; sem transação, seria uma leitura a mais.
 	 */
 	@Override
 	public void prepare(List<Rule> states) {
