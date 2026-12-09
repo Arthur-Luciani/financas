@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,7 +18,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import dev.financas.classification.application.ClassificationAggregates;
-import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.payee.EditPayeesUseCase;
 import dev.financas.classification.application.payee.ListPayeesUseCase;
 import dev.financas.classification.application.payee.PayeeOptionsUseCase;
@@ -49,13 +49,10 @@ class PayeeController {
 
 	private final StandardizePayeeNamesUseCase standardize;
 
-	private final CompanyNames companyNames;
-
 	private final PayeeOptionsUseCase options;
 
 	PayeeController(ListPayeesUseCase listPayees, EditPayeesUseCase editPayees, GetHistoryUseCase history,
-			StandardizePayeeNamesUseCase standardize, CompanyNames companyNames, PayeeOptionsUseCase options) {
-		this.companyNames = companyNames;
+			StandardizePayeeNamesUseCase standardize, PayeeOptionsUseCase options) {
 		this.options = options;
 		this.listPayees = listPayees;
 		this.editPayees = editPayees;
@@ -98,8 +95,9 @@ class PayeeController {
 
 	record PayeeChange(PayeeView payee, @Nullable Long changeSetId) {
 
-		static PayeeChange of(Recorded<Payee> recorded, @Nullable Instant updatedAt, Map<String, String> companies) {
-			return new PayeeChange(PayeeView.of(recorded.value(), updatedAt, companies), recorded.changeSetId());
+		static PayeeChange of(EditPayeesUseCase.Shown shown) {
+			return new PayeeChange(PayeeView.of(shown.recorded().value(), shown.updatedAt(), shown.companies()),
+					shown.recorded().changeSetId());
 		}
 	}
 
@@ -117,9 +115,9 @@ class PayeeController {
 	record SeparateRequest(PayeeIdentifier.@Nullable Kind kind, @Nullable String value) {
 	}
 
-	private PayeeChange changed(Recorded<Payee> recorded) {
-		return PayeeChange.of(recorded, editPayees.updatedAt(recorded.value()),
-				companyNames.of(recorded.value()));
+	/** A edição e o que a tela mostra do favorecido numa transação só (ADR-0053). */
+	private PayeeChange changed(Supplier<Recorded<Payee>> edit) {
+		return PayeeChange.of(editPayees.shown(edit));
 	}
 
 	/**
@@ -206,28 +204,28 @@ class PayeeController {
 	@PostMapping
 	PayeeChange create(@RequestBody CreateRequest request) {
 		if (request.transactionId() != null) {
-			return changed(editPayees.createFor(request.transactionId()));
+			return changed(() -> editPayees.createFor(request.transactionId()));
 		}
 		if (request.name() == null) {
 			throw new IllegalArgumentException("Informe a transação ou o nome");
 		}
-		return changed(editPayees.createForName(request.name()));
+		return changed(() -> editPayees.createForName(request.name()));
 	}
 
 	@PutMapping("/{id}")
 	PayeeChange update(@PathVariable long id, @RequestBody UpdateRequest request) {
-		return changed(editPayees.update(id, request.nickname()));
+		return changed(() -> editPayees.update(id, request.nickname()));
 	}
 
 	@PostMapping("/{id}/merge")
 	PayeeChange merge(@PathVariable long id, @RequestBody MergeRequest request) {
 		if (request.otherId() != null) {
-			return changed(editPayees.merge(id, request.otherId()));
+			return changed(() -> editPayees.merge(id, request.otherId()));
 		}
 		if (request.name() == null) {
 			throw new IllegalArgumentException("Informe o favorecido ou o nome a juntar");
 		}
-		return changed(editPayees.addName(id, request.name()));
+		return changed(() -> editPayees.addName(id, request.name()));
 	}
 
 	@PostMapping("/{id}/separate")
@@ -235,7 +233,7 @@ class PayeeController {
 		if (request.kind() == null || request.value() == null) {
 			throw new IllegalArgumentException("Informe o identificador a separar");
 		}
-		return changed(editPayees.separate(id, new PayeeIdentifier(request.kind(), request.value())));
+		return changed(() -> editPayees.separate(id, new PayeeIdentifier(request.kind(), request.value())));
 	}
 
 	@GetMapping("/{id}/history")

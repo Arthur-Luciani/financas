@@ -41,6 +41,15 @@ public interface TrackedAggregate<T> {
 	void restore(List<T> states, List<Long> removedIds);
 
 	/**
+	 * Lê de uma vez o que o {@link #restore} vai conferir destes estados, antes de os trechos do desfazer restaurarem
+	 * cada um a sua parte: o que a transação do banco já leu não se relê (ADR-0053). O padrão não lê nada.
+	 *
+	 * @param states todos os estados deste tipo que o desfazer vai restaurar, em qualquer trecho
+	 */
+	default void prepare(List<T> states) {
+	}
+
+	/**
 	 * O estado com o que não é decisão (os fatos, que só a fonte muda, ADR-0014) como em
 	 * {@code reference}, ou como está agora se ela não o tem. O desfazer compara e restaura por aqui:
 	 * leva de volta as decisões e deixa as revisões da fonte. O padrão é o próprio estado (tudo é

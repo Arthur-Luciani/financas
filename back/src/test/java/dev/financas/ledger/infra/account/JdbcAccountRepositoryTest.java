@@ -174,4 +174,33 @@ class JdbcAccountRepositoryTest {
 			.filteredOn(sql -> sql.contains("system_code IN"))
 			.hasSize(4);
 	}
+
+	@Test
+	void anAccountReadByIdIsNotReadAgainInTheTransactionUntilAnAccountIsSaved() {
+		DataSource observed = TestDatabase.observedDataSourceIn(dir.resolve("pelo-id"));
+		JdbcAccountRepository inTransaction = new JdbcAccountRepository(JdbcClient.create(observed),
+				TestDatabase.JSON, new SpringTransactionReads());
+		TransactionTemplate transaction = new TransactionTemplate(new DataSourceTransactionManager(observed));
+		Account market = inTransaction.save(Account.category("Mercado", AccountClass.EXPENSE, 1));
+		Account fuel = inTransaction.save(Account.category("Combustível", AccountClass.EXPENSE, 0));
+
+		transaction.executeWithoutResult(status -> {
+			assertThat(inTransaction.findById(market.id())).contains(market);
+			WorkUnit unit = WorkUnit.open("contas pelo id");
+			try {
+				assertThat(inTransaction.findById(market.id())).contains(market);
+				assertThat(inTransaction.findByIds(List.of(market.id(), fuel.id()))).containsExactly(fuel, market);
+				assertThat(inTransaction.findByIds(List.of(fuel.id(), market.id()))).containsExactly(fuel, market);
+			}
+			finally {
+				unit.close();
+			}
+			assertThat(unit.executions()).as("só a conta ainda não lida vai ao banco").hasSize(1);
+
+			inTransaction.save(market.rename("Supermercado"));
+			assertThat(inTransaction.findById(market.id()).orElseThrow().name()).isEqualTo("Supermercado");
+			inTransaction.delete(fuel.id());
+			assertThat(inTransaction.findById(fuel.id())).isEmpty();
+		});
+	}
 }

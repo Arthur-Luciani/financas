@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
@@ -21,15 +22,36 @@ import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.infra.Chunks;
 import dev.financas.classification.infra.StampColumns;
+import dev.financas.history.application.TransactionReads;
 
-/** Os favorecidos com {@link JdbcClient}; os identificadores numa tabela própria, trocados a cada gravação. */
+/**
+ * Os favorecidos com {@link JdbcClient}; os identificadores numa tabela própria, trocados a cada gravação.
+ *
+ * <p>
+ * Os favorecidos pelo id passam pelo {@link TransactionReads} (ADR-0053): na mesma transação do banco, o caso de uso,
+ * o "antes" do histórico e o classificador do fechamento não releem o mesmo favorecido. Só este repositório grava
+ * {@code payee} e {@code payee_identifier} (a tabela dos identificadores cai em cascata com o favorecido, aqui mesmo), e
+ * toda gravação esquece o tipo.
+ */
 @Repository
 public class JdbcPayeeRepository implements PayeeRepository {
 
+	/** O tipo dos favorecidos pelo id no {@link TransactionReads}. */
+	private static final String KIND = "payee";
+
 	private final JdbcClient jdbc;
 
+	private final TransactionReads reads;
+
+	/** Sem transação do Spring (os testes de repositório): toda leitura vai ao banco. */
 	public JdbcPayeeRepository(JdbcClient jdbc) {
+		this(jdbc, TransactionReads.NONE);
+	}
+
+	@Autowired
+	public JdbcPayeeRepository(JdbcClient jdbc, TransactionReads reads) {
 		this.jdbc = jdbc;
+		this.reads = reads;
 	}
 
 	@Override
@@ -50,37 +72,59 @@ public class JdbcPayeeRepository implements PayeeRepository {
 
 	@Override
 	public Optional<Payee> findById(long id) {
-		return load("p.id = :id", Map.of("id", id)).stream().findFirst();
+		return Optional.ofNullable(byIds(List.of(id)).get(id));
+	}
+
+	/** O dono de um identificador, no {@link TransactionReads} (o mesmo tipo dos favorecidos pelo id). */
+	private record OwnerOf(PayeeIdentifier identifier) {
 	}
 
 	@Override
 	public List<Payee> findOwners(Collection<PayeeIdentifier> identifiers) {
 		Map<Long, Payee> found = new TreeMap<>();
-		for (List<PayeeIdentifier> chunk : Chunks.of(identifiers, Chunks.SIZE / 2)) {
+		reads.readAll(KIND, identifiers.stream().map(OwnerOf::new).toList(), this::owners)
+			.values()
+			.forEach(payee -> found.put(payee.id(), payee));
+		return List.copyOf(found.values());
+	}
+
+	/** Os donos dos identificadores, numa consulta por pedaço; o identificador sem dono não volta. */
+	private Map<OwnerOf, Payee> owners(List<OwnerOf> keys) {
+		Map<OwnerOf, Payee> owners = new HashMap<>();
+		for (List<OwnerOf> chunk : Chunks.of(keys, Chunks.SIZE / 2)) {
 			StringBuilder values = new StringBuilder();
 			Map<String, Object> params = new HashMap<>();
 			for (int i = 0; i < chunk.size(); i++) {
 				values.append(i == 0 ? "" : ", ").append("(:k").append(i).append(", :v").append(i).append(')');
-				params.put("k" + i, chunk.get(i).kind().name());
-				params.put("v" + i, chunk.get(i).value());
+				params.put("k" + i, chunk.get(i).identifier().kind().name());
+				params.put("v" + i, chunk.get(i).identifier().value());
 			}
 			load("p.id IN (SELECT o.payee_id FROM payee_identifier o WHERE (o.kind, o.value) IN (VALUES " + values
-					+ "))", params).forEach(payee -> found.put(payee.id(), payee));
+					+ "))", params)
+				.forEach(payee -> payee.identifiers().forEach(identifier -> owners.put(new OwnerOf(identifier), payee)));
 		}
-		return List.copyOf(found.values());
+		return owners;
 	}
 
 	@Override
 	public List<Payee> findByIds(Collection<Long> ids) {
-		Map<Long, Payee> found = new TreeMap<>();
-		for (List<Long> chunk : Chunks.of(ids)) {
-			load("p.id IN (:ids)", Map.of("ids", chunk)).forEach(payee -> found.put(payee.id(), payee));
-		}
-		return List.copyOf(found.values());
+		return List.copyOf(new TreeMap<>(byIds(ids)).values());
+	}
+
+	/** Os favorecidos pelo id, os que a transação do banco ainda não leu numa consulta por pedaço. */
+	private Map<Long, Payee> byIds(Collection<Long> ids) {
+		return reads.readAll(KIND, ids, missing -> {
+			Map<Long, Payee> found = new HashMap<>();
+			for (List<Long> chunk : Chunks.of(missing)) {
+				load("p.id IN (:ids)", Map.of("ids", chunk)).forEach(payee -> found.put(payee.id(), payee));
+			}
+			return found;
+		});
 	}
 
 	@Override
 	public Payee save(Payee payee) {
+		reads.wrote(KIND);
 		long id;
 		// com id, o UPDATE primeiro: sem uma leitura para saber se o favorecido existe (#565)
 		if (payee.id() != null && jdbc.sql("""
@@ -118,6 +162,7 @@ public class JdbcPayeeRepository implements PayeeRepository {
 
 	@Override
 	public void delete(long id) {
+		reads.wrote(KIND);
 		jdbc.sql("DELETE FROM payee WHERE id = :id").param("id", id).update();
 	}
 
@@ -127,6 +172,7 @@ public class JdbcPayeeRepository implements PayeeRepository {
 	 * logo depois no mesmo desfazer (o conflito pelo estado já garantiu que a alteração inteira volta).
 	 */
 	void releaseIdentifiersFor(Payee payee) {
+		reads.wrote(KIND);
 		for (PayeeIdentifier identifier : payee.identifiers()) {
 			jdbc.sql("DELETE FROM payee_identifier WHERE kind = :kind AND value = :value AND payee_id <> :payee")
 				.param("kind", identifier.kind().name())

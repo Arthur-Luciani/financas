@@ -129,8 +129,9 @@ qualquer outro nome; o agregado calculado no banco (`GROUP BY`) e o que não é 
 exceções é vazia (nenhuma leitura completa é legítima, #558). A chamada de dentro do próprio port ou das classes que o
 implementam não conta. E o de **comando repetido**, sobre o observador JDBC que o `FlowTest`
 liga (`SensorsConfig`): cada requisição HTTP e cada execução nos executores dos eventos é uma unidade de trabalho, e a
-mesma leitura (`SELECT` ou `WITH`, pelo SQL normalizado) mais de uma vez na unidade é achado, releitura (os mesmos
-parâmetros) ou N+1 (outros parâmetros). E o do **plano**, sobre o mesmo observador: cada comando que lê uma tabela
+mesma leitura (`SELECT` ou `WITH`, pelo SQL normalizado) mais de uma vez na unidade, entre duas gravações da tabela
+dela, é achado: releitura (os mesmos parâmetros, venha de onde vier) ou N+1 (outros parâmetros, saindo do mesmo ponto do
+código do Cofre, a mesma pilha, como num laço; ADR-0052, emendas da #565). E o do **plano**, sobre o mesmo observador: cada comando que lê uma tabela
 (`SELECT`, `WITH`, `UPDATE`, `DELETE`, `INSERT … SELECT`) ganha o `EXPLAIN QUERY PLAN` na conexão de verdade, uma vez
 por SQL normalizado na execução, e a linha `SCAN <tabela>` numa tabela que cresce com o histórico é achado (a leitura
 sem filtro ou o filtro sem índice; o apelido do SQL volta à tabela). As tabelas estão classificadas em

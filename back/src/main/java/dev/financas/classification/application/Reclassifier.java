@@ -111,10 +111,10 @@ public class Reclassifier {
 		}
 		List<Rule> candidates = new ArrayList<>(candidateRules.findCandidates(Candidates.subjects(txs), found.keySet()));
 		Set<Long> ruleIds = candidates.stream().map(Rule::id).collect(Collectors.toSet());
-		for (long id : also.ruleIds()) {
-			if (!ruleIds.contains(id)) {
-				rules.findById(id).ifPresent(candidates::add);
-			}
+		Set<Long> missing = new LinkedHashSet<>(also.ruleIds());
+		missing.removeAll(ruleIds);
+		if (!missing.isEmpty()) {
+			candidates.addAll(rules.findByIds(missing));
 		}
 		Map<Long, Account> chosen = new LinkedHashMap<>();
 		accounts.findSystemAccounts(EnumSet.allOf(SystemAccount.class)).forEach(account -> chosen.put(account.id(), account));

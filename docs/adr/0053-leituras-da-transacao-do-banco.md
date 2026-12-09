@@ -64,6 +64,13 @@ cada uma com o teste de que a leitura não se repete.
 O sensor de comando repetido segue a mesma regra desde a etapa 6 da #565 (emenda ao ADR-0052, item 1): a leitura
 depois de uma gravação da tabela dela não repete a de antes.
 
+**Nota (#565, etapa 7):** a peça evita reler a **mesma chave**; chaves diferentes do mesmo tipo lidas por camadas
+diferentes da requisição (o caso de uso e o classificador) continuam sendo leituras separadas, e o sensor não as conta
+como N+1 (emenda ao ADR-0052, item 1: o N+1 é por ponto do código). O laço que lê uma chave por volta se corrige no
+código: junta as chaves antes (as contas das regras de quem junta favorecidos, as das partes de uma divisão) ou lê de
+uma vez o que os trechos seguintes vão conferir (`TrackedAggregate.prepare`, no desfazer). E o que a tela mostra depois
+de uma edição se lê na mesma transação dela, para a peça valer (`EditPayeesUseCase.shown`).
+
 ## Alternativas consideradas
 
 - **Passar o que foi lido adiante à mão, caso de uso por caso de uso** (opção B da parada): muda dezenas de

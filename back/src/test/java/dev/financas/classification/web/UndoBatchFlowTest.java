@@ -107,6 +107,26 @@ class UndoBatchFlowTest extends ClassificationFlowTest {
 		assertThat(counterAccount(transaction(first))).isEqualTo(food);
 	}
 
+	@Test
+	void redoingACadastroChecksTheAccountsOfAllItsRulesInOneRead() {
+		// contas, depois favorecido e regra alternados: refazer restaura as contas e então um trecho de regras entre
+		// cada favorecido, e cada trecho conferia as contas das suas regras numa leitura (#565, etapa 7)
+		long changeSetId = inOneChangeSet(ChangeCause.ACCOUNTS, () -> {
+			long market = accounts.execute(command("Feira livre", null)).value().id();
+			long sweets = accounts.execute(command("Confeitaria", null)).value().id();
+			long fruit = accounts.execute(command("Frutas", null)).value().id();
+			payees.alwaysTo(payees.createForName("Barraca do Tio").value(), Optional.empty(), market);
+			payees.alwaysTo(payees.createForName("Doces da Bia").value(), Optional.empty(), sweets);
+			payees.alwaysTo(payees.createForName("Pomar do Rio").value(), Optional.empty(), fruit);
+		});
+		long undone = undoing(changeSetId);
+
+		List<Finding> redo = findingsOfUndoing(undone);
+
+		assertThat(redo).extracting(Finding::what).noneMatch(what -> what.contains("FROM account WHERE id IN"));
+		assertThat(categoryNames()).contains("Feira livre", "Confeitaria", "Frutas");
+	}
+
 	/** Roda o trabalho numa alteração só e devolve o id dela. */
 	private long inOneChangeSet(ChangeCause cause, Runnable work) {
 		tx.executeWithoutResult(status -> recorder.within(cause, work));
@@ -116,6 +136,18 @@ class UndoBatchFlowTest extends ClassificationFlowTest {
 	/** Desfaz a alteração numa unidade de trabalho, confere que nada se lê um por um e devolve a do desfazer. */
 	private long undoing(long changeSetId) {
 		return undoing(changeSetId, List.of());
+	}
+
+	/** Os achados de comando repetido de desfazer a alteração numa unidade de trabalho. */
+	private List<Finding> findingsOfUndoing(long changeSetId) {
+		WorkUnit unit = WorkUnit.open("desfazer");
+		try {
+			assertThat(undo.execute(changeSetId)).isNotNull();
+		}
+		finally {
+			unit.close();
+		}
+		return RepeatedStatementSensor.findings(unit);
 	}
 
 	/** Idem, sem olhar as leituras de {@code ignored}. */

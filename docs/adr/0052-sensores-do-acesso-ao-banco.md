@@ -9,7 +9,8 @@ Aceito (2026-11-13). Origem: [#556](https://github.com/Arthur-Luciani/financas/i
 modo aviso; a [#558](https://github.com/Arthur-Luciani/financas/issues/558) corrige o que eles apontam e os passa a
 reprovar o CI. Item 3 emendado em 2026-11-14, no discovery da #558: a chave passa a ser **por sensor**, a lista de
 exceções fica vazia e a leitura completa vira "lista sem limite" (item 6); o comando repetido nas gravações ficou para a
-[#565](https://github.com/Arthur-Luciani/financas/issues/565).
+[#565](https://github.com/Arthur-Luciani/financas/issues/565). Item 1 emendado na #565 (etapas 6 e 7): a gravação
+recomeça a contagem, e o N+1 é por ponto do código.
 
 ## Contexto
 O código lê tabelas inteiras para usar uma parte (`findAll()` seguido de filtro em memória ou de `anyMatch`), repete a
@@ -67,6 +68,16 @@ sensor: o "depois" do histórico, relido do banco depois da gravação (ADR-0016
 lista de exceções. O sensor lê as tabelas pelo texto do SQL: a tabela apagada em cascata (`ON DELETE CASCADE`) e a que
 vem depois de vírgula no `FROM` não recomeçam a contagem, e um achado assim é falso; hoje nenhuma leitura das rotas cai
 nisso.
+
+**Emenda (#565, etapa 7):** entre duas gravações, a **releitura** (o mesmo SQL com os mesmos parâmetros) conta venha de
+onde vier, e o **N+1** (o mesmo SQL com parâmetros diferentes) só conta entre execuções que saem do **mesmo ponto do
+código** do Cofre: a mesma pilha de chamadas, quadro a quadro (classe, método e linha), como as voltas de um laço. O
+caso de uso, o "antes" do histórico e o classificador lendo cada um a sua chave do mesmo tipo (a conta da tela e a da
+regra, a de origem e a de destino) não é o problema que o N+1 descreve, e zerá-lo pediria que cada requisição soubesse
+de antemão tudo o que vai ler de cada tipo. O laço, que é o N+1 de verdade, continua sendo achado; a releitura da mesma
+chave também, e a peça do [ADR-0053](0053-leituras-da-transacao-do-banco.md) a resolve. Continua sem lista de exceções.
+O preço: o laço que lê a mesma coisa por caminhos diferentes a cada volta (um `if` com a leitura nos dois ramos, a
+recursão numa árvore) só aparece quando um dos caminhos se repete; com uma volta por caminho, passa.
 
 ### 2. O observador JDBC é nosso, no suporte de teste
 Um proxy do JDK sobre o `DataSource`, a `Connection`, o `Statement`/`PreparedStatement` e o `ResultSet`, ligado só no

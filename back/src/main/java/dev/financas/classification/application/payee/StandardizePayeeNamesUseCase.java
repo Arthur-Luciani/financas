@@ -39,20 +39,17 @@ public class StandardizePayeeNamesUseCase {
 
 	private final Reclassifier reclassifier;
 
-	private final EditPayeesUseCase editPayees;
-
 	private final ChangeRecorder recorder;
 
 	private final CompanyNames companyNames;
 
 	public StandardizePayeeNamesUseCase(PayeeRepository payees, TallyRepository tallies,
-			Reclassifier reclassifier, EditPayeesUseCase editPayees, ChangeRecorder recorder,
+			Reclassifier reclassifier, ChangeRecorder recorder,
 			CompanyNames companyNames) {
 		this.companyNames = companyNames;
 		this.payees = payees;
 		this.tallies = tallies;
 		this.reclassifier = reclassifier;
-		this.editPayees = editPayees;
 		this.recorder = recorder;
 	}
 
@@ -82,7 +79,9 @@ public class StandardizePayeeNamesUseCase {
 			recorder.describe("Padronizar nomes: " + candidates.size()
 					+ (candidates.size() == 1 ? " favorecido" : " favorecidos"));
 			for (Candidate c : candidates) {
-				editPayees.save(c.payee().withNickname(c.to()));
+				// só o apelido muda: os identificadores, e com eles as transações e as regras do favorecido, ficam, e
+				// não há o que conferir (a conferência relia o agrupamento das contrapartes a cada um, #565 etapa 7)
+				payees.save(c.payee().withNickname(c.to()));
 			}
 			return candidates.size();
 		});
@@ -107,6 +106,8 @@ public class StandardizePayeeNamesUseCase {
 				break;
 			}
 			after = batch.getLast().id();
+			// o lote incompleto é o último: nada de uma leitura a mais só para vê-la vazia (#565, etapa 7)
+			boolean last = batch.size() < BATCH;
 			Map<String, String> companies = companyNames.byCnpj(Candidates.cnpjs(batch, List.of()));
 			for (Payee payee : batch) {
 				if (payee.nickname() != null) {
@@ -123,6 +124,9 @@ public class StandardizePayeeNamesUseCase {
 				if (to != null) {
 					result.add(new Candidate(payee, from, to));
 				}
+			}
+			if (last) {
+				break;
 			}
 		}
 		return result;

@@ -81,13 +81,19 @@ public class UndoChangeSetUseCase {
 		recorder.within(ChangeCause.UNDO, () -> {
 			recorder.undoing(changeSetId);
 			recorder.describe(changeSet.undoSummary());
+			Map<String, List<Object>> statesByType = statesByType(steps);
 			Set<String> restored = new HashSet<>();
 			for (List<UndoStep> run : runsOfTheSameType(steps)) {
 				String type = run.getFirst().key().type();
+				boolean first = restored.add(type);
+				if (first) {
+					// antes do primeiro trecho do tipo, depois dos trechos de outros tipos que vieram antes (uma conta
+					// restaurada esquece as contas lidas): o que os trechos dele vão conferir, numa leitura (#565)
+					tracked.get(type).prepare(statesByType.getOrDefault(type, List.of()));
+				}
 				// um tipo já restaurado pode ter movido fatos entre os do mesmo tipo (juntar e separar): então os de
 				// agora deste trecho são relidos; os outros tipos não mexem neles
-				Map<AggregateKey, Object> before = restored.add(type) ? now
-						: current(run.stream().map(UndoStep::key).toList());
+				Map<AggregateKey, Object> before = first ? now : current(run.stream().map(UndoStep::key).toList());
 				restore(run, before);
 			}
 			// na ordem dos passos, como antes: é a ordem em que o desfazer fica no histórico
@@ -188,6 +194,17 @@ public class UndoChangeSetUseCase {
 			}
 		});
 		return same;
+	}
+
+	/** Os estados que voltam de cada tipo, em todos os trechos dele: o que o {@link TrackedAggregate#prepare} lê. */
+	private static Map<String, List<Object>> statesByType(List<UndoStep> steps) {
+		Map<String, List<Object>> statesByType = new LinkedHashMap<>();
+		for (UndoStep step : steps) {
+			if (!step.removes()) {
+				statesByType.computeIfAbsent(step.key().type(), type -> new ArrayList<>()).add(step.state());
+			}
+		}
+		return statesByType;
 	}
 
 	/** Restaura o trecho com os fatos de agora ({@code now}, que tem o estado atual de cada agregado do trecho). */

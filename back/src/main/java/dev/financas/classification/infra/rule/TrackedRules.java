@@ -64,17 +64,12 @@ public class TrackedRules implements TrackedAggregate<Rule> {
 	public void restore(List<Rule> states, List<Long> removedIds) {
 		removedIds.forEach(rules::delete);
 		Set<Long> payeeIds = new HashSet<>();
-		Set<Long> accountIds = new HashSet<>();
 		for (Rule state : states) {
 			if (state.when().payeeId() != null) {
 				payeeIds.add(state.when().payeeId());
 			}
-			for (Long accountId : new Long[] { state.when().accountId(), state.then().counterAccountId() }) {
-				if (accountId != null) {
-					accountIds.add(accountId);
-				}
-			}
 		}
+		Set<Long> accountIds = accountIdsOf(states);
 		Set<Long> existingPayees = new HashSet<>();
 		if (!payeeIds.isEmpty()) {
 			payees.findByIds(payeeIds).forEach(payee -> existingPayees.add(payee.id()));
@@ -96,6 +91,32 @@ public class TrackedRules implements TrackedAggregate<Rule> {
 			}
 			rules.save(state);
 		}
+	}
+
+	/**
+	 * As contas de todas as regras que o desfazer vai restaurar, numa leitura: os trechos de regra entre os de
+	 * favorecido (juntar, separar) as conferem sem ler cada um as suas (#565, etapa 7). Só vale dentro da transação do
+	 * desfazer ({@code UndoChangeSetUseCase.execute}): é a peça do ADR-0053 que guarda o que se leu aqui para o
+	 * {@link #restore}; sem transação, seria uma leitura a mais.
+	 */
+	@Override
+	public void prepare(List<Rule> states) {
+		Set<Long> accountIds = accountIdsOf(states);
+		if (!accountIds.isEmpty()) {
+			accounts.findByIds(accountIds);
+		}
+	}
+
+	private static Set<Long> accountIdsOf(List<Rule> states) {
+		Set<Long> accountIds = new HashSet<>();
+		for (Rule state : states) {
+			for (Long accountId : new Long[] { state.when().accountId(), state.then().counterAccountId() }) {
+				if (accountId != null) {
+					accountIds.add(accountId);
+				}
+			}
+		}
+		return accountIds;
 	}
 
 	@Override

@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -204,7 +205,7 @@ public class JdbcAccountRepository implements AccountRepository {
 
 	@Override
 	public Optional<Account> findById(long id) {
-		return jdbc.sql(SELECT + " WHERE id = :id").param("id", id).query((rs, i) -> map(rs)).optional();
+		return Optional.ofNullable(byIds(List.of(new ById(id))).get(new ById(id)));
 	}
 
 	@Override
@@ -339,15 +340,32 @@ public class JdbcAccountRepository implements AccountRepository {
 
 	@Override
 	public List<Account> findByIds(Collection<Long> ids) {
-		List<Long> all = List.copyOf(ids);
-		List<Account> found = new ArrayList<>();
-		for (int from = 0; from < all.size(); from += MAX_IDS) {
-			found.addAll(jdbc.sql(SELECT + " WHERE id IN (:ids) ORDER BY position, id")
-				.param("ids", all.subList(from, Math.min(all.size(), from + MAX_IDS)))
-				.query((rs, i) -> map(rs))
-				.list());
-		}
+		List<Account> found = new ArrayList<>(byIds(ids.stream().map(ById::new).toList()).values());
+		found.sort(Comparator.comparingInt(Account::position).thenComparing(Account::id));
 		return found;
+	}
+
+	/** Uma conta pelo id, no {@link TransactionReads}. */
+	private record ById(long id) {
+	}
+
+	/**
+	 * As contas pelo id, as que a transação do banco ainda não leu numa consulta por pedaço (ADR-0053): o caso de uso,
+	 * o "antes" do histórico, o classificador e a abertura não releem a mesma conta.
+	 */
+	private Map<ById, Account> byIds(Collection<ById> ids) {
+		return reads.readAll(KIND, ids, keys -> {
+			List<Long> all = keys.stream().map(ById::id).toList();
+			Map<ById, Account> found = new HashMap<>();
+			for (int from = 0; from < all.size(); from += MAX_IDS) {
+				jdbc.sql(SELECT + " WHERE id IN (:ids)")
+					.param("ids", all.subList(from, Math.min(all.size(), from + MAX_IDS)))
+					.query((rs, i) -> map(rs))
+					.list()
+					.forEach(account -> found.put(new ById(account.id()), account));
+			}
+			return found;
+		});
 	}
 
 	@Override
