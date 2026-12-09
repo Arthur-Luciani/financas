@@ -823,6 +823,14 @@ Nada aqui lê mais: as leituras só caem.
 - As prévias (`POST /api/rules/preview`, `POST /api/transactions/{id}/correction/preview`) relendo as contas de sistema
   fora de transação → etapa 8 deste plano (leituras, como o Handoff da etapa 5 mandou).
 - `POST /api/orders/{transactionId}/search`, os eventos e as rotas de leitura → etapa 8 deste plano.
+- `AnchorsUseCase` e `OpeningBalances` ("a abertura refeita uma vez por requisição", no "Onde mexe") → descartada (sem
+  mudança nos dois): as âncoras lidas por conta pela peça (`JdbcBalanceAssertionRepository`) bastaram, e o `resumo.md`
+  não tem achado de `balance_assertion` nem das rotas `/anchors`, `/close`, `/move` e `PATCH /api/accounts/{id}`; o que
+  sobra de âncora está nas rotas de leitura (`GET /api/month`, `/overview`, `/net-worth`) → etapa 8.
+
+**Verificado:** `cd back && mvn -B install -Dskip.installnodenpm -Dskip.npm` verde (1555 testes), `node tools/verificar.mjs`
+("nada a apontar") e `node --test tools/*.test.mjs` (478 passam). O "Padronizar nomes" segue com os testes de
+`PayeesFlowTest` verdes (a prévia e o resultado não mudam).
 
 **Code review** (`/code-review` sobre `origin/entrega/565-comando-repetido...HEAD`): o N+1 por ramos diferentes a cada
 volta, que o sensor novo não vê → resolvida aqui (anotado no ADR-0052, o preço da regra decidida na parada); o
