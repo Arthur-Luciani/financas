@@ -17,7 +17,8 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
-import org.springframework.modulith.events.IncompleteEventPublications;
+import org.springframework.modulith.events.FailedEventPublications;
+import org.springframework.modulith.events.ResubmissionOptions;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
 
@@ -64,15 +65,18 @@ class EventRetry {
 	private Instant pendingAt;
 
 	/**
-	 * O Modulith 2.2 marcou o {@link IncompleteEventPublications} para remoção; o substituto só reenvia as
-	 * publicações em {@code FAILED}, não as que nunca chegaram a ser tratadas, e a troca é a #590.
+	 * O {@link FailedEventPublications} só reenvia o que está em {@code FAILED}, e só depois de ler o lote: o filtro
+	 * entra depois do limite. Por isso o lote e o "em voo" não limitam nada aqui (quem decide o que sai é o
+	 * {@code resubmitter}, por id), e a publicação que não está em {@code FAILED} é marcada antes ({@link #start()}).
 	 */
-	@SuppressWarnings("removal")
 	@Autowired
-	EventRetry(SqliteEventPublicationRepository repository, ObjectProvider<IncompleteEventPublications> publications,
+	EventRetry(SqliteEventPublicationRepository repository, ObjectProvider<FailedEventPublications> publications,
 			TaskScheduler taskScheduler, Clock clock) {
-		this(repository, ids -> publications.getObject().resubmitIncompletePublications(p -> ids.contains(p.getIdentifier())),
-				taskScheduler, clock);
+		this(repository, ids -> publications.getObject()
+			.resubmit(ResubmissionOptions.defaults()
+				.withMaxInFlight(Integer.MAX_VALUE)
+				.withBatchSize(Integer.MAX_VALUE)
+				.withFilter(p -> ids.contains(p.getIdentifier()))), taskScheduler, clock);
 	}
 
 	/** Para os testes: o reenvio, o agendador e o relógio de fora. */
@@ -124,6 +128,8 @@ class EventRetry {
 	@EventListener(ApplicationReadyEvent.class)
 	synchronized void start() {
 		Instant now = clock.instant();
+		// O que o Cofre largou no meio (PUBLISHED, PROCESSING ou RESUBMITTED) vira FAILED: só o FAILED é reenviável.
+		repository.markStaleFailed();
 		Set<UUID> untouched = new java.util.LinkedHashSet<>();
 		for (RetryState state : repository.incomplete()) {
 			if (state.sourceFailures() == 0 && state.itemFailures() == 0) {

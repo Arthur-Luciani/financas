@@ -225,6 +225,22 @@ class EventRetryTest {
 	}
 
 	@Test
+	void onStartupWhatTheCrashLeftOutsideFailedBecomesFailedSoTheRegistryCanResubmitIt() {
+		UUID published = publish("a");
+		UUID resubmittedBeforeTheCrash = publish("b");
+		failItem(resubmittedBeforeTheCrash);
+		repository.markResubmitted(resubmittedBeforeTheCrash, clock.instant());
+
+		retry.start();
+
+		assertThat(jdbc.sql("SELECT status FROM event_publication WHERE id = :id").param("id", published.toString())
+			.query(String.class).single()).isEqualTo("FAILED");
+		assertThat(jdbc.sql("SELECT status FROM event_publication WHERE id = :id")
+			.param("id", resubmittedBeforeTheCrash.toString()).query(String.class).single()).isEqualTo("FAILED");
+		assertThat(resubmitted).containsExactly(Set.of(published));
+	}
+
+	@Test
 	void retryNowResendsTheParkedFromZeroAndTheOnesWaitingForTheSourceKeepingTheirCount() {
 		UUID parked = publish("parada");
 		for (int i = 0; i < 5; i++) {
