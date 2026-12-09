@@ -1,15 +1,37 @@
 {
   "versao": 1,
   "issue": 565,
-  "estado": "executando",
+  "estado": "parada",
   "etapa": 9,
-  "desde": "2026-12-09T01:35:44.361Z",
+  "desde": "2026-12-09T01:43:46.877Z",
   "tentativas": 0,
   "entrega": "entrega/565-comando-repetido",
   "pr": null,
   "painel": 7503024032,
   "sessao": "https://claude.ai/code/cse_015EoPZsvu68ahKXYnaqwriw",
-  "pergunta": null,
+  "pergunta": {
+    "branch": "test/565-sensor-repetido-em-falha",
+    "feito": "Na branch: SensorMode.REPEATED em FAIL; os orçamentos do ScaleFlowTest baixados ao valor medido; a correção (24 comandos) e o desfazer dela (25) no fluxo de escala, iguais com pouco e com muito histórico; o ADR-0052, o desenvolvimento.md e o ci.yml atualizados; o motivo da parada no plano. mvn install do back verde (1561 testes) e resumo.md sem nenhum achado. Falta: o POST /api/rules, o Handoff, o mvn clean install completo, o tempo dos *FlowTest, o /code-review e o PR.",
+    "opcoes": [
+      {
+        "letra": "A",
+        "recomendada": true,
+        "texto": "Deixar o POST /api/rules fora do ScaleFlowTest (como a sincronização), protegido pelo sensor de comando repetido em FAIL; anotar o motivo no ScaleFlowTest e no plano."
+      },
+      {
+        "letra": "B",
+        "recomendada": false,
+        "texto": "Fazer o orçamento e o crescimento de comandos do ScaleSensor contarem só as leituras, e pôr o POST /api/rules em ROWS_MAY_GROW (a regra passa pelo histórico inteiro do favorecido)."
+      },
+      {
+        "letra": "C",
+        "recomendada": false,
+        "texto": "Medir o POST /api/rules com uma regra que não casa com nenhuma transação (comandos e linhas constantes)."
+      }
+    ],
+    "porque": "O Decidido da etapa 9 pede o POST /api/rules no fluxo de escala com orçamento fixo e as linhas iguais com muito histórico. Medido com a regra do favorecido do painel: 33 comandos com pouco histórico e 88 com muito, 49 linhas contra 346. As leituras são as mesmas nas duas medidas (24 comandos). O que cresce é a gravação da regra em cada transação do favorecido (5 comandos por transação: 2 transações com pouco histórico, 13 com muito). O ScaleSensor conta as gravações como comandos, e o plano deixa a gravação em laço fora do ADR-0052. Recomendo A: é a mesma regra que o Decidido já aplica à sincronização, não mexe no sensor e não cria exceção. B muda o que o orçamento mede em todas as rotas. C mede uma regra artificial, que não representa o uso.",
+    "texto": "O POST /api/rules cresce com o histórico só nas gravações (a regra nova vale para todas as transações do favorecido): deixo ele fora do ScaleFlowTest, como o Decidido já faz com a sincronização, protegido pelo sensor de comando repetido em falha?"
+  },
   "resposta": null,
   "anterior": null,
   "artefatos": [],
@@ -377,6 +399,13 @@
       "de": "disparada",
       "para": "executando",
       "evento": "comecei",
+      "nota": "etapa 9"
+    },
+    {
+      "em": "2026-12-09T01:43:46.877Z",
+      "de": "executando",
+      "para": "parada",
+      "evento": "parei",
       "nota": "etapa 9"
     }
   ]
