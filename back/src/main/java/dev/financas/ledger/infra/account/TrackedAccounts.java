@@ -1,7 +1,9 @@
 package dev.financas.ledger.infra.account;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -22,8 +24,8 @@ import dev.financas.ledger.infra.transaction.JdbcTransactionRepository;
 
 /**
  * A conta no histórico. O desfazer passa pelas regras do plano de contas: o nome que volta não pode
- * ter sido tomado por outra conta, e a conta criada só sai se não tem lançamentos, âncoras nem
- * subcontas.
+ * ter sido tomado por outra conta que fica (a criada na mesma alteração, que sai junto, não conta), e a
+ * conta criada só sai se não tem lançamentos, âncoras nem subcontas.
  */
 @Component
 public class TrackedAccounts implements TrackedAggregate<Account> {
@@ -56,9 +58,16 @@ public class TrackedAccounts implements TrackedAggregate<Account> {
 
 	@Override
 	public void restore(List<Account> states, List<Long> removedIds) {
+		// As contas que saem não disputam nome: quem volta pode tomar o de uma criada na mesma alteração.
+		// A conferência é contra o plano como ficará (estados aplicados, apagadas fora).
+		ChartOfAccounts plan = new ChartOfAccounts(accounts.findAll());
 		for (Account state : states) {
-			new ChartOfAccounts(accounts.findAll()).ensureNameAvailable(state.name(), state.id());
-			accounts.save(state);
+			plan = plan.with(state);
+		}
+		List<Account> remaining = plan.accounts().stream().filter(a -> !removedIds.contains(a.id())).toList();
+		ChartOfAccounts finalPlan = new ChartOfAccounts(remaining);
+		for (Account state : states) {
+			finalPlan.ensureNameAvailable(state.name(), state.id());
 		}
 		for (long id : removedIds) {
 			Account account = accounts.findById(id).orElseThrow();
@@ -69,11 +78,45 @@ public class TrackedAccounts implements TrackedAggregate<Account> {
 				throw new IllegalStateException(
 						"\"" + account.name() + "\" já tem âncoras de saldo e não pode ser apagada");
 			}
-			if (accounts.findAll().stream().anyMatch(other -> Objects.equals(other.parentId(), id))) {
+			if (remaining.stream().anyMatch(other -> Objects.equals(other.parentId(), id))) {
 				throw new IllegalStateException("\"" + account.name() + "\" tem subcontas e não pode ser apagada");
 			}
-			accounts.delete(id);
 		}
+		// O banco também exige nome único a cada gravação: quem toma o nome de outra conta que ainda o tem
+		// (a que sai, ou a que ainda vai ser renomeada) espera a vez. Sem avanço, apaga as que saem.
+		List<Account> pending = new ArrayList<>(states);
+		boolean removed = removedIds.isEmpty();
+		while (!pending.isEmpty()) {
+			List<Account> waiting = new ArrayList<>();
+			for (Account state : pending) {
+				if (holdsName(state)) {
+					waiting.add(state);
+				}
+				else {
+					accounts.save(state);
+				}
+			}
+			if (waiting.size() == pending.size()) {
+				if (removed) {
+					throw new IllegalStateException("Já existe uma conta chamada \"" + waiting.getFirst().name() + "\"");
+				}
+				removedIds.forEach(accounts::delete);
+				removed = true;
+			}
+			pending = waiting;
+		}
+		if (!removed) {
+			removedIds.forEach(accounts::delete);
+		}
+	}
+
+	/** Outra conta, hoje no banco, tem o nome do estado? */
+	private boolean holdsName(Account state) {
+		String wanted = Account.normalizeName(state.name()).toLowerCase(Locale.ROOT);
+		return accounts.findAll()
+			.stream()
+			.anyMatch(other -> !Objects.equals(other.id(), state.id())
+					&& other.name().toLowerCase(Locale.ROOT).equals(wanted));
 	}
 
 	@Override

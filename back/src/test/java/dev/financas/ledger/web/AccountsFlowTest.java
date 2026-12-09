@@ -6,13 +6,25 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import tools.jackson.databind.JsonNode;
 
 import dev.financas.boot.support.Api.Response;
+import dev.financas.history.application.ChangeRecorder;
+import dev.financas.history.domain.ChangeCause;
+import dev.financas.ledger.application.account.AccountRepository;
+import dev.financas.ledger.domain.account.Account;
+import dev.financas.ledger.domain.account.AccountClass;
 
 /** Contas e categorias pela API: arquivar, nomes únicos, reordenar, desfazer e o formato de erro. */
 class AccountsFlowTest extends LedgerFlowTest {
+
+	@Autowired
+	private ChangeRecorder recorder;
+
+	@Autowired
+	private AccountRepository accounts;
 
 	@Test
 	void archivingACategoryWithTransactionsKeepsThemVisibleAndTakesItOutOfTheOptions() {
@@ -71,6 +83,40 @@ class AccountsFlowTest extends LedgerFlowTest {
 		undo(rename).ok();
 
 		assertThat(names(api().get("/api/accounts?klass=EXPENSE").ok())).containsSubsequence("Alimentação", "Saúde");
+	}
+
+	@Test
+	void undoingAndRedoingGivesTheOldNameBackWhenACategoryCreatedInTheSameChangeTookIt() {
+		long x = category("Hortifruti");
+		Long changeSetId = recorder.recorded(ChangeCause.ACCOUNTS, () -> {
+			accounts.save(accounts.findExisting(x).rename("Sacolão"));
+			return accounts.save(Account.category("Hortifruti", AccountClass.EXPENSE, 99));
+		}).changeSetId();
+		List<String> after = names(api().get("/api/accounts?klass=EXPENSE").ok());
+		assertThat(after).contains("Sacolão", "Hortifruti");
+
+		long undo = undo(changeSetId).ok().get("changeSetId").asLong();
+
+		assertThat(names(api().get("/api/accounts?klass=EXPENSE").ok())).contains("Hortifruti").doesNotContain("Sacolão");
+		assertThat(accounts.findExisting(x).name()).isEqualTo("Hortifruti");
+
+		undo(undo).ok();
+
+		assertThat(names(api().get("/api/accounts?klass=EXPENSE").ok())).contains("Sacolão", "Hortifruti");
+		assertThat(accounts.findExisting(x).name()).isEqualTo("Sacolão");
+	}
+
+	@Test
+	void undoingStillRefusesANameTakenByAnAccountThatStays() {
+		long x = category("Papelaria");
+		Long rename = api().patch(Map.of("name", "Cartório"), "/api/accounts/{id}", x).ok().get("changeSetId").asLong();
+		long other = category("Papelaria");
+
+		Response undo = undo(rename);
+
+		assertThat(undo.status()).isEqualTo(409);
+		assertThat(accounts.findExisting(x).name()).isEqualTo("Cartório");
+		assertThat(accounts.findExisting(other).name()).isEqualTo("Papelaria");
 	}
 
 	@Test
