@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.19.0](https://github.com/Arthur-Luciani/financas/compare/v1.18.0...v1.19.0) (2026-12-09)
+
+
+### Features
+
+* Nenhuma lista sem limite: corrigir as leituras do banco que os sensores da [#556](https://github.com/Arthur-Luciani/financas/issues/556) apontam e ligar os sensores no CI ([#558](https://github.com/Arthur-Luciani/financas/issues/558)) ([#578](https://github.com/Arthur-Luciani/financas/issues/578)) ([11e9be8](https://github.com/Arthur-Luciani/financas/commit/11e9be8edba2ca89f8a8069ef9bf9a3b081f4036))
+* seletor de favorecido sob demanda ([#591](https://github.com/Arthur-Luciani/financas/issues/591)) ([ed2b53f](https://github.com/Arthur-Luciani/financas/commit/ed2b53fe51af3d5194e4b1d1d8af38182eeba4bf))
+
+
+### Bug Fixes
+
+* **ci:** tratar pull_requests nulo no workflow de webhook ([#612](https://github.com/Arthur-Luciani/financas/issues/612)) ([e489faf](https://github.com/Arthur-Luciani/financas/commit/e489faf33a123bab9fec54830ba6e8d80edd4b72))
+* **demo:** a anotação da demonstração fica em "Sem categoria" em qualquer data ([#593](https://github.com/Arthur-Luciani/financas/issues/593)) ([d70c3fb](https://github.com/Arthur-Luciani/financas/commit/d70c3fb1b2473a62aca01d30841eb17a5ddef3df)), closes [#589](https://github.com/Arthur-Luciani/financas/issues/589)
+
+
+### Performance Improvements
+
+* Comando repetido nas gravações: a alteração, o desfazer e a sincronização relendo o banco, e o sensor em falha ([#565](https://github.com/Arthur-Luciani/financas/issues/565)) ([#608](https://github.com/Arthur-Luciani/financas/issues/608)) ([9e310de](https://github.com/Arthur-Luciani/financas/commit/9e310deea23f572b85a106412df19d5070d1246b))
+
 ## [1.18.0](https://github.com/Arthur-Luciani/financas/compare/v1.17.0...v1.18.0) (2026-11-14)
 
 
