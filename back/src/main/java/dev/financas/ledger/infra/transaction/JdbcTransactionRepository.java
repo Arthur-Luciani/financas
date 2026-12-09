@@ -359,13 +359,13 @@ public class JdbcTransactionRepository implements TransactionRepository {
 				.update();
 		}
 		List<Long> deleted = deletedIds.stream().distinct().toList();
+		// o que o banco apaga em cascata com elas (a resolução) também é esquecido
+		reads.wrote(TransactionReads.GONE_WITH_TRANSACTION, deleted);
 		for (int from = 0; from < deleted.size(); from += IDS_PER_QUERY) {
 			List<Long> chunk = deleted.subList(from, Math.min(deleted.size(), from + IDS_PER_QUERY));
 			jdbc.sql("DELETE FROM entry WHERE transaction_id IN (:ids)").param("ids", chunk).update();
 			jdbc.sql("DELETE FROM ledger_transaction WHERE id IN (:ids)").param("ids", chunk).update();
 		}
-		// o que o banco apaga em cascata com elas (a resolução) também é esquecido
-		reads.wrote(TransactionReads.GONE_WITH_TRANSACTION, deleted);
 		// as novas também: o id dado pelo banco pode ter sido lido antes como não achado
 		reads.wrote(KIND, savedIds.stream().map(ById::new).toList());
 		// relidas do banco (a gravação as esqueceu) numa consulta só, na ordem em que vieram; as apagadas vão junto e

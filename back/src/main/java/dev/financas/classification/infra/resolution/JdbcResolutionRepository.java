@@ -33,6 +33,9 @@ public class JdbcResolutionRepository implements ResolutionRepository {
 	 */
 	private static final String KIND = TransactionReads.GONE_WITH_TRANSACTION;
 
+	/** As chaves do último lote lido ({@link #findByTransactions}), que o lote seguinte esquece. */
+	private static final String LOT_KIND = "resolution-lot";
+
 	private final JdbcClient jdbc;
 
 	private final TransactionReads reads;
@@ -48,9 +51,10 @@ public class JdbcResolutionRepository implements ResolutionRepository {
 		this.reads = reads;
 	}
 
+	/** Pela peça (ADR-0053): a que esta transação do banco já leu não volta a ele. */
 	@Override
 	public Optional<Resolution> find(long transactionId) {
-		return Optional.ofNullable(findByTransactions(List.of(transactionId)).get(transactionId));
+		return Optional.ofNullable(reads.readAll(KIND, List.of(transactionId), this::load).get(transactionId));
 	}
 
 	@Override
@@ -141,10 +145,19 @@ public class JdbcResolutionRepository implements ResolutionRepository {
 			.list();
 	}
 
-	/** Pela peça (ADR-0053): as que esta transação do banco já leu não voltam a ele. */
+	/**
+	 * Pela peça (ADR-0053), mas só o lote de agora fica: o lote seguinte esquece o anterior ({@link #LOT_KIND}), porque
+	 * quem lê em lote passa pelo livro inteiro numa transação só (a atualização das resoluções), e guardar todos faria a
+	 * transação segurar todas (#565, como os lotes das transações).
+	 */
 	@Override
 	public Map<Long, Resolution> findByTransactions(Collection<Long> transactionIds) {
-		return reads.readAll(KIND, new LinkedHashSet<>(transactionIds), this::load);
+		List<Long> ids = List.copyOf(new LinkedHashSet<>(transactionIds));
+		List<Long> previous = reads.read(LOT_KIND, LOT_KIND, List::<Long>of);
+		reads.wrote(KIND, previous.stream().filter(id -> !ids.contains(id)).toList());
+		reads.wrote(LOT_KIND);
+		reads.read(LOT_KIND, LOT_KIND, () -> ids);
+		return reads.readAll(KIND, ids, this::load);
 	}
 
 	private Map<Long, Resolution> load(List<Long> transactionIds) {

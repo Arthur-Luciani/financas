@@ -54,18 +54,19 @@ public class JdbcReviewMarkRepository implements ReviewMarkRepository {
 			.list();
 	}
 
+	/** Pela peça (ADR-0053): a que esta transação do banco já leu não volta a ele. */
 	@Override
 	public Optional<ReviewMark> findByTransaction(long transactionId) {
-		return findByTransactions(List.of(transactionId)).stream().findFirst();
+		return Optional.ofNullable(reads.readAll(KIND, List.of(transactionId), this::load).get(transactionId));
 	}
 
-	/** Pela peça (ADR-0053): as que esta transação do banco já leu não voltam a ele. Por transação. */
+	/** Direto do banco, sem a peça: o lote (as pendentes de uma alteração) não fica na transação. Por transação. */
 	@Override
 	public List<ReviewMark> findByTransactions(Collection<Long> transactionIds) {
 		if (transactionIds.isEmpty()) {
 			return List.of();
 		}
-		return List.copyOf(reads.readAll(KIND, new TreeSet<>(transactionIds), this::load).values());
+		return List.copyOf(load(List.copyOf(new TreeSet<>(transactionIds))).values());
 	}
 
 	private Map<Long, ReviewMark> load(List<Long> transactionIds) {

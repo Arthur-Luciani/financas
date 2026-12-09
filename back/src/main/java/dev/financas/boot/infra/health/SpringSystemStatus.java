@@ -59,7 +59,7 @@ class SpringSystemStatus implements SystemStatus {
 		// a última migração versionada aplicada, como o Flyway.info().current() (sem fora de ordem no Cofre)
 		String table = flyway.getConfiguration().getTable().replace("\"", "\"\"");
 		return jdbc.sql("SELECT version FROM \"" + table + "\" WHERE success = 1 AND version IS NOT NULL"
-				+ " ORDER BY installed_rank DESC LIMIT 1")
+				+ " AND type NOT IN ('DELETE', 'SCHEMA') ORDER BY installed_rank DESC LIMIT 1")
 			.query(String.class)
 			.optional();
 	}

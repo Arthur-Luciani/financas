@@ -2,7 +2,6 @@ package dev.financas.classification.infra.order;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
@@ -11,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -22,6 +22,7 @@ import dev.financas.classification.domain.order.Order;
 import dev.financas.classification.domain.order.OrderSearch;
 import dev.financas.classification.domain.order.ReadOrder;
 import dev.financas.classification.domain.order.SearchOutcome;
+import dev.financas.classification.infra.Chunks;
 import dev.financas.history.application.DomainEventPublisher;
 
 /** Os resultados da busca de pedidos, na tabela {@code order_search}. Depois de gravar, publica os eventos (ADR-0045). */
@@ -83,16 +84,8 @@ public class JdbcOrderSearchRepository implements OrderSearchRepository {
 			.single() > 0;
 	}
 
-	/** Quantos ids por consulta: o {@code IN (…)} não passa do teto de parâmetros do SQLite. */
-	private static final int IDS_PER_QUERY = 400;
-
 	private static List<List<Long>> chunks(Collection<Long> ids) {
-		List<Long> all = ids.stream().distinct().sorted().toList();
-		List<List<Long>> chunks = new ArrayList<>();
-		for (int from = 0; from < all.size(); from += IDS_PER_QUERY) {
-			chunks.add(all.subList(from, Math.min(all.size(), from + IDS_PER_QUERY)));
-		}
-		return chunks;
+		return Chunks.of(new TreeSet<>(ids));
 	}
 
 	private OrderSearch search(java.sql.ResultSet rs, int row) throws java.sql.SQLException {

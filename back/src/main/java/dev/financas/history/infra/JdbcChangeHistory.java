@@ -106,15 +106,16 @@ public class JdbcChangeHistory implements ChangeHistory {
 	}
 
 	@Override
+	@org.jspecify.annotations.Nullable
 	public Long newest(Long upTo) {
 		return jdbc.sql("SELECT max(id) FROM change_set WHERE id <= :upTo")
 			.param("upTo", upTo == null ? Long.MAX_VALUE : upTo)
-			.query((rs, i) -> rs.getObject(1) == null ? 0L : rs.getLong(1))
+			.query((rs, i) -> {
+				long id = rs.getLong(1);
+				return rs.wasNull() ? null : id;
+			})
 			.list()
-			.stream()
-			.filter(id -> id > 0)
-			.findFirst()
-			.orElse(null);
+			.getFirst();
 	}
 
 	@Override

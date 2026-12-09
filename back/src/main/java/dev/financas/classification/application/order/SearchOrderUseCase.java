@@ -208,6 +208,10 @@ public class SearchOrderUseCase {
 			// o "achou" chegou enquanto esta busca rodava: refazer não troca um nome bom (ADR-0045)
 			return existing.outcome();
 		}
+		if (!again && existing != null) {
+			// outra busca (a de novo, ou outra publicação) gravou enquanto esta rodava: a primeira busca não a troca
+			return existing.outcome();
+		}
 		List<Claim> all = new ArrayList<>();
 		all.add(new Claim(transactionId, date, fresh));
 		if (fresh instanceof SearchOutcome.Found found) {
