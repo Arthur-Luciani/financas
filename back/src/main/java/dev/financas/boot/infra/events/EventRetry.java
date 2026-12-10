@@ -64,6 +64,11 @@ class EventRetry {
 
 	private Instant pendingAt;
 
+	/** A subida já marcou as largadas como falhas (a nova tentativa não repete) e o que ela já reenviou (#604). */
+	private boolean staleSwept;
+
+	private final Set<UUID> sentOnStart = new java.util.HashSet<>();
+
 	/**
 	 * O {@link FailedEventPublications} só reenvia o que está em {@code FAILED}, e só depois de ler o lote: o filtro
 	 * entra depois do limite. Por isso o lote e o "em voo" não limitam nada aqui (quem decide o que sai é o
@@ -127,6 +132,13 @@ class EventRetry {
 	/** A subida: reenvia na hora o que nunca foi tratado e recomeça a espera do que esperava. */
 	@EventListener(ApplicationReadyEvent.class)
 	synchronized void start() {
+		staleSwept = false;
+		sentOnStart.clear();
+		startWithMemory();
+	}
+
+	/** A subida, sabendo o que uma tentativa anterior dela já fez (a nova tentativa não repete). */
+	private void startWithMemory() {
 		try {
 			startUp();
 		}
@@ -142,20 +154,24 @@ class EventRetry {
 	}
 
 	/** A nova tentativa da subida: a hora marcada já passou, então o agendamento pendente é este e se limpa. */
-	private synchronized void startAgain() {
+	synchronized void startAgain() {
 		pending = null;
 		pendingAt = null;
-		start();
+		startWithMemory();
 	}
 
 	private void startUp() {
 		Instant now = clock.instant();
 		// O que o Cofre largou no meio (PUBLISHED, PROCESSING ou RESUBMITTED) vira FAILED: só o FAILED é reenviável.
-		try {
-			repository.markStaleFailed();
-		}
-		catch (RuntimeException e) {
-			log.warn("Não foi possível marcar as publicações largadas como falhas: {}", e.toString(), e);
+		// Só na primeira tentativa: numa nova tentativa da subida (#604) o que está em andamento é desta execução.
+		if (!staleSwept) {
+			staleSwept = true;
+			try {
+				repository.markStaleFailed();
+			}
+			catch (RuntimeException e) {
+				log.warn("Não foi possível marcar as publicações largadas como falhas: {}", e.toString(), e);
+			}
 		}
 		Set<UUID> untouched = new java.util.LinkedHashSet<>();
 		for (RetryState state : repository.incomplete()) {
@@ -166,7 +182,10 @@ class EventRetry {
 				repository.scheduleRetry(state.id(), now.plus(waitFor(Math.max(state.sourceFailures(), state.itemFailures()))));
 			}
 		}
+		// o que a tentativa anterior já reenviou não sai de novo
+		untouched.removeAll(sentOnStart);
 		resubmit(untouched);
+		sentOnStart.addAll(untouched);
 		repository.deleteCompletedPublicationsBefore(now.minus(KEEP_COMPLETED));
 		reschedule();
 	}

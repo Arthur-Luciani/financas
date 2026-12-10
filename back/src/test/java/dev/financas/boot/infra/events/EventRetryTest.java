@@ -267,6 +267,20 @@ class EventRetryTest {
 	}
 
 	@Test
+	void aSecondStartupAttemptDoesNotResendWhatTheFirstOneSentNorSweepItWhileItRuns() {
+		UUID sent = publish("a");
+		retry.start();
+		// o listener já pegou a publicação reenviada
+		jdbc.sql("UPDATE event_publication SET status = 'PROCESSING' WHERE id = :id").param("id", sent.toString()).update();
+
+		retry.startAgain();
+
+		assertThat(resubmitted).containsExactly(Set.of(sent));
+		assertThat(jdbc.sql("SELECT status FROM event_publication WHERE id = :id").param("id", sent.toString())
+			.query(String.class).single()).isEqualTo("PROCESSING");
+	}
+
+	@Test
 	void retryNowResendsTheParkedFromZeroAndTheOnesWaitingForTheSourceKeepingTheirCount() {
 		UUID parked = publish("parada");
 		for (int i = 0; i < 5; i++) {

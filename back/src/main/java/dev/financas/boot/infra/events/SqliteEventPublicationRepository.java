@@ -350,14 +350,15 @@ class SqliteEventPublicationRepository implements EventPublicationRepository {
 				+ "last_failure = NULL WHERE id = :id AND completion_date IS NULL").param("id", id.toString()).update();
 	}
 
-	/** Tira a hora marcada de todas de uma vez: um lock de escrita só, em vez de um por publicação (#604). */
+	/** Tira a hora marcada de todas, em poucas instruções em vez de uma por publicação (#604). */
 	void clearRetry(Collection<UUID> ids) {
-		if (ids.isEmpty()) {
-			return;
+		List<String> all = ids.stream().map(UUID::toString).toList();
+		// em pedaços: o SQLite limita os parâmetros de uma instrução
+		for (int from = 0; from < all.size(); from += 500) {
+			jdbc.sql("UPDATE event_publication SET next_retry_at = NULL WHERE id IN (:ids)")
+				.param("ids", all.subList(from, Math.min(from + 500, all.size())))
+				.update();
 		}
-		jdbc.sql("UPDATE event_publication SET next_retry_at = NULL WHERE id IN (:ids)")
-			.param("ids", ids.stream().map(UUID::toString).toList())
-			.update();
 	}
 
 	void scheduleRetry(UUID id, Instant at) {
