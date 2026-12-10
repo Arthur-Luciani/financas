@@ -311,6 +311,25 @@ class OrderEventFlowTest extends FlowTest {
 	}
 
 	@Test
+	void anOllamaThatComesBackResumesTheWaitingSearchAtOnceWithoutWaitingForTheRetry() throws InterruptedException {
+		order("2026-09-08", "<ev9@loja.example>", "Seu pedido: Cabo Exemplo Retorno\nTotal R$ 55,50", "Cabo Exemplo Retorno");
+		ollama.down = true;
+		api().post(Map.of("installed", true, "launching", false), "/api/orders/ollama/tray").ok();
+		long id = expense("-55.50", "2026-09-08", "Loja Evento Volta");
+		await(() -> jdbc.sql("SELECT COUNT(*) FROM event_publication WHERE serialized_event LIKE :id AND source_failures = 1")
+			.param("id", "%\"transactionId\":" + id + ",%")
+			.query(Integer.class)
+			.single() == 1);
+		assertThat(searched(id)).isFalse();
+
+		ollama.down = false;
+		JsonNode answer = api().post(Map.of("installed", true, "launching", false), "/api/orders/ollama/tray").ok();
+
+		assertThat(answer.get("running").asBoolean()).isTrue();
+		await(() -> "Cabo Exemplo Retorno".equals(name(id)));
+	}
+
+	@Test
 	void movingTheSinceBackSearchesThePeriodThatWasLeftOutAndNothingElse() throws InterruptedException {
 		settings.since = LocalDate.parse("2026-09-15");
 		order("2026-09-01", "<ev4@loja.example>", "Seu pedido: Teclado Exemplo Evento\nTotal R$ 88,80", "Teclado Exemplo Evento");

@@ -297,6 +297,11 @@ export type OrderSettingsInput = S['dev.financas.classification.web.order.OrderS
 /** O resultado de um botão Testar: falha do teste não é erro da API (200 com `ok: false`). */
 export type SettingsTest = S['dev.financas.classification.web.order.OrderSettingsController.SettingsTestView'];
 
+/** O servidor do Ollama visto pelo Cofre e a opção de ligar ao entrar no Windows (ADR-0054). */
+export type OllamaServerState = S['dev.financas.classification.web.order.OllamaController.OllamaView'];
+
+export type OllamaStatus = OllamaServerState['status'];
+
 // ---------------------------------------------------------------- Pedidos do email e trabalho em segundo plano (ADR-0045)
 
 /** O resultado da busca do pedido de uma transação no email. */

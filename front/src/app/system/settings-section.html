@@ -152,6 +152,7 @@
     O Ollama roda neste PC e lê os emails dos pedidos. Sem ele o Cofre funciona do mesmo jeito, só sem nome de pedido. Para baixar o modelo:
     <code>ollama pull {{ model().form['model'] || 'modelo' }}</code>
   </p>
+  <app-ollama-server />
   <form class="fields" (submit)="$event.preventDefault(); saveModel()">
     <label for="m-ollama">Endereço do Ollama</label>
     <input

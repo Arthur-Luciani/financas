@@ -172,7 +172,8 @@ Tailscale. Ele volta no próximo login, ou pelo atalho **Cofre** do Menu Iniciar
 - **Menu** (botão direito): o estado ("Cofre · no ar · v1.1.0", "parado", "iniciando…",
   "atualizando…"), **Abrir o Cofre**, **Abrir no celular…** (abre `/celular`, que leva à seção Abrir no celular do Sistema,
   com o QR do endereço do Tailscale), **Atualizar para vX.Y.Z…** (só com versão nova; abre o Cofre no aviso, onde se confirma),
-  **Parar o Cofre** / **Iniciar o Cofre** e **Sair**.
+  **Parar o Cofre** / **Iniciar o Cofre** e **Sair**. Com o Cofre no ar, aparece também o do Ollama: "Ollama · no ar", "fora do
+  ar", "ligando…" ou "não instalado" e **Ligar o Ollama** (ADR-0054; veja [Os pedidos do email](#os-pedidos-do-email)).
 - O ícone fica cinza com o Cofre parado ou subindo. O estado é conferido a cada 5 s (o serviço pelo
   Windows, a versão pelo `/api/health`).
 - O menu é o nativo do Windows: com a escala por monitor, o tamanho acompanha a tela onde ele abre
@@ -180,7 +181,8 @@ Tailscale. Ele volta no próximo login, ou pelo atalho **Cofre** do Menu Iniciar
   navegador, e os avisos ("Cofre parado", "sem permissão") vão no balão do ícone.
 - A bandeja lê só o registro do app (`ProgramData\Domus\apps\cofre.json`), o `/api/health` e, a cada
   30 min, o `/api/sistema/atualizacao` (a cada 5 s durante uma atualização, com o ícone cinza). Não lê os
-  dados e não dispara a atualização.
+  dados e não dispara a atualização. A cada 5 s, com o Cofre no ar, ela também faz o `POST /api/orders/ollama/tray` (o que o
+  campo `companheiro` do registro declara): conta se achou o `ollama.exe` e recebe se deve ligá-lo.
 
 ## Parar e iniciar
 
@@ -329,6 +331,27 @@ ollama pull hf.co/prithivMLmods/NuExtract3-GGUF:Q4_K_M
 
 O Ollama é separado e opcional: **sem ele o Cofre funciona como sempre, só sem nome de pedido**. O teste "Ollama" da tela mostra se ele
 responde em `http://localhost:11434`, e o "modelo" se o modelo foi baixado.
+
+**Ligar o Ollama** (ADR-0054). O Ollama não sobe sozinho depois que o PC reinicia, e abrir o app dele abre também a janela de chat. O
+cartão **Modelo local** de Sistema mostra o estado do servidor (no ar, fora do ar, ligando…, não instalado) e tem:
+
+- **Ligar agora**: pede para a bandeja do Cofre subir o servidor, escondido (sem a janela do Ollama e sem o ícone dele); a bandeja pega o
+  pedido em até uns 5 s, e o cartão confere o estado de 3 em 3 s até ele responder. Vale também pelo celular.
+- **Ligar o Ollama quando o PC ligar**: começa desligada. Ligada, a bandeja sobe o servidor sozinha quando você **entra no Windows**
+  (uns 15 s depois do ícone aparecer, para o app do Ollama, se ele mesmo sobe, chegar primeiro; vale uma vez por login e só se o servidor
+  ainda não estiver no ar). Fica no `email.properties` como `ligarOllama=true`.
+- O mesmo estado e **Ligar o Ollama** estão no menu da bandeja.
+
+Quem liga é a **bandeja**, e não o serviço: o serviço roda como `NT SERVICE\cofre`, não vê os modelos do seu perfil nem abre processo na sua
+sessão. Por isso, **sem ninguém logado no PC** (ou com a bandeja fechada) o Ollama fica fora, e o cartão diz que não dá para ligar agora; o
+que ficou esperando é retomado na hora em que o Ollama volta (junto com o "Tentar de novo" de [Em segundo plano](#em-segundo-plano)), sem
+esperar o recuo. **Sem o Ollama instalado** a bandeja não tenta ligar nada, e o menu e o cartão dizem "não instalado". A bandeja procura o
+`ollama.exe` em `%LOCALAPPDATA%\Programs\Ollama` e em `%ProgramFiles%\Ollama` (o `companheiro` do `deploy/app.json`).
+
+**Conferir à mão no PC** (o que só o Windows prova): com a opção ligada, reinicie o PC e entre no Windows: o teste "Ollama" de Sistema passa
+sem ninguém abrir o Ollama, e nenhuma janela nem ícone do Ollama aparece; com a opção desligada, o Ollama não sobe sozinho. **Ligar agora**
+e **Ligar o Ollama** (menu) sobem o servidor e o estado muda nos dois. Com o servidor já no ar, abrir o app do Ollama depois não pode subir
+um segundo servidor nem dar erro de porta.
 
 **O arquivo.** Quem prefere pode editar o `email.properties` ao lado do banco (`C:\ProgramData\Domus\Cofre\dados`; em desenvolvimento,
 `~/.financas`; só o serviço e os administradores leem). A senha de app é a da conta do Google (exige a verificação em duas etapas: Conta

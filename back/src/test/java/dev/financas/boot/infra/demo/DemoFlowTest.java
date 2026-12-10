@@ -299,12 +299,13 @@ class DemoFlowTest extends DemoFlowBase {
 		for (String[] call : new String[][] { { "PUT", "/api/connections/settings" },
 				{ "POST", "/api/connections/settings/test" }, { "PUT", "/api/orders/settings" },
 				{ "POST", "/api/orders/settings/test/gmail" }, { "POST", "/api/orders/settings/test/ollama" },
-				{ "POST", "/api/orders/settings/test/modelo" } }) {
+				{ "POST", "/api/orders/settings/test/modelo" }, { "PUT", "/api/orders/ollama/startup" },
+				{ "POST", "/api/orders/ollama/start" } }) {
 			JsonNode answer = client()
 				.method(org.springframework.http.HttpMethod.valueOf(call[0]))
 				.uri(call[1])
 				.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-				.body(java.util.Map.of("user", "a@b.c", "clientId", "x"))
+				.body(java.util.Map.of("user", "a@b.c", "clientId", "x", "onLogin", true))
 				.exchange((request, response) -> {
 					assertThat(response.getStatusCode().value()).as(call[0] + " " + call[1]).isEqualTo(409);
 					return response.bodyTo(JsonNode.class);

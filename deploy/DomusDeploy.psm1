@@ -129,6 +129,16 @@ function Assert-DomusManifest {
             throw "Manifesto: atalhosExtras.script precisa ser o nome de um arquivo .ps1 (sem pasta), ao lado do manifesto."
         }
     }
+    $companion = Get-DomusField $Manifest 'companheiro'
+    if ($null -ne $companion) {
+        if ([string]::IsNullOrWhiteSpace("$(Get-DomusField $companion 'nome')")) { throw "Manifesto: companheiro sem 'nome'." }
+        if ("$(Get-DomusField $companion 'api')" -notmatch '^/') { throw "Manifesto: companheiro.api precisa começar com '/'." }
+        $programs = @(Get-DomusField $companion 'executaveis' | Where-Object { $null -ne $_ })
+        $blank = @($programs | Where-Object { [string]::IsNullOrWhiteSpace("$_") })
+        if ($programs.Count -eq 0 -or $blank.Count -gt 0) {
+            throw "Manifesto: companheiro.executaveis precisa listar ao menos um caminho (com variáveis do Windows como %LOCALAPPDATA%), sem itens vazios."
+        }
+    }
     $update = Get-DomusField $Manifest 'atualizacao'
     if ($null -ne $update) {
         if ("$(Get-DomusField $update 'repositorio')" -notmatch '^[\w.-]+/[\w.-]+$') {
@@ -650,6 +660,7 @@ function Register-DomusApp {
             tailnet      = $(if ($TailnetUrl) { $TailnetUrl } else { $null })
             atualizacao  = $(Get-DomusUpdateRegistration -Layout $Layout -Manifest $Manifest)
             atalhos      = $(Get-DomusShortcutsRegistration -Layout $Layout -Manifest $Manifest)
+            companheiro  = $(Get-DomusCompanionRegistration -Layout $Layout -Manifest $Manifest)
             atualizadoEm = (Get-Date).ToString('o')
         })
 }
@@ -666,6 +677,24 @@ function Get-DomusShortcutsRegistration {
                 script = Join-DomusPath $Layout.Setup $_.script
             }
         })
+}
+
+function Get-DomusCompanionRegistration {
+    <#
+      Para a bandeja: o programa companheiro do app (ADR-0054), ou $null se não há. A bandeja consulta `api` a cada poucos
+      segundos (conta se achou o programa, recebe se deve ligá-lo) e o sobe escondido, na conta de quem entrou no
+      Windows, procurando o programa nos `executaveis` (variáveis do Windows como %LOCALAPPDATA% valem).
+    #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest)
+    $companion = Get-DomusField $Manifest 'companheiro'
+    if (-not $companion) { return $null }
+    $programs = @(Get-DomusField $companion 'executaveis' | Where-Object { $null -ne $_ } | ForEach-Object { "$_" })
+    return [pscustomobject][ordered]@{
+        nome        = "$($companion.nome)"
+        api         = "http://127.0.0.1:$($Layout.Port)$($companion.api)"
+        executaveis = $programs
+        argumentos  = "$(Get-DomusField $companion 'argumentos')"
+    }
 }
 
 function Get-DomusUpdateRegistration {

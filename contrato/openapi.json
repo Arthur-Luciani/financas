@@ -238,6 +238,34 @@
         }
       }
     },
+    "/api/orders/ollama/startup" : {
+      "put" : {
+        "tags" : [ "ollama-controller" ],
+        "operationId" : "startup",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/dev.financas.classification.web.order.OllamaController.OllamaStartupInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.order.OllamaController.OllamaView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/connections/settings" : {
       "get" : {
         "tags" : [ "connection-settings-controller" ],
@@ -1213,6 +1241,52 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/dev.financas.classification.web.order.OrderSettingsController.SettingsTestView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/ollama/tray" : {
+      "post" : {
+        "tags" : [ "ollama-controller" ],
+        "operationId" : "tray",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/dev.financas.classification.web.order.OllamaController.OllamaTrayInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.order.OllamaController.OllamaTrayView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/ollama/start" : {
+      "post" : {
+        "tags" : [ "ollama-controller" ],
+        "operationId" : "start",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.order.OllamaController.OllamaView"
                 }
               }
             }
@@ -2217,6 +2291,24 @@
         }
       }
     },
+    "/api/orders/ollama" : {
+      "get" : {
+        "tags" : [ "ollama-controller" ],
+        "operationId" : "get_5",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.order.OllamaController.OllamaView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/net-worth" : {
       "get" : {
         "tags" : [ "account-activity-controller" ],
@@ -2387,7 +2479,7 @@
     "/api/background" : {
       "get" : {
         "tags" : [ "background-controller" ],
-        "operationId" : "get_5",
+        "operationId" : "get_6",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -3228,6 +3320,32 @@
           }
         },
         "required" : [ "file", "ignore", "model", "ollama", "passwordConfigured", "since", "user" ]
+      },
+      "dev.financas.classification.web.order.OllamaController.OllamaStartupInput" : {
+        "type" : "object",
+        "properties" : {
+          "onLogin" : {
+            "oneOf" : [ {
+              "type" : "boolean"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "onLogin" ]
+      },
+      "dev.financas.classification.web.order.OllamaController.OllamaView" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string",
+            "enum" : [ "RUNNING", "STARTING", "STOPPED", "NOT_INSTALLED", "NO_TRAY" ]
+          },
+          "startOnLogin" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "startOnLogin", "status" ]
       },
       "dev.financas.sources.web.connection.ConnectionSettingsController.PluggySettingsInput" : {
         "type" : "object",
@@ -4516,6 +4634,41 @@
           }
         },
         "required" : [ "message", "ok" ]
+      },
+      "dev.financas.classification.web.order.OllamaController.OllamaTrayInput" : {
+        "type" : "object",
+        "properties" : {
+          "installed" : {
+            "oneOf" : [ {
+              "type" : "boolean"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "launching" : {
+            "oneOf" : [ {
+              "type" : "boolean"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "installed", "launching" ]
+      },
+      "dev.financas.classification.web.order.OllamaController.OllamaTrayView" : {
+        "type" : "object",
+        "properties" : {
+          "running" : {
+            "type" : "boolean"
+          },
+          "startRequested" : {
+            "type" : "boolean"
+          },
+          "startOnLogin" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "running", "startOnLogin", "startRequested" ]
       },
       "dev.financas.classification.web.suggestion.JoinSuggestionController.DismissRequest" : {
         "type" : "object",

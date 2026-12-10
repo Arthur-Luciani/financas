@@ -6,7 +6,7 @@ status: aceito
 
 ## Status
 Aceito (2026-10-13; decisões confirmadas com o usuário, aplicado a partir da I1 em 2026-10-14). Plano em [docs/plan/instalacao/](../plan/instalacao/README.md) (fases I1 a I3).
-Não muda o domínio. Substitui o item 4 do ADR-0023 (tarefa agendada) e tira do item 6 dele o instalador,
+Não muda o domínio. O [ADR-0054](0054-ollama-ligado-pela-bandeja.md) completa o item 7 (a bandeja): o manifesto pode declarar um programa companheiro, que o menu mostra e liga. Substitui o item 4 do ADR-0023 (tarefa agendada) e tira do item 6 dele o instalador,
 a bandeja e a atualização pelo app. Completa o ADR-0022 (a release com o jar). É também a primeira aplicação do **Domus**, o padrão
 comum dos apps pessoais do usuário (item 11): o que vale para todo app está marcado assim e vai para o
 repositório do padrão quando o segundo app (o Stemma) migrar.
@@ -165,6 +165,10 @@ C:\ProgramData\Domus\
   do endereço do Tailscale. O navegador cuida da escala, e a página serve também no desktop e no PWA.
 - **Ícone** `.ico` com 16, 20, 24, 32, 40, 48 e 64 px, escolhido pela DPI do monitor
   (`LoadIconWithScaleDown`).
+- **Programa companheiro** (ADR-0054, o Ollama do Cofre): o manifesto pode declarar um `companheiro` (nome, `api`,
+  `executaveis` e `argumentos`), que vai para o registro do app. O menu mostra o estado dele e **Ligar o …**; a bandeja o
+  sobe escondido, na conta de quem entrou no Windows, a pedido do app ou, se a opção do app mandar, ao entrar. O código
+  da bandeja continua sem citar nenhum programa.
 - **Parar e Iniciar sem pedir administrador.** O instalador dá aos usuários interativos só o direito de
   iniciar e parar o serviço (`sc sdset`, `RP`/`WP` para `IU`), e nunca o de mudar a configuração.
   Parar não muda o início automático: o Cofre volta no próximo boot. Isso é documentado.

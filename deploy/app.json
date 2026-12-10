@@ -45,6 +45,15 @@
     "arquivos": ["cofre.db", "cofre.db-wal", "cofre.db-shm"],
     "verificar": ["verificar-banco", "{arquivo}"]
   },
+  "companheiro": {
+    "nome": "Ollama",
+    "api": "/api/orders/ollama/tray",
+    "executaveis": [
+      "%LOCALAPPDATA%\\Programs\\Ollama\\ollama.exe",
+      "%ProgramFiles%\\Ollama\\ollama.exe"
+    ],
+    "argumentos": "serve"
+  },
   "atualizacao": {
     "repositorio": "Arthur-Luciani/financas",
     "api": "/api/sistema/atualizacao",
