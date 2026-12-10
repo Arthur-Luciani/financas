@@ -153,8 +153,9 @@ public class EmailSettings implements OrderSettings, EmailSettingsStore, OllamaS
 		});
 	}
 
+	/** Sincronizada com as gravações: a bandeja lê a cada 5 s, e a leitura não pode cair no meio da troca do arquivo. */
 	@Override
-	public boolean onLogin() {
+	public synchronized boolean onLogin() {
 		return "true".equalsIgnoreCase(value(read().orElseGet(Properties::new), START_KEY));
 	}
 

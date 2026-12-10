@@ -190,7 +190,7 @@ namespace Domus
     {
         public bool Installed; // a bandeja achou o programa
         public bool Running; // o app diz que o servidor responde
-        public bool StartRequested; // a pessoa pediu para ligar agora (entregue uma vez só)
+        public bool StartRequested; // a pessoa pediu para ligar agora (o app repete até a bandeja contar que subiu)
         public bool StartOnLogin; // a opção de ligar ao entrar no Windows
     }
 
@@ -378,6 +378,7 @@ namespace Domus
         private const int HealthTimeoutMs = 1500;
         private const int StartTimeoutSec = 120;
         private const int LaunchWindowSec = 45; // depois de subir o companheiro, quanto tempo ele pode demorar a responder
+        private const int RetrySec = 90; // depois de uma tentativa de ligar o companheiro, quando o pedido do app pode tentar de novo
         private const int LoginGraceSec = 15; // ao entrar no Windows, espera um pouco: o próprio app do companheiro pode subir o servidor
 
         private readonly string registry;
@@ -400,6 +401,7 @@ namespace Domus
         private int checking; // 1 enquanto uma consulta está em andamento (Interlocked)
         private volatile bool busy; // parando ou iniciando pelo menu
         private DateTime launchedAt = DateTime.MinValue; // quando a bandeja subiu o companheiro pela última vez
+        private DateTime attemptedAt = DateTime.MinValue; // a última tentativa de subi-lo, deu certo ou não
         private readonly DateTime startedAt = DateTime.UtcNow;
         private bool loginHandled; // a decisão de ligar ao entrar no Windows já foi tomada (uma vez por bandeja)
 
@@ -419,7 +421,7 @@ namespace Domus
             // o companheiro (ADR-0054): escondido até o app responder à primeira consulta
             companionSeparator = new MenuItem("-") { Visible = false };
             companionHeader = new MenuItem("") { Enabled = false, Visible = false };
-            companionStart = new MenuItem("", delegate { LaunchCompanion(); Refresh(); }) { Visible = false };
+            companionStart = new MenuItem("", delegate { LaunchCompanion(true); Refresh(); }) { Visible = false };
             var items = new List<MenuItem> { header, new MenuItem("-"), open, phone };
             foreach (var shortcut in app.Shortcuts)
             {
@@ -618,12 +620,12 @@ namespace Domus
                 companionHeader.Text = info.Name + " · " + CompanionText(status, launching);
                 companionStart.Text = "Ligar o " + info.Name;
                 companionStart.Enabled = status.Installed && !status.Running && !launching;
-                // ligar: a pedido da pessoa (o app entrega o pedido uma vez só) ou ao entrar no Windows (a opção do app)
+                // ligar: a pedido da pessoa (o app repete o pedido até a bandeja contar que subiu) ou ao entrar no Windows (a opção do app)
                 bool grace = (DateTime.UtcNow - startedAt).TotalSeconds >= LoginGraceSec;
                 if (status.Installed && !status.Running && !launching)
                 {
-                    if (status.StartRequested) LaunchCompanion();
-                    else if (status.StartOnLogin && !loginHandled && grace) LaunchCompanion();
+                    if (status.StartRequested) LaunchCompanion(false);
+                    else if (status.StartOnLogin && !loginHandled && grace) LaunchCompanion(false);
                 }
                 // ao entrar no Windows vale uma vez por bandeja, na primeira resposta depois da espera: se o servidor já
                 // estava no ar, ou se a pessoa o desligou depois, a bandeja não o liga de novo (isso é o item do menu)
@@ -632,11 +634,17 @@ namespace Domus
             catch (Exception) { }
         }
 
-        /// <summary>Sobe o servidor do companheiro escondido (sem janela, sem ícone) na conta de quem entrou no Windows.</summary>
-        private void LaunchCompanion()
+        /// <summary>
+        /// Sobe o servidor do companheiro escondido (sem janela, sem ícone) na conta de quem entrou no Windows. O app
+        /// repete o pedido de ligar até a bandeja contar que subiu: sem o item do menu (<paramref name="manual"/>), uma
+        /// tentativa que falhou só se repete depois de RetrySec, para não encher a tela de avisos.
+        /// </summary>
+        private void LaunchCompanion(bool manual)
         {
             CompanionInfo info = app.Companion;
             if (info == null || Launching) return;
+            if (!manual && (DateTime.UtcNow - attemptedAt).TotalSeconds < RetrySec) return;
+            attemptedAt = DateTime.UtcNow;
             string path = info.FindExecutable();
             if (path == null)
             {

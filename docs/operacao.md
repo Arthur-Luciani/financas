@@ -335,7 +335,7 @@ responde em `http://localhost:11434`, e o "modelo" se o modelo foi baixado.
 **Ligar o Ollama** (ADR-0054). O Ollama não sobe sozinho depois que o PC reinicia, e abrir o app dele abre também a janela de chat. O
 cartão **Modelo local** de Sistema mostra o estado do servidor (no ar, fora do ar, ligando…, não instalado) e tem:
 
-- **Ligar agora**: pede para a bandeja do Cofre subir o servidor, escondido (sem a janela do Ollama e sem o ícone dele); a bandeja pega o
+- **Ligar agora**: pede para a bandeja do Cofre subir o servidor, escondido (sem a janela do Ollama e sem o ícone dele); a bandeja vê o
   pedido em até uns 5 s, e o cartão confere o estado de 3 em 3 s até ele responder. Vale também pelo celular.
 - **Ligar o Ollama quando o PC ligar**: começa desligada. Ligada, a bandeja sobe o servidor sozinha quando você **entra no Windows**
   (uns 15 s depois do ícone aparecer, para o app do Ollama, se ele mesmo sobe, chegar primeiro; vale uma vez por login e só se o servidor
@@ -346,7 +346,8 @@ Quem liga é a **bandeja**, e não o serviço: o serviço roda como `NT SERVICE\
 sessão. Por isso, **sem ninguém logado no PC** (ou com a bandeja fechada) o Ollama fica fora, e o cartão diz que não dá para ligar agora; o
 que ficou esperando é retomado na hora em que o Ollama volta (junto com o "Tentar de novo" de [Em segundo plano](#em-segundo-plano)), sem
 esperar o recuo. **Sem o Ollama instalado** a bandeja não tenta ligar nada, e o menu e o cartão dizem "não instalado". A bandeja procura o
-`ollama.exe` em `%LOCALAPPDATA%\Programs\Ollama` e em `%ProgramFiles%\Ollama` (o `companheiro` do `deploy/app.json`).
+`ollama.exe` em `%LOCALAPPDATA%\Programs\Ollama` e em `%ProgramFiles%\Ollama` (o `companheiro` do `deploy/app.json`) e o sobe com a
+configuração padrão (porta 11434): com outro endereço em Sistema, o servidor que ela sobe não responde ali (#620).
 
 **Conferir à mão no PC** (o que só o Windows prova): com a opção ligada, reinicie o PC e entre no Windows: o teste "Ollama" de Sistema passa
 sem ninguém abrir o Ollama, e nenhuma janela nem ícone do Ollama aparece; com a opção desligada, o Ollama não sobe sozinho. **Ligar agora**

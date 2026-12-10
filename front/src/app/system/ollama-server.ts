@@ -62,15 +62,23 @@ export class OllamaServer {
   private load(keepError = false): void {
     this.api.ollama().subscribe({
       next: (v) => this.apply(v, keepError),
-      error: (e) => this.error.set(apiMessage(e)),
+      error: (e) => {
+        this.error.set(apiMessage(e));
+        this.schedule();
+      },
     });
   }
 
   private apply(v: OllamaServerState, keepError = false): void {
     this.view.set(v);
     if (!keepError) this.error.set(null);
+    this.schedule();
+  }
+
+  /** Enquanto o último estado conhecido é "ligando…", confere de novo; uma falha de rede não para a conferência. */
+  private schedule(): void {
     clearTimeout(this.timer);
-    if (v.status === 'STARTING') {
+    if (this.view()?.status === 'STARTING') {
       this.timer = setTimeout(() => this.load(), OLLAMA_POLL_MS);
     }
   }

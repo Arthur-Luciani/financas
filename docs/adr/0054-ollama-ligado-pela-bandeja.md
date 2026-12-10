@@ -25,10 +25,13 @@ bandeja (tarefa do grupo Usuários, ADR-0025, item 7).
 - A bandeja sobe `ollama serve` **escondido** (sem janela, sem o ícone do Ollama, o que um `ollama.exe` console dá), na conta
   de quem entrou no Windows, com os modelos e a GPU do perfil. Nunca o fecha.
 - O serviço **não liga nada**. Ele mede se o Ollama responde (o `GET /api/tags` que o teste de Sistema já faz), guarda o
-  **pedido de ligar** (na memória: ele vale 90 s e a bandeja o pega em até 5 s) e a **opção** de ligar sozinho.
+  **pedido de ligar** (na memória: ele vale 90 s e a bandeja o vê em até 5 s) e a **opção** de ligar sozinho.
 - A conversa é uma consulta que a bandeja já faz de 5 em 5 s, agora também ao app: `POST /api/orders/ollama/tray` com
   `{installed, launching}` (se achou o programa e se acabou de subir o servidor) e a resposta
-  `{running, startRequested, startOnLogin}`. O pedido é entregue **uma vez só**.
+  `{running, startRequested, startOnLogin}`. O pedido é entregue em toda consulta **até a bandeja contar que subiu o
+  servidor** (`launching`), e não ao ser entregue: uma resposta perdida (a consulta do serviço ao Ollama pode demorar mais
+  que o prazo da bandeja) não perde o pedido, e ela não sobe o servidor duas vezes. Se o Ollama responde antes, o pedido
+  acaba; se a bandeja falha ao subir, ela só tenta de novo depois de 90 s.
 - Só a bandeja sabe se o Ollama está **instalado** (o serviço não vê o perfil), então o estado do serviço sai do que ela
   contou: sem fala dela há 30 s, o estado é `NO_TRAY` e o cartão diz "não dá para ligar agora" (ninguém entrou no Windows,
   ou ela foi fechada). Os estados são `RUNNING`, `STARTING`, `STOPPED`, `NOT_INSTALLED` e `NO_TRAY`, derivados dos fatos e do
@@ -42,6 +45,9 @@ bandeja (tarefa do grupo Usuários, ADR-0025, item 7).
 - Vale **uma vez por bandeja**, na primeira resposta depois de 15 s (o app do Ollama, se ele mesmo sobe no login, ganha esse
   tempo para trazer o servidor): se o servidor já estava no ar, ou se a pessoa o desligou depois, a bandeja não o liga de novo.
   Ligar de novo é o item do menu ou o **Ligar agora**.
+- A bandeja sobe o servidor com a configuração padrão do Ollama (porta 11434). Se o endereço de Sistema for outro, o
+  servidor que ela sobe não responde ali e o estado volta a "fora do ar": o endereço de outra porta fica fora desta
+  decisão ([#620](https://github.com/Arthur-Luciani/financas/issues/620)).
 
 ### 3. A bandeja continua genérica: o `app.json` declara o companheiro
 O código comum (`installer/tray/DomusTray.cs`) não cita o Ollama. O manifesto ganha um campo opcional:

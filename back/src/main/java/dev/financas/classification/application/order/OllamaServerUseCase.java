@@ -15,8 +15,10 @@ import dev.financas.classification.domain.order.TrayReport;
 /**
  * Ligar o servidor do Ollama (ADR-0054): o estado para a tela Sistema, o pedido de ligar e a opção de ligar sozinho. O
  * serviço roda como {@code NT SERVICE\cofre}: não vê os modelos do perfil nem abre processo na sessão de ninguém, então
- * quem liga é a bandeja do Cofre, que consulta {@link #report} a cada poucos segundos e recebe o que fazer. O estado
- * (a última fala da bandeja e o pedido) fica na memória: se o serviço reinicia, a bandeja fala de novo em segundos.
+ * quem liga é a bandeja do Cofre, que consulta {@link #report} a cada poucos segundos e recebe o que fazer. O pedido
+ * de ligar é entregue em toda consulta até a bandeja contar que subiu o servidor (uma resposta perdida não perde o
+ * pedido), e ela não sobe o servidor duas vezes. O estado (a última fala da bandeja e o pedido) fica na memória: se o
+ * serviço reinicia, a bandeja fala de novo em segundos.
  * Quando o Ollama passa de fora para no ar, as buscas do pedido que esperavam por ele são retomadas na hora
  * ({@link OrderSearchWaits#sourceIsBack}), sem esperar o recuo.
  */
@@ -58,7 +60,7 @@ public class OllamaServerUseCase {
 	}
 
 	/**
-	 * Pede para a bandeja ligar o servidor: ela pega o pedido na próxima consulta (até uns 5 s). Sem fazer nada se já
+	 * Pede para a bandeja ligar o servidor: ela vê o pedido na próxima consulta (até uns 5 s). Sem fazer nada se já
 	 * responde ou já está subindo.
 	 *
 	 * @throws IllegalStateException se não dá para ligar agora (Ollama não instalado, bandeja fora do ar) ou na demonstração
@@ -102,7 +104,8 @@ public class OllamaServerUseCase {
 
 	/**
 	 * A consulta da bandeja (a cada poucos segundos): ela conta se achou o programa e se está subindo o servidor, e
-	 * recebe se ele responde, se há pedido de ligar (entregue uma vez só) e se deve ligá-lo ao entrar no Windows.
+	 * recebe se ele responde, se há pedido de ligar (entregue até ela contar que subiu o servidor) e se deve ligá-lo ao
+	 * entrar no Windows.
 	 */
 	public TrayAnswer report(boolean installed, boolean launching) {
 		boolean running = model.checkServer().ok();
@@ -110,10 +113,10 @@ public class OllamaServerUseCase {
 		boolean back;
 		synchronized (this) {
 			Instant now = clock.instant();
-			boolean pending = server.observed(running, null).startPending(now);
-			back = observe(running, new TrayReport(installed, launching || pending, now));
-			if (pending) {
-				server = server.taken();
+			back = observe(running, new TrayReport(installed, launching, now));
+			boolean pending = server.startPending(now) && !launching;
+			if (launching) {
+				server = server.launched();
 			}
 			answer = new TrayAnswer(running, pending, startup.onLogin());
 		}
@@ -153,7 +156,7 @@ public class OllamaServerUseCase {
 	 * A resposta à bandeja.
 	 *
 	 * @param running        o Ollama responde: ela não liga nada
-	 * @param startRequested a pessoa pediu para ligar agora (entregue uma vez só)
+	 * @param startRequested a pessoa pediu para ligar agora e a bandeja ainda não contou que subiu o servidor
 	 * @param startOnLogin   a opção de ligar quando o PC ligar está ligada
 	 */
 	public record TrayAnswer(boolean running, boolean startRequested, boolean startOnLogin) {

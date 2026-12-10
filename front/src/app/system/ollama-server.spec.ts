@@ -92,6 +92,22 @@ describe('servidor do Ollama', () => {
     http.expectNone('/api/orders/ollama');
   });
 
+  it('uma falha de rede na conferência não para de conferir enquanto está ligando', async () => {
+    await render(state('STARTING'));
+
+    vi.advanceTimersByTime(OLLAMA_POLL_MS);
+    http.expectOne({ method: 'GET', url: '/api/orders/ollama' }).error(new ProgressEvent('error'));
+    await settle();
+    expect(el.querySelector('.alert-error')).not.toBeNull();
+
+    vi.advanceTimersByTime(OLLAMA_POLL_MS);
+    http.expectOne({ method: 'GET', url: '/api/orders/ollama' }).flush(state('RUNNING'));
+    await settle();
+
+    expect(tag()).toBe('no ar');
+    expect(el.querySelector('.alert-error')).toBeNull();
+  });
+
   it('o 409 do pedido aparece no cartão, e o estado é conferido de novo', async () => {
     await render(state('STOPPED'));
 

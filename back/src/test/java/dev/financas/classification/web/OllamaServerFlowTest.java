@@ -30,8 +30,8 @@ import dev.financas.boot.support.MutableClock;
 import dev.financas.classification.infra.order.FakeOllama;
 
 /**
- * Ligar o Ollama pelo Cofre e pela bandeja (ADR-0054), pela API: o estado, o pedido de ligar entregue uma vez só à
- * bandeja, a opção de ligar ao entrar no Windows e o que acontece sem a bandeja ou sem o Ollama instalado. O Ollama é o
+ * Ligar o Ollama pelo Cofre e pela bandeja (ADR-0054), pela API: o estado, o pedido de ligar entregue à
+ * bandeja até ela confirmar, a opção de ligar ao entrar no Windows e o que acontece sem a bandeja ou sem o Ollama instalado. O Ollama é o
  * {@link FakeOllama}; a bandeja é o teste, que faz a consulta que ela faz.
  */
 @Import(OllamaServerFlowTest.FakeConfig.class)
@@ -140,7 +140,7 @@ class OllamaServerFlowTest extends FlowTest {
 	}
 
 	@Test
-	void theStartRequestReachesTheTrayOnceAndTheStateIsStartingUntilTheOllamaResponds() {
+	void theStartRequestKeepsReachingTheTrayUntilItConfirmsTheLaunchAndTheStateIsStartingUntilTheOllamaResponds() {
 		tray(true, false);
 
 		JsonNode requested = api().post(null, "/api/orders/ollama/start").ok();
@@ -149,13 +149,18 @@ class OllamaServerFlowTest extends FlowTest {
 		JsonNode answer = tray(true, false);
 		assertThat(answer.get("startRequested").asBoolean()).isTrue();
 		assertThat(answer.get("running").asBoolean()).isFalse();
+		// uma resposta perdida não perde o pedido: a bandeja ainda não contou que subiu o servidor
+		assertThat(tray(true, false).get("startRequested").asBoolean()).isTrue();
 		assertThat(state().get("status").asString()).isEqualTo("STARTING");
+
 		assertThat(tray(true, true).get("startRequested").asBoolean()).isFalse();
 		assertThat(state().get("status").asString()).isEqualTo("STARTING");
+		assertThat(tray(true, true).get("startRequested").asBoolean()).isFalse();
 
 		ollama.down = false;
 		JsonNode up = tray(true, false);
 		assertThat(up.get("running").asBoolean()).isTrue();
+		assertThat(up.get("startRequested").asBoolean()).isFalse();
 		assertThat(state().get("status").asString()).isEqualTo("RUNNING");
 	}
 
@@ -163,11 +168,12 @@ class OllamaServerFlowTest extends FlowTest {
 	void aLaunchThatDidNotComeUpGoesBackToStopped() {
 		tray(true, false);
 		api().post(null, "/api/orders/ollama/start").ok();
-		tray(true, false);
+		tray(true, true);
 
 		tray(true, false);
 
 		assertThat(state().get("status").asString()).isEqualTo("STOPPED");
+		assertThat(tray(true, false).get("startRequested").asBoolean()).isFalse();
 	}
 
 	@Test
@@ -176,8 +182,21 @@ class OllamaServerFlowTest extends FlowTest {
 		api().post(null, "/api/orders/ollama/start").ok();
 
 		clock.advance(Duration.ofSeconds(91));
-		tray(true, false);
 
+		assertThat(tray(true, false).get("startRequested").asBoolean()).isFalse();
+		assertThat(state().get("status").asString()).isEqualTo("STOPPED");
+	}
+
+	@Test
+	void aRequestDoesNotFireAfterTheOllamaCameUpByItselfAndWentDownAgain() {
+		tray(true, false);
+		api().post(null, "/api/orders/ollama/start").ok();
+
+		ollama.down = false;
+		tray(true, false);
+		ollama.down = true;
+
+		assertThat(tray(true, false).get("startRequested").asBoolean()).isFalse();
 		assertThat(state().get("status").asString()).isEqualTo("STOPPED");
 	}
 
@@ -186,8 +205,7 @@ class OllamaServerFlowTest extends FlowTest {
 		tray(true, false);
 		api().post(null, "/api/orders/ollama/start").ok();
 		assertThat(api().post(null, "/api/orders/ollama/start").ok().get("status").asString()).isEqualTo("STARTING");
-		assertThat(tray(true, false).get("startRequested").asBoolean()).isTrue();
-		assertThat(tray(true, false).get("startRequested").asBoolean()).isFalse();
+		assertThat(tray(true, true).get("startRequested").asBoolean()).isFalse();
 
 		ollama.down = false;
 		assertThat(api().post(null, "/api/orders/ollama/start").ok().get("status").asString()).isEqualTo("RUNNING");

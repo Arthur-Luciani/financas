@@ -81,12 +81,24 @@ class OllamaServerTest {
 	}
 
 	@Test
-	void aRequestIsPendingOnlyUntilTheTrayTakesIt() {
+	void aRequestIsPendingUntilTheTrayConfirmsItLaunchedTheServer() {
 		OllamaServer requested = new OllamaServer(false, tray(true, false, 1), NOW.minusSeconds(3));
 
 		assertThat(requested.startPending(NOW)).isTrue();
-		assertThat(requested.taken().startPending(NOW)).isFalse();
-		assertThat(requested.taken().startRequestedAt()).isNull();
+		assertThat(requested.launched().startPending(NOW)).isFalse();
+		assertThat(requested.launched().startRequestedAt()).isNull();
+	}
+
+	@Test
+	void anOllamaThatRespondsDropsThePendingRequestSoItDoesNotFireAfterALaterStop() {
+		OllamaServer requested = new OllamaServer(false, tray(true, false, 1), NOW.minusSeconds(3));
+
+		OllamaServer cameUp = requested.observed(true, null);
+		OllamaServer stoppedAgain = cameUp.observed(false, null);
+
+		assertThat(cameUp.startRequestedAt()).isNull();
+		assertThat(stoppedAgain.startPending(NOW)).isFalse();
+		assertThat(stoppedAgain.status(NOW)).isEqualTo(OllamaStatus.STOPPED);
 	}
 
 	@Test
