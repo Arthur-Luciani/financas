@@ -35,18 +35,21 @@ class EventExecutors implements AsyncConfigurer {
 
 	private final ObjectProvider<EventRetry> retry;
 
-	EventExecutors(ObjectProvider<EventRetry> retry) {
+	private final EventWorkGate gate;
+
+	EventExecutors(ObjectProvider<EventRetry> retry, EventWorkGate gate) {
 		this.retry = retry;
+		this.gate = gate;
 	}
 
 	@Bean(name = CNPJ)
 	ThreadPoolTaskExecutor cnpjExecutor() {
-		return single(CNPJ);
+		return single(CNPJ, gate);
 	}
 
 	@Bean(name = PEDIDOS)
 	ThreadPoolTaskExecutor pedidosExecutor() {
-		return single(PEDIDOS);
+		return single(PEDIDOS, gate);
 	}
 
 	@Override
@@ -67,12 +70,13 @@ class EventExecutors implements AsyncConfigurer {
 		};
 	}
 
-	private static ThreadPoolTaskExecutor single(String name) {
+	private static ThreadPoolTaskExecutor single(String name, EventWorkGate gate) {
 		ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
 		executor.setCorePoolSize(1);
 		executor.setMaxPoolSize(1);
 		executor.setThreadNamePrefix(name + "-");
 		executor.setDaemon(true);
+		executor.setTaskDecorator(gate::guard);
 		executor.setWaitForTasksToCompleteOnShutdown(false);
 		return executor;
 	}

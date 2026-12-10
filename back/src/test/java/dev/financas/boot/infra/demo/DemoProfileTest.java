@@ -55,6 +55,14 @@ class DemoProfileTest {
 		}
 	}
 
+	@Autowired
+	private dev.financas.boot.infra.events.EventWorkGate gate;
+
+	@Test
+	void theSeedLeavesTheBackgroundWorkGateOpen() {
+		assertThat(gate.isOpen()).isTrue();
+	}
+
 	@Test
 	void theSourceIsTheDemoOne() {
 		assertThat(gateway).isInstanceOf(DemoGateway.class);
