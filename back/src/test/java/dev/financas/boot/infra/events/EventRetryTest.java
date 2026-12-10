@@ -1,6 +1,7 @@
 package dev.financas.boot.infra.events;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -238,6 +239,31 @@ class EventRetryTest {
 		assertThat(jdbc.sql("SELECT status FROM event_publication WHERE id = :id")
 			.param("id", resubmittedBeforeTheCrash.toString()).query(String.class).single()).isEqualTo("FAILED");
 		assertThat(resubmitted).containsExactly(Set.of(published));
+	}
+
+	@Test
+	void aBusyDatabaseOnStartupDoesNotBringTheAppDownAndTheUntouchedGoOutOnTheNextAttempt() throws Exception {
+		UUID untouched = publish("a");
+		String file = jdbc.sql("PRAGMA database_list").query().listOfRows().getFirst().get("file").toString();
+		ArgumentCaptor<Runnable> again = ArgumentCaptor.forClass(Runnable.class);
+
+		// outro gravador segura o lock além do busy_timeout (#604): a subida não pode cair com SQLITE_BUSY
+		try (java.sql.Connection writer = java.sql.DriverManager.getConnection("jdbc:sqlite:" + file);
+				java.sql.Statement st = writer.createStatement()) {
+			st.execute("BEGIN IMMEDIATE");
+			st.execute("UPDATE event_publication SET status = status");
+
+			assertThatCode(retry::start).doesNotThrowAnyException();
+			assertThat(resubmitted).isEmpty();
+
+			verify(scheduler, org.mockito.Mockito.atLeastOnce()).schedule(again.capture(), any(Instant.class));
+			assertThat(lastScheduled()).isEqualTo(clock.instant().plus(EventRetry.waitFor(1)));
+			st.execute("COMMIT");
+		}
+
+		again.getValue().run();
+
+		assertThat(resubmitted).containsExactly(Set.of(untouched));
 	}
 
 	@Test

@@ -127,6 +127,28 @@ class EventRetry {
 	/** A subida: reenvia na hora o que nunca foi tratado e recomeça a espera do que esperava. */
 	@EventListener(ApplicationReadyEvent.class)
 	synchronized void start() {
+		try {
+			startUp();
+		}
+		catch (RuntimeException e) {
+			// O banco é de um arquivo só: na subida outros gravadores (a carga, os listeners em segundo plano, os
+			// bootstraps) disputam o lock, e um SQLITE_BUSY aqui derrubaria o contexto inteiro (#604). O reenvio não
+			// some: recomeça em 1 minuto, como o resubmit que falha.
+			log.warn("Não foi possível reenviar as publicações na subida, nova tentativa em 1 minuto: {}", e.toString(), e);
+			cancelPending();
+			pendingAt = clock.instant().plus(waitFor(1));
+			pending = scheduler.schedule(this::startAgain, pendingAt);
+		}
+	}
+
+	/** A nova tentativa da subida: a hora marcada já passou, então o agendamento pendente é este e se limpa. */
+	private synchronized void startAgain() {
+		pending = null;
+		pendingAt = null;
+		start();
+	}
+
+	private void startUp() {
 		Instant now = clock.instant();
 		// O que o Cofre largou no meio (PUBLISHED, PROCESSING ou RESUBMITTED) vira FAILED: só o FAILED é reenviável.
 		try {
@@ -207,7 +229,7 @@ class EventRetry {
 		if (ids.isEmpty()) {
 			return;
 		}
-		ids.forEach(repository::clearRetry);
+		repository.clearRetry(ids);
 		try {
 			resubmitter.accept(ids);
 		}
