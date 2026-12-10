@@ -64,6 +64,11 @@ class EventRetry {
 
 	private Instant pendingAt;
 
+	/** A subida já marcou as largadas como falhas (a nova tentativa não repete) e o que ela já reenviou (#604). */
+	private boolean staleSwept;
+
+	private final Set<UUID> sentOnStart = new java.util.HashSet<>();
+
 	/**
 	 * O {@link FailedEventPublications} só reenvia o que está em {@code FAILED}, e só depois de ler o lote: o filtro
 	 * entra depois do limite. Por isso o lote e o "em voo" não limitam nada aqui (quem decide o que sai é o
@@ -127,13 +132,46 @@ class EventRetry {
 	/** A subida: reenvia na hora o que nunca foi tratado e recomeça a espera do que esperava. */
 	@EventListener(ApplicationReadyEvent.class)
 	synchronized void start() {
-		Instant now = clock.instant();
-		// O que o Cofre largou no meio (PUBLISHED, PROCESSING ou RESUBMITTED) vira FAILED: só o FAILED é reenviável.
+		staleSwept = false;
+		sentOnStart.clear();
+		startWithMemory();
+	}
+
+	/** A subida, sabendo o que uma tentativa anterior dela já fez (a nova tentativa não repete). */
+	private void startWithMemory() {
 		try {
-			repository.markStaleFailed();
+			startUp();
 		}
 		catch (RuntimeException e) {
-			log.warn("Não foi possível marcar as publicações largadas como falhas: {}", e.toString(), e);
+			// O banco é de um arquivo só: na subida outros gravadores (a carga, os listeners em segundo plano, os
+			// bootstraps) disputam o lock, e um SQLITE_BUSY aqui derrubaria o contexto inteiro (#604). O reenvio não
+			// some: recomeça em 1 minuto, como o resubmit que falha.
+			log.warn("Não foi possível reenviar as publicações na subida, nova tentativa em 1 minuto: {}", e.toString(), e);
+			cancelPending();
+			pendingAt = clock.instant().plus(waitFor(1));
+			pending = scheduler.schedule(this::startAgain, pendingAt);
+		}
+	}
+
+	/** A nova tentativa da subida: a hora marcada já passou, então o agendamento pendente é este e se limpa. */
+	synchronized void startAgain() {
+		pending = null;
+		pendingAt = null;
+		startWithMemory();
+	}
+
+	private void startUp() {
+		Instant now = clock.instant();
+		// O que o Cofre largou no meio (PUBLISHED, PROCESSING ou RESUBMITTED) vira FAILED: só o FAILED é reenviável.
+		// Só na primeira tentativa: numa nova tentativa da subida (#604) o que está em andamento é desta execução.
+		if (!staleSwept) {
+			staleSwept = true;
+			try {
+				repository.markStaleFailed();
+			}
+			catch (RuntimeException e) {
+				log.warn("Não foi possível marcar as publicações largadas como falhas: {}", e.toString(), e);
+			}
 		}
 		Set<UUID> untouched = new java.util.LinkedHashSet<>();
 		for (RetryState state : repository.incomplete()) {
@@ -144,7 +182,10 @@ class EventRetry {
 				repository.scheduleRetry(state.id(), now.plus(waitFor(Math.max(state.sourceFailures(), state.itemFailures()))));
 			}
 		}
+		// o que a tentativa anterior já reenviou não sai de novo
+		untouched.removeAll(sentOnStart);
 		resubmit(untouched);
+		sentOnStart.addAll(untouched);
 		repository.deleteCompletedPublicationsBefore(now.minus(KEEP_COMPLETED));
 		reschedule();
 	}
@@ -207,7 +248,7 @@ class EventRetry {
 		if (ids.isEmpty()) {
 			return;
 		}
-		ids.forEach(repository::clearRetry);
+		repository.clearRetry(ids);
 		try {
 			resubmitter.accept(ids);
 		}

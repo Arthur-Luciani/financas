@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -349,8 +350,15 @@ class SqliteEventPublicationRepository implements EventPublicationRepository {
 				+ "last_failure = NULL WHERE id = :id AND completion_date IS NULL").param("id", id.toString()).update();
 	}
 
-	void clearRetry(UUID id) {
-		jdbc.sql("UPDATE event_publication SET next_retry_at = NULL WHERE id = :id").param("id", id.toString()).update();
+	/** Tira a hora marcada de todas, em poucas instruções em vez de uma por publicação (#604). */
+	void clearRetry(Collection<UUID> ids) {
+		List<String> all = ids.stream().map(UUID::toString).toList();
+		// em pedaços: o SQLite limita os parâmetros de uma instrução
+		for (int from = 0; from < all.size(); from += 500) {
+			jdbc.sql("UPDATE event_publication SET next_retry_at = NULL WHERE id IN (:ids)")
+				.param("ids", all.subList(from, Math.min(from + 500, all.size())))
+				.update();
+		}
 	}
 
 	void scheduleRetry(UUID id, Instant at) {
