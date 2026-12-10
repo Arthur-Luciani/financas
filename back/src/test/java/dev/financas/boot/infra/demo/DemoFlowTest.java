@@ -144,7 +144,8 @@ class DemoFlowTest extends DemoFlowBase {
 	@Test
 	@Order(6)
 	void theOrdersOfTheFictionalMailboxNameTwoExpensesInOneChangeSetThatCanBeUndone() throws InterruptedException {
-		long deadline = System.nanoTime() + java.time.Duration.ofSeconds(20).toNanos();
+		// o trabalhador busca os ~260 gastos da demonstração um a um antes de aplicar os nomes: no CI lento passou de 20 s
+		long deadline = System.nanoTime() + java.time.Duration.ofSeconds(90).toNanos();
 		List<String> names = List.of();
 		while (System.nanoTime() < deadline) {
 			names = list(get("/api/transactions?from=2026-01-01&to=2026-12-31")).stream()
