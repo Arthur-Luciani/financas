@@ -10,7 +10,7 @@
 //   <App>.exe --registro <apps\id.json> [--open]
 //   --open: abre o navegador (atalho do Menu Iniciar); no login, só aparece o ícone.
 //
-// O programa companheiro (ADR-0054, o Ollama do Cofre): se o registro declara um `companheiro`, o menu mostra o estado
+// O programa companheiro (ADR-0054, o Ollama do app): se o registro declara um `companheiro`, o menu mostra o estado
 // dele ("Ollama · no ar") e "Ligar o Ollama". A bandeja roda na conta de quem entrou no Windows, então só ela enxerga o
 // programa e os modelos do perfil e abre processo na sessão do usuário; o serviço não. A cada ciclo ela POSTa na `api`
 // do companheiro se achou o programa e se está subindo o servidor, e recebe se ele já responde, se a pessoa pediu para
