@@ -50,7 +50,10 @@ o domínio diz "isto aconteceu, com estes dados", e quem precisa reage a esses d
    despertador único (não periódico), que agenda o próximo reenvio vencido; quando uma publicação de um listener dá certo,
    as dele que esperavam por fonte fora são reenviadas na hora (a fonte voltou). **Com o app desligado, a espera não corre:** na
    subida, a espera da vez recomeça contada da subida, e a publicação que nunca chegou a ser tratada (o app caiu antes)
-   é entregue na hora.
+   é entregue na hora. "Largada" é só a publicada **antes de a execução nascer**: a publicada depois é desta, e o listener
+   dela pode estar rodando (a carga da demonstração, os bootstraps da subida), então a subida não a marca como falha nem a
+   reenvia (senão o listener rodaria duas vezes, #618). O reenvio nunca deixa o `SQLITE_BUSY` subir a quem o pediu (o
+   "tentar de novo", a fonte que volta): a publicação fica como estava ou ganha nova hora em 1 minuto.
 7. **Comando não é evento.** O pedido da pessoa (o "buscar de novo" de um pedido) entra pela API e chama o caso de uso
    direto, de forma síncrona, com o resultado ou o erro na resposta.
 8. **O lote fica como unidade do desfazer.** Sai o `BatchRecorded` (o aviso depois do commit do lote) e os trabalhadores

@@ -230,7 +230,7 @@ class SqliteEventPublicationRepository implements EventPublicationRepository {
 
 	/** O estado de reenvio de uma publicação. */
 	record RetryState(UUID id, String listenerId, Status status, int sourceFailures, int itemFailures,
-			Instant nextRetryAt) {
+			Instant nextRetryAt, Instant publicationDate) {
 	}
 
 	Optional<RetryState> retryState(UUID id) {
@@ -245,13 +245,16 @@ class SqliteEventPublicationRepository implements EventPublicationRepository {
 	}
 
 	/**
-	 * Na subida, o que ficou incompleto sem estar {@code FAILED} (o Cofre caiu antes de tratar, no meio ou antes de o
-	 * reenvio terminar) passa a {@code FAILED}, o único estado que o {@code FailedEventPublications} reenvia. Não mexe
-	 * nas contagens nem na hora marcada.
+	 * Na subida, o que uma execução anterior largou incompleto sem estar {@code FAILED} (o Cofre caiu antes de tratar,
+	 * no meio ou antes de o reenvio terminar) passa a {@code FAILED}, o único estado que o
+	 * {@code FailedEventPublications} reenvia. Largada é a publicada antes de {@code runStartedAt}: a publicada depois é
+	 * desta execução, e o listener dela ainda pode estar rodando (#618). Não mexe nas contagens nem na hora marcada.
 	 */
-	void markStaleFailed() {
-		jdbc.sql("UPDATE event_publication SET status = :failed WHERE completion_date IS NULL AND status <> :failed")
+	void markStaleFailed(Instant runStartedAt) {
+		jdbc.sql("UPDATE event_publication SET status = :failed WHERE completion_date IS NULL AND status <> :failed "
+				+ "AND publication_date < :before")
 			.param("failed", Status.FAILED.name())
+			.param("before", text(runStartedAt))
 			.update();
 	}
 
@@ -344,10 +347,20 @@ class SqliteEventPublicationRepository implements EventPublicationRepository {
 		}
 	}
 
-	/** Zera as contagens de falha: a publicação recomeça do zero. */
-	void resetFailures(UUID id) {
-		jdbc.sql("UPDATE event_publication SET source_failures = 0, item_failures = 0, next_retry_at = NULL, "
-				+ "last_failure = NULL WHERE id = :id AND completion_date IS NULL").param("id", id.toString()).update();
+	/**
+	 * Zera as contagens de falha: as publicações recomeçam do zero e ficam com o reenvio vencido em {@code dueAt}, para
+	 * que nenhuma fique sem hora se o reenvio que vem em seguida não sair (o banco ocupado, #618). Em poucas instruções
+	 * (uma por pedaço) em vez de uma por publicação: com o banco ocupado, ou todas as de um pedaço recomeçam ou nenhuma.
+	 */
+	void resetFailures(Collection<UUID> ids, Instant dueAt) {
+		List<String> all = ids.stream().map(UUID::toString).toList();
+		for (int from = 0; from < all.size(); from += 500) {
+			jdbc.sql("UPDATE event_publication SET source_failures = 0, item_failures = 0, next_retry_at = :due, "
+					+ "last_failure = NULL WHERE id IN (:ids) AND completion_date IS NULL")
+				.param("due", text(dueAt))
+				.param("ids", all.subList(from, Math.min(from + 500, all.size())))
+				.update();
+		}
 	}
 
 	/** Tira a hora marcada de todas, em poucas instruções em vez de uma por publicação (#604). */
@@ -369,14 +382,15 @@ class SqliteEventPublicationRepository implements EventPublicationRepository {
 	}
 
 	private String retrySelect() {
-		return "SELECT id, listener_id, status, source_failures, item_failures, next_retry_at FROM event_publication";
+		return "SELECT id, listener_id, status, source_failures, item_failures, next_retry_at, publication_date "
+				+ "FROM event_publication";
 	}
 
 	private RetryState retry(ResultSet rs, int row) throws SQLException {
 		String next = rs.getString("next_retry_at");
 		return new RetryState(UUID.fromString(rs.getString("id")), rs.getString("listener_id"),
 				Status.valueOf(rs.getString("status")), rs.getInt("source_failures"), rs.getInt("item_failures"),
-				next == null ? null : Instant.parse(next));
+				next == null ? null : Instant.parse(next), Instant.parse(rs.getString("publication_date")));
 	}
 
 	private List<TargetEventPublication> query(String sql) {

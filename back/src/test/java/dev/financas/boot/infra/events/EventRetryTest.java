@@ -70,7 +70,20 @@ class EventRetryTest {
 		clock = new MutableClock(START, ZoneOffset.UTC);
 		scheduler = mock(TaskScheduler.class);
 		when(scheduler.schedule(any(Runnable.class), any(Instant.class))).thenAnswer(call -> mock(ScheduledFuture.class));
-		retry = new EventRetry(repository, resubmitted::add, scheduler, clock);
+		retry = newRetry();
+	}
+
+	private EventRetry newRetry() {
+		return new EventRetry(repository, resubmitted::add, scheduler, clock);
+	}
+
+	/**
+	 * O Cofre desligou e subiu de novo: o que já estava no registro é de uma execução anterior, e o que for publicado
+	 * daqui em diante é desta (o {@link EventRetry} marca o início de cada execução ao nascer).
+	 */
+	private void restartTheApp() {
+		clock.advance(Duration.ofMinutes(1));
+		retry = newRetry();
 	}
 
 	record Fato(String nome) {
@@ -216,6 +229,7 @@ class EventRetryTest {
 		}
 		// o app ficou desligado por um dia: o tempo parado não conta
 		clock.advance(Duration.ofDays(1));
+		restartTheApp();
 
 		retry.start();
 
@@ -231,6 +245,7 @@ class EventRetryTest {
 		UUID resubmittedBeforeTheCrash = publish("b");
 		failItem(resubmittedBeforeTheCrash);
 		repository.markResubmitted(resubmittedBeforeTheCrash, clock.instant());
+		restartTheApp();
 
 		retry.start();
 
@@ -246,6 +261,7 @@ class EventRetryTest {
 		UUID untouched = publish("a");
 		String file = jdbc.sql("PRAGMA database_list").query().listOfRows().getFirst().get("file").toString();
 		ArgumentCaptor<Runnable> again = ArgumentCaptor.forClass(Runnable.class);
+		restartTheApp();
 
 		// outro gravador segura o lock além do busy_timeout (#604): a subida não pode cair com SQLITE_BUSY
 		try (java.sql.Connection writer = java.sql.DriverManager.getConnection("jdbc:sqlite:" + file);
@@ -269,6 +285,7 @@ class EventRetryTest {
 	@Test
 	void aSecondStartupAttemptDoesNotResendWhatTheFirstOneSentNorSweepItWhileItRuns() {
 		UUID sent = publish("a");
+		restartTheApp();
 		retry.start();
 		// o listener já pegou a publicação reenviada
 		jdbc.sql("UPDATE event_publication SET status = 'PROCESSING' WHERE id = :id").param("id", sent.toString()).update();
@@ -278,6 +295,114 @@ class EventRetryTest {
 		assertThat(resubmitted).containsExactly(Set.of(sent));
 		assertThat(jdbc.sql("SELECT status FROM event_publication WHERE id = :id").param("id", sent.toString())
 			.query(String.class).single()).isEqualTo("PROCESSING");
+	}
+
+	@Test
+	void onStartupWhatThisRunPublishedAndStillRunsIsLeftAloneAndWhatTheLastRunLeftIsStillSwept() {
+		UUID leftByTheLastRun = publish("de antes");
+		UUID failedBeforeTheCrash = publish("falhou antes");
+		failItem(failedBeforeTheCrash);
+		restartTheApp();
+		UUID published = publish("em andamento");
+		UUID processing = publish("rodando");
+		jdbc.sql("UPDATE event_publication SET status = 'PROCESSING' WHERE id = :id").param("id", processing.toString()).update();
+		UUID failedThisRun = publish("falhou agora");
+		failItem(failedThisRun);
+		Instant failedAt = nextRetry(failedThisRun);
+		clock.advance(Duration.ofSeconds(30));
+
+		retry.start();
+
+		// a desta execução (ainda no listener) não vira FAILED nem é reenviada, e a espera dela não é refeita
+		assertThat(status(published)).isEqualTo("PUBLISHED");
+		assertThat(status(processing)).isEqualTo("PROCESSING");
+		assertThat(nextRetry(failedThisRun)).isEqualTo(failedAt);
+		// a largada pela execução anterior continua indo
+		assertThat(status(leftByTheLastRun)).isEqualTo("FAILED");
+		assertThat(resubmitted).containsExactly(Set.of(leftByTheLastRun));
+		assertThat(nextRetry(failedBeforeTheCrash)).isEqualTo(clock.instant().plus(Duration.ofMinutes(1)));
+	}
+
+	private String status(UUID id) {
+		return jdbc.sql("SELECT status FROM event_publication WHERE id = :id").param("id", id.toString())
+			.query(String.class).single();
+	}
+
+	/** Outro gravador segura o lock do banco além do {@code busy_timeout} enquanto a ação roda; fechar solta o lock. */
+	private void whileTheDatabaseIsLocked(Runnable action) throws Exception {
+		String file = jdbc.sql("PRAGMA database_list").query().listOfRows().getFirst().get("file").toString();
+		try (java.sql.Connection writer = java.sql.DriverManager.getConnection("jdbc:sqlite:" + file);
+				java.sql.Statement st = writer.createStatement()) {
+			st.execute("BEGIN IMMEDIATE");
+			st.execute("UPDATE event_publication SET status = status");
+			action.run();
+		}
+	}
+
+	@Test
+	void retryNowWithABusyDatabaseDoesNotThrowAndLeavesEverythingAsItWasForTheNextAttempt() throws Exception {
+		UUID parked = publish("parada");
+		for (int i = 0; i < 5; i++) {
+			failItem(parked);
+		}
+		UUID waiting = publish("esperando");
+		failSource(waiting);
+		Instant waitingAt = nextRetry(waiting);
+		resubmitted.clear();
+
+		whileTheDatabaseIsLocked(
+				() -> assertThatCode(() -> assertThat(retry.retryNow()).isZero()).doesNotThrowAnyException());
+
+		assertThat(resubmitted).isEmpty();
+		assertThat(repository.retryState(parked).orElseThrow().itemFailures()).isEqualTo(5);
+		assertThat(nextRetry(parked)).isNull();
+		assertThat(nextRetry(waiting)).isEqualTo(waitingAt);
+		// o banco livre: o "tentar de novo" seguinte funciona
+		assertThat(retry.retryNow()).isEqualTo(2);
+	}
+
+	@Test
+	void retryNowWithABusyDatabaseOnTheClearingOfTheWaitingOnesDoesNotThrow() throws Exception {
+		UUID waiting = publish("esperando");
+		failSource(waiting);
+		resubmitted.clear();
+
+		whileTheDatabaseIsLocked(
+				() -> assertThatCode(() -> assertThat(retry.retryNow()).isZero()).doesNotThrowAnyException());
+
+		assertThat(resubmitted).isEmpty();
+		assertThat(nextRetry(waiting)).isNotNull();
+	}
+
+	@Test
+	void theSourceBeingBackWithABusyDatabaseDoesNotThrowToWhoTold() throws Exception {
+		UUID order = publish("pedido", PublicationTargetIdentifier.of("dev.financas.BuscaDoPedido.on(Gasto)"));
+		failSource(order);
+		resubmitted.clear();
+
+		whileTheDatabaseIsLocked(
+				() -> assertThatCode(() -> retry.sourceIsBackFor("BuscaDoPedido")).doesNotThrowAnyException());
+
+		assertThat(resubmitted).isEmpty();
+		assertThat(nextRetry(order)).isNotNull();
+	}
+
+	@Test
+	void retryNowWhoseResubmissionFailsLeavesTheParkedWithoutFailuresButWithADueTimeSoNoneIsForgotten() {
+		UUID parked = publish("parada");
+		for (int i = 0; i < 5; i++) {
+			failItem(parked);
+		}
+		EventRetry broken = new EventRetry(repository, ids -> {
+			throw new IllegalStateException("fila cheia");
+		}, scheduler, clock);
+
+		assertThat(broken.retryNow()).isZero();
+
+		assertThat(repository.retryState(parked).orElseThrow().itemFailures()).isZero();
+		assertThat(nextRetry(parked)).isNotNull();
+		assertThat(repository.due(clock.instant().plus(EventRetry.waitFor(1)))).extracting(
+				SqliteEventPublicationRepository.RetryState::id).contains(parked);
 	}
 
 	@Test

@@ -3,11 +3,13 @@ package dev.financas.boot.infra.events;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.MethodOrderer;
@@ -50,6 +52,8 @@ class DomainEventsFlowTest extends FlowTest {
 
 		private volatile RuntimeException failWith;
 
+		private volatile CountDownLatch hold;
+
 		// o bean é um proxy (@Async): o teste lê pelos métodos, nunca pelos campos
 		public List<TestEvent> received() {
 			return received;
@@ -63,10 +67,25 @@ class DomainEventsFlowTest extends FlowTest {
 			this.failWith = error;
 		}
 
+		/** O listener que chegar daqui em diante espera o latch (o trabalho "ainda rodando"). */
+		public void holdUntil(CountDownLatch latch) {
+			this.hold = latch;
+		}
+
 		@TransactionalEventListener
 		@Async(EventExecutors.CNPJ)
 		void on(TestEvent event) {
 			threads.add(Thread.currentThread().getName());
+			CountDownLatch holding = hold;
+			if (holding != null) {
+				try {
+					holding.await();
+				}
+				catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+					return;
+				}
+			}
 			if (failWith != null) {
 				throw failWith;
 			}
@@ -106,6 +125,11 @@ class DomainEventsFlowTest extends FlowTest {
 			.stream()
 			.findFirst()
 			.orElse(null);
+	}
+
+	/** Uma data de antes de esta execução subir: a publicação que um Cofre anterior largou (#618). */
+	private static Instant beforeThisRun() {
+		return Instant.now().minus(Duration.ofDays(1));
 	}
 
 	private static void await(BooleanSupplier condition) throws InterruptedException {
@@ -179,7 +203,7 @@ class DomainEventsFlowTest extends FlowTest {
 			.param("listener", listener)
 			.param("type", TestEvent.class.getName())
 			.param("json", "{\"name\":\"queda\",\"value\":9}")
-			.param("at", Instant.now().toString())
+			.param("at", beforeThisRun().toString())
 			.update();
 
 		retry.start();
@@ -201,7 +225,7 @@ class DomainEventsFlowTest extends FlowTest {
 			.param("listener", listener)
 			.param("type", TestEvent.class.getName())
 			.param("json", "{\"name\":\"reenvio\",\"value\":11}")
-			.param("at", Instant.now().minusSeconds(60).toString())
+			.param("at", beforeThisRun().minusSeconds(60).toString())
 			.update();
 
 		retry.start();
@@ -221,5 +245,32 @@ class DomainEventsFlowTest extends FlowTest {
 	void publishingOutsideATransactionIsRefused() {
 		assertThatThrownBy(() -> publisher.publish(new TestEvent("solto", 3))).isInstanceOf(IllegalStateException.class)
 			.hasMessageStartingWith("Evento publicado fora de uma transação");
+	}
+
+	@Test
+	@Order(7)
+	void aPublicationStillRunningWhenTheStartupSweepsIsNotResentSoTheListenerRunsOnce() throws InterruptedException {
+		// o listener desta execução já pegou a publicação e ainda não terminou (a carga da demonstração, os bootstraps)
+		CountDownLatch release = new CountDownLatch(1);
+		recorder.holdUntil(release);
+		int started = recorder.threads().size();
+		try {
+			tx.executeWithoutResult(status -> publisher.publish(new TestEvent("andamento", 21)));
+			await(() -> recorder.threads().size() == started + 1);
+
+			retry.start();
+
+			assertThat(publication("andamento").get("status")).isNotEqualTo("FAILED");
+		}
+		finally {
+			release.countDown();
+			recorder.holdUntil(null);
+		}
+		// a fila do trabalho é uma thread só: o que entra depois só roda depois de tudo o que já estava nela
+		tx.executeWithoutResult(status -> publisher.publish(new TestEvent("depois", 22)));
+		await(() -> recorder.received().contains(new TestEvent("depois", 22)));
+		await(() -> "COMPLETED".equals(publication("andamento").get("status")));
+
+		assertThat(recorder.received().stream().filter(event -> event.name().equals("andamento"))).hasSize(1);
 	}
 }
