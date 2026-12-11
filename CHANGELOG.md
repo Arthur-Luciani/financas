@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.20.0](https://github.com/Arthur-Luciani/financas/compare/v1.19.0...v1.20.0) (2026-12-11)
+
+
+### Features
+
+* **ollama:** ligar o Ollama pela bandeja e por Sistema, e sozinho ao entrar no Windows ([#621](https://github.com/Arthur-Luciani/financas/issues/621)) ([f492c07](https://github.com/Arthur-Luciani/financas/commit/f492c070fc890a8db42bd8c9854cc0a722440afd))
+
+
+### Bug Fixes
+
+* **ledger:** desfazer devolve o nome que uma categoria criada na mesma alteração tomou ([#614](https://github.com/Arthur-Luciani/financas/issues/614)) ([43f925a](https://github.com/Arthur-Luciani/financas/commit/43f925a1028023d2429eafa0483da207d9c41fa7)), closes [#597](https://github.com/Arthur-Luciani/financas/issues/597)
+
 ## [1.19.0](https://github.com/Arthur-Luciani/financas/compare/v1.18.0...v1.19.0) (2026-12-09)
 
 
