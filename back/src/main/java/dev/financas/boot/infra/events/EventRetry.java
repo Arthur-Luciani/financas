@@ -34,7 +34,10 @@ import dev.financas.history.application.SourceUnavailableException;
  * Mantém <b>um</b> agendamento pendente, na hora marcada mais cedo; ao disparar, reenvia as vencidas e reagenda. Quando
  * uma publicação de um listener dá certo, as desse listener que esperavam a fonte são reenviadas na hora. Na subida, a
  * espera da vez recomeça contada da subida (o tempo com o app desligado não conta) e a publicação que nunca chegou a ser
- * tratada é entregue na hora.
+ * tratada é entregue na hora. "Largada" é a publicada antes de esta execução nascer: a publicada depois é desta, e o
+ * listener dela pode estar rodando (a carga da demonstração, os bootstraps), então nem vira falha nem é reenviada (#618).
+ * Nenhum caminho de reenvio deixa o {@code SQLITE_BUSY} subir a quem chamou: a publicação fica como estava ou ganha nova
+ * hora, e o reenvio recomeça sozinho.
  */
 @Component
 class EventRetry {
@@ -59,6 +62,9 @@ class EventRetry {
 	private final TaskScheduler scheduler;
 
 	private final Clock clock;
+
+	/** Quando esta execução nasceu: a publicação anterior a isto foi largada por outra execução (#618). */
+	private final Instant startedAt;
 
 	private ScheduledFuture<?> pending;
 
@@ -91,6 +97,7 @@ class EventRetry {
 		this.resubmitter = resubmitter;
 		this.scheduler = scheduler;
 		this.clock = clock;
+		this.startedAt = clock.instant();
 		repository.whenCompleted(this::sourceIsBack);
 	}
 
@@ -167,7 +174,7 @@ class EventRetry {
 		if (!staleSwept) {
 			staleSwept = true;
 			try {
-				repository.markStaleFailed();
+				repository.markStaleFailed(startedAt);
 			}
 			catch (RuntimeException e) {
 				log.warn("Não foi possível marcar as publicações largadas como falhas: {}", e.toString(), e);
@@ -175,6 +182,10 @@ class EventRetry {
 		}
 		Set<UUID> untouched = new java.util.LinkedHashSet<>();
 		for (RetryState state : repository.incomplete()) {
+			if (!state.publicationDate().isBefore(startedAt)) {
+				// desta execução: o listener ainda roda ou a falha já marcou a hora dela (#618)
+				continue;
+			}
 			if (state.sourceFailures() == 0 && state.itemFailures() == 0) {
 				untouched.add(state.id());
 			}
@@ -184,7 +195,10 @@ class EventRetry {
 		}
 		// o que a tentativa anterior já reenviou não sai de novo
 		untouched.removeAll(sentOnStart);
-		resubmit(untouched);
+		if (!resubmit(untouched)) {
+			// não saíram (banco ocupado): a subida inteira recomeça em 1 minuto, sem dar o que não saiu por enviado
+			throw new IllegalStateException("As publicações da subida não foram reenviadas");
+		}
 		sentOnStart.addAll(untouched);
 		repository.deleteCompletedPublicationsBefore(now.minus(KEEP_COMPLETED));
 		reschedule();
@@ -212,14 +226,24 @@ class EventRetry {
 	 * continua fora, a espera seguinte é a da vez, #550); todas são reenviadas na hora. Devolve quantas.
 	 */
 	synchronized int retryNow() {
-		Set<UUID> parked = repository.incomplete().stream().filter(EventRetry::isParked).map(RetryState::id)
-			.collect(Collectors.toSet());
-		parked.forEach(repository::resetFailures);
-		Set<UUID> all = new java.util.LinkedHashSet<>(parked);
-		repository.waitingForSource().forEach(state -> all.add(state.id()));
-		resubmit(all);
-		reschedule();
-		return all.size();
+		try {
+			Set<UUID> parked = repository.incomplete().stream().filter(EventRetry::isParked).map(RetryState::id)
+				.collect(Collectors.toSet());
+			Set<UUID> all = new java.util.LinkedHashSet<>(parked);
+			repository.waitingForSource().forEach(state -> all.add(state.id()));
+			// vencidas agora: se o reenvio abaixo não sair, o despertador as pega, e nenhuma fica sem hora marcada
+			repository.resetFailures(parked, clock.instant());
+			boolean sent = resubmit(all);
+			reschedule();
+			return sent ? all.size() : 0;
+		}
+		catch (RuntimeException e) {
+			// O banco ocupado não vira erro 500 para a pessoa (#618): nada foi reenviado agora. O que ainda não foi
+			// zerado segue como estava, e o que já foi zerado tem a hora marcada; ela pode tentar de novo.
+			log.warn("Não foi possível reenviar agora: {}", e.toString(), e);
+			rescheduleQuietly();
+			return 0;
+		}
 	}
 
 	/**
@@ -227,36 +251,64 @@ class EventRetry {
 	 * listener (pelo pedaço do nome) que esperavam a fonte são reenviadas na hora, como quando uma delas conclui.
 	 */
 	void sourceIsBackFor(String listener) {
-		repository.waitingForSource().stream()
-			.map(RetryState::listenerId)
-			.filter(id -> id.contains(listener))
-			.distinct()
-			.forEach(this::sourceIsBack);
+		try {
+			repository.waitingForSource().stream()
+				.map(RetryState::listenerId)
+				.filter(id -> id.contains(listener))
+				.distinct()
+				.forEach(this::sourceIsBack);
+		}
+		catch (RuntimeException e) {
+			log.warn("Não foi possível reenviar as publicações que esperavam a fonte: {}", e.toString(), e);
+		}
 	}
 
+	/** Quem chama (o fim de uma publicação que deu certo, a busca da pessoa) não tem o que fazer com o banco ocupado. */
 	private void sourceIsBack(String listenerId) {
-		Set<UUID> waiting = repository.waitingForSource(listenerId).stream().map(RetryState::id).collect(Collectors.toSet());
-		if (!waiting.isEmpty()) {
-			resubmit(waiting);
-			synchronized (this) {
-				reschedule();
+		try {
+			Set<UUID> waiting = repository.waitingForSource(listenerId).stream().map(RetryState::id)
+				.collect(Collectors.toSet());
+			if (!waiting.isEmpty()) {
+				resubmit(waiting);
+				synchronized (this) {
+					reschedule();
+				}
 			}
 		}
+		catch (RuntimeException e) {
+			log.warn("Não foi possível reenviar as publicações de {} que esperavam a fonte: {}", listenerId, e.toString(), e);
+		}
 	}
 
-	private void resubmit(Set<UUID> ids) {
+	/**
+	 * Reenvia: tira a hora marcada e entrega ao registro. Devolve se saiu. Se não saiu, tenta marcar o reenvio para
+	 * dali a 1 minuto; se nem isso (o banco ocupado), a publicação fica como estava, com a hora que já tinha.
+	 */
+	private boolean resubmit(Set<UUID> ids) {
 		if (ids.isEmpty()) {
-			return;
+			return true;
 		}
-		repository.clearRetry(ids);
 		try {
+			repository.clearRetry(ids);
 			resubmitter.accept(ids);
+			return true;
 		}
 		catch (RuntimeException e) {
 			log.warn("Não foi possível reenviar {} publicação(ões): {}", ids.size(), e.toString(), e);
-			// Sem hora marcada a publicação ficaria esquecida até a próxima subida: tenta de novo em 1 minuto.
-			Instant again = clock.instant().plus(waitFor(1));
+			retryInOneMinute(ids);
+			return false;
+		}
+	}
+
+	/** Sem hora marcada a publicação ficaria esquecida até a próxima subida: tenta de novo em 1 minuto. */
+	private void retryInOneMinute(Set<UUID> ids) {
+		Instant again = clock.instant().plus(waitFor(1));
+		try {
 			ids.forEach(id -> repository.scheduleRetry(id, again));
+		}
+		catch (RuntimeException e) {
+			// Desiste na primeira falha: cada tentativa espera o busy_timeout inteiro.
+			log.warn("Não foi possível marcar o reenvio de {} publicação(ões): {}", ids.size(), e.toString(), e);
 		}
 	}
 
@@ -272,6 +324,16 @@ class EventRetry {
 		cancelPending();
 		pendingAt = earliest;
 		pending = scheduler.schedule(this::fire, earliest);
+	}
+
+	/** Para o caminho que já falhou: tenta rearmar o despertador e, se o banco segue ocupado, não falha de novo. */
+	private void rescheduleQuietly() {
+		try {
+			reschedule();
+		}
+		catch (RuntimeException e) {
+			log.warn("Não foi possível rearmar o despertador dos reenvios: {}", e.toString(), e);
+		}
 	}
 
 	private void cancelPending() {
