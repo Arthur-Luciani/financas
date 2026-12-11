@@ -102,6 +102,7 @@ Describe 'Manifesto' {
         $manifest.companheiro.api | Should -Be '/api/orders/ollama/tray'
         @($manifest.companheiro.executaveis).Count | Should -BeGreaterThan 0
         $manifest.companheiro.argumentos | Should -Be 'serve'
+        $manifest.companheiro.ambiente | Should -Be 'OLLAMA_HOST'
     }
 
     It 'companheiro: nome, api com "/" e ao menos um caminho, sem itens vazios' {
@@ -112,6 +113,19 @@ Describe 'Manifesto' {
         { Assert-DomusManifest (New-TestManifest @{ companheiro = [ordered]@{ nome = 'X'; api = '/api/tray'; executaveis = @() } }) } | Should -Throw '*companheiro.executaveis*'
         { Assert-DomusManifest (New-TestManifest @{ companheiro = [ordered]@{ nome = 'X'; api = '/api/tray' } }) } | Should -Throw '*companheiro.executaveis*'
         { Assert-DomusManifest (New-TestManifest @{ companheiro = [ordered]@{ nome = 'X'; api = '/api/tray'; executaveis = @('a.exe', ' ') } }) } | Should -Throw '*companheiro.executaveis*'
+    }
+
+    It 'companheiro: o ambiente, se declarado, é o nome de uma variável de ambiente' {
+        $base = [ordered]@{ nome = 'X'; api = '/api/tray'; executaveis = @('a.exe') }
+        { Assert-DomusManifest (New-TestManifest @{ companheiro = $base }) } | Should -Not -Throw
+        foreach ($name in 'OLLAMA_HOST', '_X1', 'Host') {
+            $withName = [ordered]@{ nome = 'X'; api = '/api/tray'; executaveis = @('a.exe'); ambiente = $name }
+            { Assert-DomusManifest (New-TestManifest @{ companheiro = $withName }) } | Should -Not -Throw -Because $name
+        }
+        foreach ($name in '', ' ', '1X', 'A=B', 'A B', 'A;B', 'Á', "OLLAMA_HOST`n") {
+            $bad = [ordered]@{ nome = 'X'; api = '/api/tray'; executaveis = @('a.exe'); ambiente = $name }
+            { Assert-DomusManifest (New-TestManifest @{ companheiro = $bad }) } | Should -Throw '*companheiro.ambiente*' -Because "'$($name.Trim())'"
+        }
     }
 
     It 'recusa id que não serve de nome de serviço' {
@@ -437,6 +451,7 @@ Describe 'Registro do app no Domus' {
             api         = '/api/tray'
             executaveis = @('%LOCALAPPDATA%\Programs\Ollama\ollama.exe', '%ProgramFiles%\Ollama\ollama.exe')
             argumentos  = 'serve'
+            ambiente    = 'OLLAMA_HOST'
         }
         Register-DomusApp -Layout $layout -Manifest (New-TestManifest @{ companheiro = $companion }) -Version '1.2.3'
         $json = Get-Content -LiteralPath $layout.Registration -Raw -Encoding UTF8
@@ -446,6 +461,17 @@ Describe 'Registro do app no Domus' {
         $registered.api | Should -Be 'http://127.0.0.1:7330/api/tray'
         @($registered.executaveis).Count | Should -Be 2
         $registered.executaveis[0] | Should -Be '%LOCALAPPDATA%\Programs\Ollama\ollama.exe'
+        $registered.argumentos | Should -Be 'serve'
+        $registered.ambiente | Should -Be 'OLLAMA_HOST'
+    }
+
+    It 'o companheiro sem ambiente fica com o campo vazio no registro: a bandeja não passa variável nenhuma' {
+        $layout = New-TestLayout
+        $companion = [ordered]@{ nome = 'Ollama'; api = '/api/tray'; executaveis = @('a.exe'); argumentos = 'serve' }
+        Register-DomusApp -Layout $layout -Manifest (New-TestManifest @{ companheiro = $companion }) -Version '1.2.3'
+
+        $registered = (Get-Content -LiteralPath $layout.Registration -Raw -Encoding UTF8 | ConvertFrom-Json).companheiro
+        $registered.ambiente | Should -BeNullOrEmpty
         $registered.argumentos | Should -Be 'serve'
     }
 

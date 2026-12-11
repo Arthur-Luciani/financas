@@ -213,6 +213,32 @@ class OllamaServerFlowTest extends FlowTest {
 	}
 
 	@Test
+	void theTrayReceivesTheHostAndPortOfTheAddressInSystemSoTheServerItStartsListensThere() throws IOException {
+		// sem a chave no arquivo vale o endereço padrão (o do teste, que aponta para uma porta fechada)
+		assertThat(tray(true, false).get("address").asString()).isEqualTo("127.0.0.1:9");
+
+		Files.createDirectories(file().getParent());
+		Files.writeString(file(), "ollama=http://127.0.0.1:11500\n", StandardCharsets.UTF_8);
+		assertThat(tray(true, false).get("address").asString()).isEqualTo("127.0.0.1:11500");
+
+		api().put(Map.of("ollama", "localhost:11600"), "/api/orders/settings").ok();
+		assertThat(tray(true, false).get("address").asString()).isEqualTo("localhost:11600");
+		assertThat(tray(true, true).get("address").asString()).isEqualTo("localhost:11600");
+	}
+
+	@Test
+	void theTrayNeverReceivesAnAddressFromOutsideTheMachine() throws IOException {
+		Files.createDirectories(file().getParent());
+		Files.writeString(file(), "ollama=http://exemplo.com:11434\n", StandardCharsets.UTF_8);
+
+		// o arquivo editado à mão com um endereço de fora vale o padrão, como no resto do Cofre (ADR-0044, item 1)
+		JsonNode answer = tray(true, false);
+
+		assertThat(answer.get("address").asString()).isEqualTo("127.0.0.1:9");
+		assertThat(answer.toString()).doesNotContain("exemplo.com");
+	}
+
+	@Test
 	void theStartupOptionStartsOffAndIsWrittenToTheFileAndReadByTheTray() throws IOException {
 		assertThat(state().get("startOnLogin").asBoolean()).isFalse();
 		assertThat(tray(true, false).get("startOnLogin").asBoolean()).isFalse();

@@ -69,11 +69,14 @@ class OllamaController {
 		}
 	}
 
-	/** O que a bandeja recebe: o Ollama responde, há pedido de ligar agora e a opção de ligar ao entrar no Windows. */
-	record OllamaTrayView(boolean running, boolean startRequested, boolean startOnLogin) {
+	/**
+	 * O que a bandeja recebe: o Ollama responde, há pedido de ligar agora, a opção de ligar ao entrar no Windows e o
+	 * {@code host:porta} do endereço de Sistema (da própria máquina) em que o servidor tem de escutar.
+	 */
+	record OllamaTrayView(boolean running, boolean startRequested, boolean startOnLogin, @Nullable String address) {
 
 		static OllamaTrayView of(TrayAnswer answer) {
-			return new OllamaTrayView(answer.running(), answer.startRequested(), answer.startOnLogin());
+			return new OllamaTrayView(answer.running(), answer.startRequested(), answer.startOnLogin(), answer.address());
 		}
 	}
 }

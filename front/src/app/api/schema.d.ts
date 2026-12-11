@@ -1624,6 +1624,7 @@ export interface components {
             running: boolean;
             startRequested: boolean;
             startOnLogin: boolean;
+            address: string | null;
         };
         "dev.financas.classification.web.suggestion.JoinSuggestionController.DismissRequest": {
             signature: string | null;

@@ -4666,9 +4666,16 @@
           },
           "startOnLogin" : {
             "type" : "boolean"
+          },
+          "address" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
-        "required" : [ "running", "startOnLogin", "startRequested" ]
+        "required" : [ "address", "running", "startOnLogin", "startRequested" ]
       },
       "dev.financas.classification.web.suggestion.JoinSuggestionController.DismissRequest" : {
         "type" : "object",

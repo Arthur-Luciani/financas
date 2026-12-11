@@ -138,6 +138,10 @@ function Assert-DomusManifest {
         if ($programs.Count -eq 0 -or $blank.Count -gt 0) {
             throw "Manifesto: companheiro.executaveis precisa listar ao menos um caminho (com variáveis do Windows como %LOCALAPPDATA%), sem itens vazios."
         }
+        $environment = Get-DomusField $companion 'ambiente'
+        if ($null -ne $environment -and "$environment" -notmatch '^[A-Za-z_][A-Za-z0-9_]*\z') {
+            throw "Manifesto: companheiro.ambiente precisa ser o nome de uma variável de ambiente (letras, dígitos e '_')."
+        }
     }
     $update = Get-DomusField $Manifest 'atualizacao'
     if ($null -ne $update) {
@@ -683,7 +687,9 @@ function Get-DomusCompanionRegistration {
     <#
       Para a bandeja: o programa companheiro do app (ADR-0054), ou $null se não há. A bandeja consulta `api` a cada poucos
       segundos (conta se achou o programa, recebe se deve ligá-lo) e o sobe escondido, na conta de quem entrou no
-      Windows, procurando o programa nos `executaveis` (variáveis do Windows como %LOCALAPPDATA% valem).
+      Windows, procurando o programa nos `executaveis` (variáveis do Windows como %LOCALAPPDATA% valem). Se declara
+      `ambiente`, é o nome da variável de ambiente pela qual o programa recebe o `host:porta` que o app diz na resposta
+      da consulta (`address`), para o servidor subir onde o app o procura.
     #>
     param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest)
     $companion = Get-DomusField $Manifest 'companheiro'
@@ -694,6 +700,7 @@ function Get-DomusCompanionRegistration {
         api         = "http://127.0.0.1:$($Layout.Port)$($companion.api)"
         executaveis = $programs
         argumentos  = "$(Get-DomusField $companion 'argumentos')"
+        ambiente    = "$(Get-DomusField $companion 'ambiente')"
     }
 }
 
