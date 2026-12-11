@@ -19,6 +19,8 @@ import dev.financas.classification.domain.order.TrayReport;
  * de ligar é entregue em toda consulta até a bandeja contar que subiu o servidor (uma resposta perdida não perde o
  * pedido), e ela não sobe o servidor duas vezes. O estado (a última fala da bandeja e o pedido) fica na memória: se o
  * serviço reinicia, a bandeja fala de novo em segundos.
+ * A resposta traz também o {@code host:porta} do endereço de Sistema, para o servidor que a bandeja sobe escutar onde o
+ * Cofre procura (o manifesto diz por qual variável do ambiente o programa o recebe).
  * Quando o Ollama passa de fora para no ar, as buscas do pedido que esperavam por ele são retomadas na hora
  * ({@link OrderSearchWaits#sourceIsBack}), sem esperar o recuo.
  */
@@ -33,16 +35,20 @@ public class OllamaServerUseCase {
 
 	private final OrderSearchWaits waits;
 
+	private final EmailSettingsStore settings;
+
 	private final Clock clock;
 
 	private OllamaServer server = new OllamaServer(false, null, null);
 
 	private boolean wasRunning;
 
-	public OllamaServerUseCase(OrderModel model, OllamaStartup startup, OrderSearchWaits waits, Clock clock) {
+	public OllamaServerUseCase(OrderModel model, OllamaStartup startup, OrderSearchWaits waits,
+			EmailSettingsStore settings, Clock clock) {
 		this.model = model;
 		this.startup = startup;
 		this.waits = waits;
+		this.settings = settings;
 		this.clock = clock;
 	}
 
@@ -105,10 +111,11 @@ public class OllamaServerUseCase {
 	/**
 	 * A consulta da bandeja (a cada poucos segundos): ela conta se achou o programa e se está subindo o servidor, e
 	 * recebe se ele responde, se há pedido de ligar (entregue até ela contar que subiu o servidor) e se deve ligá-lo ao
-	 * entrar no Windows.
+	 * entrar no Windows, com o {@code host:porta} em que o servidor tem de subir para responder no endereço de Sistema.
 	 */
 	public TrayAnswer report(boolean installed, boolean launching) {
 		boolean running = model.checkServer().ok();
+		String address = address(); // lê o arquivo: fora do bloqueio, como a medida do servidor
 		TrayAnswer answer;
 		boolean back;
 		synchronized (this) {
@@ -118,7 +125,7 @@ public class OllamaServerUseCase {
 			if (launching) {
 				server = server.launched();
 			}
-			answer = new TrayAnswer(running, pending, startup.onLogin());
+			answer = new TrayAnswer(running, pending, startup.onLogin(), address);
 		}
 		resumeIf(back);
 		return answer;
@@ -130,6 +137,11 @@ public class OllamaServerUseCase {
 		boolean back = running && !wasRunning;
 		wasRunning = running;
 		return back;
+	}
+
+	/** O {@code host:porta} do endereço configurado; só da própria máquina (a bandeja nunca recebe outro). */
+	private @Nullable String address() {
+		return OllamaAddress.hostAndPort(settings.state().ollama()).orElse(null);
 	}
 
 	private View view() {
@@ -158,7 +170,9 @@ public class OllamaServerUseCase {
 	 * @param running        o Ollama responde: ela não liga nada
 	 * @param startRequested a pessoa pediu para ligar agora e a bandeja ainda não contou que subiu o servidor
 	 * @param startOnLogin   a opção de ligar quando o PC ligar está ligada
+	 * @param address        o {@code host:porta} do endereço configurado em Sistema, onde o servidor que a bandeja sobe
+	 *                       tem de escutar; sempre da própria máquina (ADR-0044, item 1)
 	 */
-	public record TrayAnswer(boolean running, boolean startRequested, boolean startOnLogin) {
+	public record TrayAnswer(boolean running, boolean startRequested, boolean startOnLogin, @Nullable String address) {
 	}
 }

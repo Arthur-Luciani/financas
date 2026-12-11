@@ -15,7 +15,10 @@
 // programa e os modelos do perfil e abre processo na sessão do usuário; o serviço não. A cada ciclo ela POSTa na `api`
 // do companheiro se achou o programa e se está subindo o servidor, e recebe se ele já responde, se a pessoa pediu para
 // ligar agora (pelo app) e se deve ligá-lo ao entrar no Windows (a opção do app). Ela o sobe escondido, sem janela e sem
-// ícone, e nunca o fecha. Não conhece o Ollama: o nome, a api, os caminhos e os argumentos vêm do registro.
+// ícone, e nunca o fecha. Se o registro declara um `ambiente` (o nome de uma variável), a resposta traz o `host:porta` onde
+// o app procura o servidor, e a bandeja o passa ao programa nessa variável, para ele escutar ali (outra porta que não a
+// padrão); só vale endereço da própria máquina, o resto é ignorado. Não conhece o Ollama: o nome, a api, os caminhos, os
+// argumentos e a variável vêm do registro.
 //
 // Menu nativo do Windows (o mesmo do ícone do Tailscale): com o manifesto PerMonitorV2, o Windows o
 // desenha na escala do monitor onde ele abre. Sem janelas próprias: o QR do celular abre no navegador
@@ -148,6 +151,7 @@ namespace Domus
         public string Name;
         public string Api; // onde a bandeja conta o que viu e recebe o que fazer (POST)
         public string Arguments; // os argumentos que sobem o servidor (ex.: serve)
+        public string Variable; // a variável de ambiente pela qual o programa recebe o host:porta que o app diz (null: não recebe)
         public readonly List<string> Executables = new List<string>(); // onde procurar o programa (variáveis do Windows valem)
 
         public static CompanionInfo Read(Dictionary<string, object> data)
@@ -157,6 +161,8 @@ namespace Domus
             info.Name = data.TryGetValue("nome", out value) && value != null ? value.ToString() : null;
             info.Api = data.TryGetValue("api", out value) && value != null ? value.ToString() : null;
             info.Arguments = data.TryGetValue("argumentos", out value) && value != null ? value.ToString() : "";
+            string variable = data.TryGetValue("ambiente", out value) && value != null ? value.ToString() : null;
+            if (variable != null && Regex.IsMatch(variable, @"^[A-Za-z_][A-Za-z0-9_]*\z")) info.Variable = variable;
             var list = data.TryGetValue("executaveis", out value) ? value as System.Collections.IEnumerable : null;
             if (list != null)
             {
@@ -166,6 +172,19 @@ namespace Domus
                 }
             }
             return info.Name != null && info.Api != null && info.Executables.Count > 0 ? info : null;
+        }
+
+        /// <summary>
+        /// O host:porta que o app disse, se é da própria máquina (localhost, 127.0.0.1 ou [::1], com porta de 1 a 65535);
+        /// null no resto: um endereço de fora nunca vai para o programa.
+        /// </summary>
+        public static string LocalAddress(string address)
+        {
+            if (address == null) return null;
+            Match match = Regex.Match(address, @"^(localhost|127\.0\.0\.1|\[::1\]):([0-9]{1,5})\z", RegexOptions.IgnoreCase);
+            if (!match.Success) return null;
+            int port = int.Parse(match.Groups[2].Value);
+            return port >= 1 && port <= 65535 ? address : null;
         }
 
         /// <summary>O programa, no primeiro caminho declarado que existe; null se não está instalado.</summary>
@@ -192,6 +211,7 @@ namespace Domus
         public bool Running; // o app diz que o servidor responde
         public bool StartRequested; // a pessoa pediu para ligar agora (o app repete até a bandeja contar que subiu)
         public bool StartOnLogin; // a opção de ligar ao entrar no Windows
+        public string Address; // o host:porta onde o app procura o servidor, só da própria máquina (null: o padrão do programa)
     }
 
     internal static class Shell
@@ -404,6 +424,7 @@ namespace Domus
         private DateTime attemptedAt = DateTime.MinValue; // a última tentativa de subi-lo, deu certo ou não
         private readonly DateTime startedAt = DateTime.UtcNow;
         private bool loginHandled; // a decisão de ligar ao entrar no Windows já foi tomada (uma vez por bandeja)
+        private string companionAddress; // o host:porta que o app disse na última resposta (null: ainda não disse, ou não tem)
 
         public TrayContext(string registry)
         {
@@ -581,7 +602,8 @@ namespace Domus
                         Installed = installed,
                         Running = Flag(data, "running"),
                         StartRequested = Flag(data, "startRequested"),
-                        StartOnLogin = Flag(data, "startOnLogin")
+                        StartOnLogin = Flag(data, "startOnLogin"),
+                        Address = CompanionInfo.LocalAddress(Text(data, "address"))
                     };
                 }
             }
@@ -590,6 +612,12 @@ namespace Domus
             catch (UriFormatException) { return null; }
             catch (ArgumentException) { return null; }
             catch (InvalidOperationException) { return null; }
+        }
+
+        private static string Text(Dictionary<string, object> data, string key)
+        {
+            object value;
+            return data.TryGetValue(key, out value) && value is string ? (string)value : null;
         }
 
         private static bool Flag(Dictionary<string, object> data, string key)
@@ -612,6 +640,7 @@ namespace Domus
             {
                 CompanionInfo info = app.Companion;
                 bool shown = info != null && status != null;
+                if (shown) companionAddress = status.Address;
                 companionSeparator.Visible = shown;
                 companionHeader.Visible = shown;
                 companionStart.Visible = shown;
@@ -645,6 +674,12 @@ namespace Domus
             if (info == null || Launching) return;
             if (!manual && (DateTime.UtcNow - attemptedAt).TotalSeconds < RetrySec) return;
             attemptedAt = DateTime.UtcNow;
+            // a pedido da pessoa, confere o endereço na hora: o da última rodada pode ser anterior a uma mudança no app
+            if (manual)
+            {
+                CompanionStatus fresh = ReportCompanion(info, false);
+                companionAddress = fresh != null ? fresh.Address : null;
+            }
             string path = info.FindExecutable();
             if (path == null)
             {
@@ -659,6 +694,8 @@ namespace Domus
                     CreateNoWindow = true,
                     WorkingDirectory = Path.GetDirectoryName(path)
                 };
+                // o servidor escuta onde o app o procura: o host:porta da última resposta, na variável que o registro declara
+                if (info.Variable != null && companionAddress != null) start.EnvironmentVariables[info.Variable] = companionAddress;
                 using (Process started = Process.Start(start))
                 {
                     launchedAt = DateTime.UtcNow;

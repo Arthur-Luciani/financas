@@ -182,7 +182,8 @@ Tailscale. Ele volta no próximo login, ou pelo atalho **Cofre** do Menu Iniciar
 - A bandeja lê só o registro do app (`ProgramData\Domus\apps\cofre.json`), o `/api/health` e, a cada
   30 min, o `/api/sistema/atualizacao` (a cada 5 s durante uma atualização, com o ícone cinza). Não lê os
   dados e não dispara a atualização. A cada 5 s, com o Cofre no ar, ela também faz o `POST /api/orders/ollama/tray` (o que o
-  campo `companheiro` do registro declara): conta se achou o `ollama.exe` e recebe se deve ligá-lo.
+  campo `companheiro` do registro declara): conta se achou o `ollama.exe` e recebe se deve ligá-lo e o `host:porta` do endereço de Sistema, que
+  ela passa ao servidor que sobe pela variável do `ambiente` do `companheiro` (`OLLAMA_HOST`).
 
 ## Parar e iniciar
 
@@ -346,13 +347,19 @@ Quem liga é a **bandeja**, e não o serviço: o serviço roda como `NT SERVICE\
 sessão. Por isso, **sem ninguém logado no PC** (ou com a bandeja fechada) o Ollama fica fora, e o cartão diz que não dá para ligar agora; o
 que ficou esperando é retomado na hora em que o Ollama volta (junto com o "Tentar de novo" de [Em segundo plano](#em-segundo-plano)), sem
 esperar o recuo. **Sem o Ollama instalado** a bandeja não tenta ligar nada, e o menu e o cartão dizem "não instalado". A bandeja procura o
-`ollama.exe` em `%LOCALAPPDATA%\Programs\Ollama` e em `%ProgramFiles%\Ollama` (o `companheiro` do `deploy/app.json`) e o sobe com a
-configuração padrão (porta 11434): com outro endereço em Sistema, o servidor que ela sobe não responde ali (#620).
+`ollama.exe` em `%LOCALAPPDATA%\Programs\Ollama` e em `%ProgramFiles%\Ollama` (o `companheiro` do `deploy/app.json`) e o sobe no
+**endereço de Sistema**: o serviço diz o `host:porta` dele (só da própria máquina) a cada consulta, e a bandeja o passa ao servidor pela
+variável `OLLAMA_HOST` (o `ambiente` do `companheiro`), então uma porta que não seja a 11434 vale sem mais nada (#620). Uma
+`OLLAMA_HOST` que você tenha no Windows não vale para o servidor que a bandeja liga (vale o endereço de Sistema, que é onde o Cofre procura), desde que
+o serviço e o registro estejam na versão que a declara.
 
 **Conferir à mão no PC** (o que só o Windows prova): com a opção ligada, reinicie o PC e entre no Windows: o teste "Ollama" de Sistema passa
 sem ninguém abrir o Ollama, e nenhuma janela nem ícone do Ollama aparece; com a opção desligada, o Ollama não sobe sozinho. **Ligar agora**
 e **Ligar o Ollama** (menu) sobem o servidor e o estado muda nos dois. Com o servidor já no ar, abrir o app do Ollama depois não pode subir
-um segundo servidor nem dar erro de porta.
+um segundo servidor nem dar erro de porta. **Com outra porta** (#620): ponha `ollama=http://127.0.0.1:11500` em Sistema (o campo
+do endereço do Ollama), pare o servidor do Ollama se estiver no ar, e use **Ligar agora** e **Ligar o Ollama** (menu): o servidor
+sobe na 11500, o teste "Ollama" de Sistema passa, o estado vira "no ar" e **Ligar agora** deixa de ser oferecido; nenhuma segunda
+cópia do `ollama` aparece no Gerenciador de Tarefas.
 
 **O arquivo.** Quem prefere pode editar o `email.properties` ao lado do banco (`C:\ProgramData\Domus\Cofre\dados`; em desenvolvimento,
 `~/.financas`; só o serviço e os administradores leem). A senha de app é a da conta do Google (exige a verificação em duas etapas: Conta

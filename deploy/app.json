@@ -52,7 +52,8 @@
       "%LOCALAPPDATA%\\Programs\\Ollama\\ollama.exe",
       "%ProgramFiles%\\Ollama\\ollama.exe"
     ],
-    "argumentos": "serve"
+    "argumentos": "serve",
+    "ambiente": "OLLAMA_HOST"
   },
   "atualizacao": {
     "repositorio": "Arthur-Luciani/financas",
