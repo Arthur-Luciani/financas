@@ -90,7 +90,8 @@ abstract class DemoFlowBase {
 
 	/** Espera o trabalhador dos pedidos do email dar os {@code names} nomes da demonstração (em uma ou mais alterações). */
 	void awaitOrderNames(int names) throws InterruptedException {
-		long deadline = System.nanoTime() + java.time.Duration.ofSeconds(20).toNanos();
+		// os ~260 gastos da demonstração são buscados um a um antes de os nomes serem aplicados: no CI lento passou de 20 s
+		long deadline = System.nanoTime() + java.time.Duration.ofSeconds(90).toNanos();
 		while (System.nanoTime() < deadline) {
 			int named = list(get("/api/history?limit=200").get("changeSets")).stream()
 				.filter(changeSet -> changeSet.get("cause").asString().equals("ORDERS"))

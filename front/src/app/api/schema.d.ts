@@ -84,6 +84,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/ollama/startup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["startup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/connections/settings": {
         parameters: {
             query?: never;
@@ -494,6 +510,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/ollama/tray": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["tray"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/ollama/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["start"];
         delete?: never;
         options?: never;
         head?: never;
@@ -916,6 +964,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/ollama": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_5"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/net-worth": {
         parameters: {
             query?: never;
@@ -1019,7 +1083,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_5"];
+        get: operations["get_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1254,6 +1318,14 @@ export interface components {
             ollama: string;
             model: string;
             file: string;
+        };
+        "dev.financas.classification.web.order.OllamaController.OllamaStartupInput": {
+            onLogin: boolean | null;
+        };
+        "dev.financas.classification.web.order.OllamaController.OllamaView": {
+            /** @enum {string} */
+            status: "RUNNING" | "STARTING" | "STOPPED" | "NOT_INSTALLED" | "NO_TRAY";
+            startOnLogin: boolean;
         };
         "dev.financas.sources.web.connection.ConnectionSettingsController.PluggySettingsInput": {
             clientId: string | null;
@@ -1543,6 +1615,15 @@ export interface components {
         "dev.financas.classification.web.order.OrderSettingsController.SettingsTestView": {
             ok: boolean;
             message: string;
+        };
+        "dev.financas.classification.web.order.OllamaController.OllamaTrayInput": {
+            installed: boolean | null;
+            launching: boolean | null;
+        };
+        "dev.financas.classification.web.order.OllamaController.OllamaTrayView": {
+            running: boolean;
+            startRequested: boolean;
+            startOnLogin: boolean;
         };
         "dev.financas.classification.web.suggestion.JoinSuggestionController.DismissRequest": {
             signature: string | null;
@@ -2380,6 +2461,30 @@ export interface operations {
             };
         };
     };
+    startup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dev.financas.classification.web.order.OllamaController.OllamaStartupInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.classification.web.order.OllamaController.OllamaView"];
+                };
+            };
+        };
+    };
     get_2: {
         parameters: {
             query?: never;
@@ -3139,6 +3244,50 @@ export interface operations {
             };
         };
     };
+    tray: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dev.financas.classification.web.order.OllamaController.OllamaTrayInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.classification.web.order.OllamaController.OllamaTrayView"];
+                };
+            };
+        };
+    };
+    start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.classification.web.order.OllamaController.OllamaView"];
+                };
+            };
+        };
+    };
     dismiss_2: {
         parameters: {
             query?: never;
@@ -3834,6 +3983,26 @@ export interface operations {
             };
         };
     };
+    get_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.classification.web.order.OllamaController.OllamaView"];
+                };
+            };
+        };
+    };
     netWorth: {
         parameters: {
             query?: {
@@ -3964,7 +4133,7 @@ export interface operations {
             };
         };
     };
-    get_5: {
+    get_6: {
         parameters: {
             query?: never;
             header?: never;

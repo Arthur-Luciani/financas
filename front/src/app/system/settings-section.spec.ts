@@ -39,6 +39,7 @@ describe('seção Configuração', () => {
     fixture.detectChanges();
     http.expectOne('/api/connections/settings').flush(pluggy);
     http.expectOne('/api/orders/settings').flush(orders);
+    http.expectOne('/api/orders/ollama').flush({ status: 'RUNNING', startOnLogin: false });
     await fixture.whenStable();
     fixture.detectChanges();
   }

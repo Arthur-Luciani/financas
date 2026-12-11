@@ -96,6 +96,24 @@ Describe 'Manifesto' {
         { Assert-DomusManifest (New-TestManifest @{ portaEnsaio = 7400 }) } | Should -Throw '*7300*'
     }
 
+    It 'o companheiro do repositório (o Ollama) declara a api da bandeja e onde achar o programa' {
+        $manifest = Read-DomusManifest -Path $script:ManifestPath
+        $manifest.companheiro.nome | Should -Be 'Ollama'
+        $manifest.companheiro.api | Should -Be '/api/orders/ollama/tray'
+        @($manifest.companheiro.executaveis).Count | Should -BeGreaterThan 0
+        $manifest.companheiro.argumentos | Should -Be 'serve'
+    }
+
+    It 'companheiro: nome, api com "/" e ao menos um caminho, sem itens vazios' {
+        $ok = [ordered]@{ nome = 'Ollama'; api = '/api/tray'; executaveis = @('%LOCALAPPDATA%\Programs\Ollama\ollama.exe'); argumentos = 'serve' }
+        { Assert-DomusManifest (New-TestManifest @{ companheiro = $ok }) } | Should -Not -Throw
+        { Assert-DomusManifest (New-TestManifest @{ companheiro = [ordered]@{ api = '/api/tray'; executaveis = @('a.exe') } }) } | Should -Throw '*companheiro*nome*'
+        { Assert-DomusManifest (New-TestManifest @{ companheiro = [ordered]@{ nome = 'X'; api = 'api/tray'; executaveis = @('a.exe') } }) } | Should -Throw '*companheiro.api*'
+        { Assert-DomusManifest (New-TestManifest @{ companheiro = [ordered]@{ nome = 'X'; api = '/api/tray'; executaveis = @() } }) } | Should -Throw '*companheiro.executaveis*'
+        { Assert-DomusManifest (New-TestManifest @{ companheiro = [ordered]@{ nome = 'X'; api = '/api/tray' } }) } | Should -Throw '*companheiro.executaveis*'
+        { Assert-DomusManifest (New-TestManifest @{ companheiro = [ordered]@{ nome = 'X'; api = '/api/tray'; executaveis = @('a.exe', ' ') } }) } | Should -Throw '*companheiro.executaveis*'
+    }
+
     It 'recusa id que não serve de nome de serviço' {
         { Assert-DomusManifest (New-TestManifest @{ id = 'Meu App' }) } | Should -Throw '*id*'
     }
@@ -407,6 +425,36 @@ Describe 'Registro do app no Domus' {
         $atalhos.Count | Should -Be 1
         $atalhos[0].nome | Should -Be 'Exemplo · Demonstração'
         $atalhos[0].script | Should -Be (Join-Path $layout.Setup 'demo.ps1')
+    }
+
+    It 'sem companheiro, o registro não tem o campo; com ele, a bandeja recebe nome, api (na porta do app), programas e argumentos' {
+        $layout = New-TestLayout
+        Register-DomusApp -Layout $layout -Manifest (New-TestManifest) -Version '1.2.3'
+        (Get-Content -LiteralPath $layout.Registration -Raw | ConvertFrom-Json).companheiro | Should -BeNullOrEmpty
+
+        $companion = [ordered]@{
+            nome        = 'Ollama'
+            api         = '/api/tray'
+            executaveis = @('%LOCALAPPDATA%\Programs\Ollama\ollama.exe', '%ProgramFiles%\Ollama\ollama.exe')
+            argumentos  = 'serve'
+        }
+        Register-DomusApp -Layout $layout -Manifest (New-TestManifest @{ companheiro = $companion }) -Version '1.2.3'
+        $json = Get-Content -LiteralPath $layout.Registration -Raw -Encoding UTF8
+        $json | Should -Match '"executaveis":\s*\['
+        $registered = (ConvertFrom-Json $json).companheiro
+        $registered.nome | Should -Be 'Ollama'
+        $registered.api | Should -Be 'http://127.0.0.1:7330/api/tray'
+        @($registered.executaveis).Count | Should -Be 2
+        $registered.executaveis[0] | Should -Be '%LOCALAPPDATA%\Programs\Ollama\ollama.exe'
+        $registered.argumentos | Should -Be 'serve'
+    }
+
+    It 'o companheiro com um caminho só continua uma lista no registro' {
+        $layout = New-TestLayout
+        $companion = [ordered]@{ nome = 'Ollama'; api = '/api/tray'; executaveis = @('a.exe'); argumentos = 'serve' }
+        Register-DomusApp -Layout $layout -Manifest (New-TestManifest @{ companheiro = $companion }) -Version '1.2.3'
+
+        (Get-Content -LiteralPath $layout.Registration -Raw -Encoding UTF8) | Should -Match '"executaveis":\s*\['
     }
 
     It 'não apaga o registro de outra instalação com o mesmo serviço' {

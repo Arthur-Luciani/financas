@@ -12,6 +12,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.function.Consumer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Component;
 
 import dev.financas.classification.application.order.EmailSettingsStore;
 import dev.financas.classification.application.order.OllamaAddress;
+import dev.financas.classification.application.order.OllamaStartup;
 import dev.financas.classification.application.order.OrderSettings;
 
 /**
@@ -27,14 +29,18 @@ import dev.financas.classification.application.order.OrderSettings;
  * {@code pluggy.properties}; nunca no repositório): {@code usuario}, {@code senhaDeApp}, e, opcionais, {@code desde}
  * (a data ISO a partir da qual os gastos são buscados; sem ela, 90 dias antes do dia da busca) e {@code ignorar}
  * (remetentes separados por vírgula cujos emails nunca valem), {@code ollama} e {@code modelo} (o modelo local dos
- * pedidos; padrões no {@code cofre.yml}). Sem o arquivo, ou sem usuário e senha, a busca não roda.
+ * pedidos; padrões no {@code cofre.yml}) e {@code ligarOllama} (a opção de a bandeja subir o Ollama quando o PC ligar;
+ * ADR-0054; sem a chave, desligada). Sem o arquivo, ou sem usuário e senha, a busca não roda.
  */
 @Component
-public class EmailSettings implements OrderSettings, EmailSettingsStore {
+public class EmailSettings implements OrderSettings, EmailSettingsStore, OllamaStartup {
 
 	private static final Logger log = LoggerFactory.getLogger(EmailSettings.class);
 
 	static final int DEFAULT_DAYS = 90;
+
+	/** A chave de "Ligar o Ollama quando o PC ligar" (ADR-0054). */
+	static final String START_KEY = "ligarOllama";
 
 	private final Path file;
 
@@ -135,6 +141,38 @@ public class EmailSettings implements OrderSettings, EmailSettingsStore {
 
 	@Override
 	public synchronized void save(Update update) {
+		edit(properties -> {
+			put(properties, "usuario", update.user());
+			if (!blank(update.appPassword())) {
+				properties.setProperty("senhaDeApp", update.appPassword().strip());
+			}
+			put(properties, "desde", update.since());
+			put(properties, "ignorar", update.ignore());
+			put(properties, "ollama", update.ollama());
+			put(properties, "modelo", update.model());
+		});
+	}
+
+	/** Sincronizada com as gravações: a bandeja lê a cada 5 s, e a leitura não pode cair no meio da troca do arquivo. */
+	@Override
+	public synchronized boolean onLogin() {
+		return "true".equalsIgnoreCase(value(read().orElseGet(Properties::new), START_KEY));
+	}
+
+	@Override
+	public synchronized void saveOnLogin(boolean enabled) {
+		edit(properties -> {
+			if (enabled) {
+				properties.setProperty(START_KEY, "true");
+			}
+			else {
+				properties.remove(START_KEY);
+			}
+		});
+	}
+
+	/** Lê o arquivo inteiro, muda o que a tela conhece e grava de volta: as chaves que ela não conhece ficam. */
+	private void edit(Consumer<Properties> change) {
 		Properties properties;
 		try {
 			properties = AtomicProperties.read(file);
@@ -143,14 +181,7 @@ public class EmailSettings implements OrderSettings, EmailSettingsStore {
 			// ler falhou: gravar a partir de um arquivo vazio apagaria a senha e as chaves que a tela não conhece
 			throw new IllegalStateException("Não foi possível ler " + file + " antes de gravar: " + e.getMessage(), e);
 		}
-		put(properties, "usuario", update.user());
-		if (!blank(update.appPassword())) {
-			properties.setProperty("senhaDeApp", update.appPassword().strip());
-		}
-		put(properties, "desde", update.since());
-		put(properties, "ignorar", update.ignore());
-		put(properties, "ollama", update.ollama());
-		put(properties, "modelo", update.model());
+		change.accept(properties);
 		try {
 			AtomicProperties.write(file, properties);
 		}

@@ -144,7 +144,8 @@ class DemoFlowTest extends DemoFlowBase {
 	@Test
 	@Order(6)
 	void theOrdersOfTheFictionalMailboxNameTwoExpensesInOneChangeSetThatCanBeUndone() throws InterruptedException {
-		long deadline = System.nanoTime() + java.time.Duration.ofSeconds(20).toNanos();
+		// o trabalhador busca os ~260 gastos da demonstração um a um antes de aplicar os nomes: no CI lento passou de 20 s
+		long deadline = System.nanoTime() + java.time.Duration.ofSeconds(90).toNanos();
 		List<String> names = List.of();
 		while (System.nanoTime() < deadline) {
 			names = list(get("/api/transactions?from=2026-01-01&to=2026-12-31")).stream()
@@ -299,12 +300,13 @@ class DemoFlowTest extends DemoFlowBase {
 		for (String[] call : new String[][] { { "PUT", "/api/connections/settings" },
 				{ "POST", "/api/connections/settings/test" }, { "PUT", "/api/orders/settings" },
 				{ "POST", "/api/orders/settings/test/gmail" }, { "POST", "/api/orders/settings/test/ollama" },
-				{ "POST", "/api/orders/settings/test/modelo" } }) {
+				{ "POST", "/api/orders/settings/test/modelo" }, { "PUT", "/api/orders/ollama/startup" },
+				{ "POST", "/api/orders/ollama/start" } }) {
 			JsonNode answer = client()
 				.method(org.springframework.http.HttpMethod.valueOf(call[0]))
 				.uri(call[1])
 				.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-				.body(java.util.Map.of("user", "a@b.c", "clientId", "x"))
+				.body(java.util.Map.of("user", "a@b.c", "clientId", "x", "onLogin", true))
 				.exchange((request, response) -> {
 					assertThat(response.getStatusCode().value()).as(call[0] + " " + call[1]).isEqualTo(409);
 					return response.bodyTo(JsonNode.class);

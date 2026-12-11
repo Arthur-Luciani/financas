@@ -6,6 +6,7 @@ import { OrderTestItem, SettingsApi } from '../api/settings-api';
 import { OrderSettings, PluggySettings, SettingsTest } from '../api/types';
 import { Tag } from '../shared/ui/tag';
 import { AppMode } from './app-mode';
+import { OllamaServer } from './ollama-server';
 
 /** O que a demonstração responde a gravar e a testar (o back também recusa, com 409). */
 export const DEMO_NOTICE = 'Na demonstração nada é gravado nem testado.';
@@ -40,7 +41,7 @@ function emptyCard(): Card {
  */
 @Component({
   selector: 'app-settings-section',
-  imports: [Tag],
+  imports: [Tag, OllamaServer],
   templateUrl: './settings-section.html',
   styleUrl: './settings-section.css',
 })

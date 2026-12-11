@@ -118,7 +118,7 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
 **Dados pessoais**
 - Nada de dado real no repositório. Os dados reais ficam em `C:\ProgramData\Domus\Cofre\dados` (o
   Cofre instalado: banco, `pluggy.properties` e `atualizacao.properties`, o token do GitHub; só o serviço e os
-  administradores leem; o `email.properties` dos pedidos do email, com a senha de app do Gmail e as chaves `ollama` e `modelo`, fica ao lado, ADR-0042 e ADR-0044; a tela Sistema grava os dois arquivos, e os segredos nunca voltam para o navegador); os de desenvolvimento, em `~/.financas/` (o original de antes da instalação
+  administradores leem; o `email.properties` dos pedidos do email, com a senha de app do Gmail e as chaves `ollama`, `modelo` e `ligarOllama`, fica ao lado, ADR-0042, ADR-0044 e ADR-0054; a tela Sistema grava os dois arquivos, e os segredos nunca voltam para o navegador); os de desenvolvimento, em `~/.financas/` (o original de antes da instalação
   está em `~/.financas/antes-da-instalacao/`). Credenciais do Pluggy fora do repositório
   (`PLUGGY_CLIENT_ID`/`PLUGGY_CLIENT_SECRET` ou o `pluggy.properties` ao lado do banco, com
   `clientId`, `clientSecret`, `itemId` e `since`, o início do histórico; ADR-0018 e ADR-0021), extratos e respostas gravadas em `amostras/`

@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { OrderSettings, OrderSettingsInput, PluggySettings, PluggySettingsInput, SettingsTest } from './types';
+import { OllamaServerState, OrderSettings, OrderSettingsInput, PluggySettings, PluggySettingsInput, SettingsTest } from './types';
 
 /** O que cada botão Testar do email e do modelo chama (`POST /api/orders/settings/test/{item}`). */
 export type OrderTestItem = 'gmail' | 'ollama' | 'modelo';
@@ -37,5 +37,20 @@ export class SettingsApi {
 
   testOrders(item: OrderTestItem): Observable<SettingsTest> {
     return this.http.post<SettingsTest>(`/api/orders/settings/test/${item}`, {});
+  }
+
+  /** O servidor do Ollama: no ar, fora, ligando, não instalado ou sem a bandeja (ADR-0054). */
+  ollama(): Observable<OllamaServerState> {
+    return this.http.get<OllamaServerState>('/api/orders/ollama');
+  }
+
+  /** Pede para a bandeja do Cofre ligar o servidor (ela o pega em até uns 5 s); 409 se não dá agora. */
+  startOllama(): Observable<OllamaServerState> {
+    return this.http.post<OllamaServerState>('/api/orders/ollama/start', {});
+  }
+
+  /** "Ligar o Ollama quando o PC ligar": a bandeja lê o valor e sobe o servidor ao entrar no Windows. */
+  saveOllamaStartup(onLogin: boolean): Observable<OllamaServerState> {
+    return this.http.put<OllamaServerState>('/api/orders/ollama/startup', { onLogin });
   }
 }

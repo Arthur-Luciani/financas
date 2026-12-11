@@ -10,6 +10,13 @@
 //   <App>.exe --registro <apps\id.json> [--open]
 //   --open: abre o navegador (atalho do Menu Iniciar); no login, só aparece o ícone.
 //
+// O programa companheiro (ADR-0054, o Ollama do app): se o registro declara um `companheiro`, o menu mostra o estado
+// dele ("Ollama · no ar") e "Ligar o Ollama". A bandeja roda na conta de quem entrou no Windows, então só ela enxerga o
+// programa e os modelos do perfil e abre processo na sessão do usuário; o serviço não. A cada ciclo ela POSTa na `api`
+// do companheiro se achou o programa e se está subindo o servidor, e recebe se ele já responde, se a pessoa pediu para
+// ligar agora (pelo app) e se deve ligá-lo ao entrar no Windows (a opção do app). Ela o sobe escondido, sem janela e sem
+// ícone, e nunca o fecha. Não conhece o Ollama: o nome, a api, os caminhos e os argumentos vêm do registro.
+//
 // Menu nativo do Windows (o mesmo do ícone do Tailscale): com o manifesto PerMonitorV2, o Windows o
 // desenha na escala do monitor onde ele abre. Sem janelas próprias: o QR do celular abre no navegador
 // (/celular) e os avisos vão no balão do ícone.
@@ -77,6 +84,7 @@ namespace Domus
         public string Tailnet;
         public string UpdateApi; // onde perguntar se há versão nova (null: o app não atualiza pelo app)
         public string UpdateScreen; // a tela do app que mostra a versão nova
+        public CompanionInfo Companion; // o programa companheiro do app (null: não tem)
         // atalhos extras do manifesto (nome do item e o script .ps1 que roda como o usuário)
         public readonly List<KeyValuePair<string, string>> Shortcuts = new List<KeyValuePair<string, string>>();
         public bool Found;
@@ -101,6 +109,9 @@ namespace Domus
                     info.UpdateApi = Text(updateData, "api");
                     info.UpdateScreen = Text(updateData, "tela");
                 }
+                object companion;
+                var companionData = data.TryGetValue("companheiro", out companion) ? companion as Dictionary<string, object> : null;
+                if (companionData != null) info.Companion = CompanionInfo.Read(companionData);
                 object shortcuts;
                 var shortcutList = data.TryGetValue("atalhos", out shortcuts) ? shortcuts as System.Collections.IEnumerable : null;
                 if (shortcutList != null)
@@ -129,6 +140,58 @@ namespace Domus
             object value;
             return data.TryGetValue(key, out value) && value != null && value.ToString().Length > 0 ? value.ToString() : null;
         }
+    }
+
+    /// <summary>O programa companheiro do app, como o registro o declara (ADR-0054).</summary>
+    internal sealed class CompanionInfo
+    {
+        public string Name;
+        public string Api; // onde a bandeja conta o que viu e recebe o que fazer (POST)
+        public string Arguments; // os argumentos que sobem o servidor (ex.: serve)
+        public readonly List<string> Executables = new List<string>(); // onde procurar o programa (variáveis do Windows valem)
+
+        public static CompanionInfo Read(Dictionary<string, object> data)
+        {
+            var info = new CompanionInfo();
+            object value;
+            info.Name = data.TryGetValue("nome", out value) && value != null ? value.ToString() : null;
+            info.Api = data.TryGetValue("api", out value) && value != null ? value.ToString() : null;
+            info.Arguments = data.TryGetValue("argumentos", out value) && value != null ? value.ToString() : "";
+            var list = data.TryGetValue("executaveis", out value) ? value as System.Collections.IEnumerable : null;
+            if (list != null)
+            {
+                foreach (object item in list)
+                {
+                    if (item != null && item.ToString().Length > 0) info.Executables.Add(item.ToString());
+                }
+            }
+            return info.Name != null && info.Api != null && info.Executables.Count > 0 ? info : null;
+        }
+
+        /// <summary>O programa, no primeiro caminho declarado que existe; null se não está instalado.</summary>
+        public string FindExecutable()
+        {
+            foreach (string candidate in Executables)
+            {
+                try
+                {
+                    string path = Environment.ExpandEnvironmentVariables(candidate);
+                    if (File.Exists(path)) return path;
+                }
+                catch (ArgumentException) { }
+                catch (NotSupportedException) { }
+            }
+            return null;
+        }
+    }
+
+    /// <summary>O que o app respondeu à consulta da bandeja sobre o companheiro.</summary>
+    internal sealed class CompanionStatus
+    {
+        public bool Installed; // a bandeja achou o programa
+        public bool Running; // o app diz que o servidor responde
+        public bool StartRequested; // a pessoa pediu para ligar agora (o app repete até a bandeja contar que subiu)
+        public bool StartOnLogin; // a opção de ligar ao entrar no Windows
     }
 
     internal static class Shell
@@ -314,6 +377,9 @@ namespace Domus
         private static readonly TimeSpan UpdateEvery = TimeSpan.FromMinutes(30);
         private const int HealthTimeoutMs = 1500;
         private const int StartTimeoutSec = 120;
+        private const int LaunchWindowSec = 45; // depois de subir o companheiro, quanto tempo ele pode demorar a responder
+        private const int RetrySec = 90; // depois de uma tentativa de ligar o companheiro, quando o pedido do app pode tentar de novo
+        private const int LoginGraceSec = 15; // ao entrar no Windows, espera um pouco: o próprio app do companheiro pode subir o servidor
 
         private readonly string registry;
         private readonly SynchronizationContext ui;
@@ -322,6 +388,9 @@ namespace Domus
         private readonly MenuItem header;
         private readonly MenuItem startStop;
         private readonly MenuItem updateItem;
+        private readonly MenuItem companionSeparator;
+        private readonly MenuItem companionHeader;
+        private readonly MenuItem companionStart;
         private readonly System.Windows.Forms.Timer timer;
         private AppInfo app;
         private Icon iconOn;
@@ -331,6 +400,10 @@ namespace Domus
         private UpdateInfo update; // null até a primeira consulta
         private int checking; // 1 enquanto uma consulta está em andamento (Interlocked)
         private volatile bool busy; // parando ou iniciando pelo menu
+        private DateTime launchedAt = DateTime.MinValue; // quando a bandeja subiu o companheiro pela última vez
+        private DateTime attemptedAt = DateTime.MinValue; // a última tentativa de subi-lo, deu certo ou não
+        private readonly DateTime startedAt = DateTime.UtcNow;
+        private bool loginHandled; // a decisão de ligar ao entrar no Windows já foi tomada (uma vez por bandeja)
 
         public TrayContext(string registry)
         {
@@ -345,13 +418,17 @@ namespace Domus
             var quit = new MenuItem("Sair (o " + app.Name + " continua no ar)", delegate { Quit(); });
             // não atualiza daqui: abre o app no aviso, com as notas, e a confirmação é lá
             updateItem = new MenuItem("Atualizar", delegate { Shell.Open(app.UpdateScreen ?? app.Url); }) { Visible = false };
+            // o companheiro (ADR-0054): escondido até o app responder à primeira consulta
+            companionSeparator = new MenuItem("-") { Visible = false };
+            companionHeader = new MenuItem("") { Enabled = false, Visible = false };
+            companionStart = new MenuItem("", delegate { LaunchCompanion(true); Refresh(); }) { Visible = false };
             var items = new List<MenuItem> { header, new MenuItem("-"), open, phone };
             foreach (var shortcut in app.Shortcuts)
             {
                 var script = shortcut.Value;
                 items.Add(new MenuItem(shortcut.Key, delegate { Shell.RunScript(script); }));
             }
-            items.AddRange(new[] { updateItem, new MenuItem("-"), startStop, quit });
+            items.AddRange(new[] { updateItem, companionSeparator, companionHeader, companionStart, new MenuItem("-"), startStop, quit });
             menu = new ContextMenu(items.ToArray());
             menu.Popup += delegate { Refresh(); };
 
@@ -374,16 +451,19 @@ namespace Domus
         private void Refresh()
         {
             if (Interlocked.Exchange(ref checking, 1) == 1) return;
+            bool launching = Launching;
             ThreadPool.QueueUserWorkItem(delegate
             {
                 Status current = new Status();
                 AppInfo info = app;
                 UpdateInfo latest = update;
+                CompanionStatus answered = null;
                 try
                 {
                     info = AppInfo.Read(registry);
                     current = Check(info);
                     if (current.Running && UpdateDue(info, latest)) latest = CheckUpdate(info) ?? latest;
+                    if (current.Running && info.Companion != null) answered = ReportCompanion(info.Companion, launching);
                 }
                 catch (Exception) { }
                 finally
@@ -394,6 +474,7 @@ namespace Domus
                         app = info;
                         update = latest;
                         Apply(current);
+                        ApplyCompanion(answered);
                     }, null);
                 }
             });
@@ -463,6 +544,135 @@ namespace Domus
                 startStop.Enabled = current.Service != null && !busy && current.Service != "StopPending";
             }
             catch (Exception) { }
+        }
+
+        // --- companheiro (ADR-0054) ----------------------------------------------------
+
+        /// <summary>A bandeja subiu o companheiro há pouco e ele ainda pode estar subindo.</summary>
+        private bool Launching { get { return (DateTime.UtcNow - launchedAt).TotalSeconds < LaunchWindowSec; } }
+
+        /// <summary>Conta ao app se achou o programa e se está subindo o servidor; recebe o que fazer. null: o app não respondeu.</summary>
+        private static CompanionStatus ReportCompanion(CompanionInfo companion, bool launching)
+        {
+            bool installed = companion.FindExecutable() != null;
+            try
+            {
+                var request = (HttpWebRequest)WebRequest.Create(companion.Api);
+                request.Method = "POST";
+                request.ContentType = "application/json";
+                request.ServicePoint.Expect100Continue = false;
+                request.Timeout = HealthTimeoutMs * 4;
+                request.ReadWriteTimeout = HealthTimeoutMs * 4;
+                request.Proxy = null;
+                byte[] body = Encoding.UTF8.GetBytes("{\"installed\":" + (installed ? "true" : "false")
+                    + ",\"launching\":" + (launching ? "true" : "false") + "}");
+                request.ContentLength = body.Length;
+                using (Stream stream = request.GetRequestStream())
+                {
+                    stream.Write(body, 0, body.Length);
+                }
+                using (var response = request.GetResponse())
+                using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
+                {
+                    var data = new JavaScriptSerializer().DeserializeObject(reader.ReadToEnd()) as Dictionary<string, object>;
+                    if (data == null) return null;
+                    return new CompanionStatus
+                    {
+                        Installed = installed,
+                        Running = Flag(data, "running"),
+                        StartRequested = Flag(data, "startRequested"),
+                        StartOnLogin = Flag(data, "startOnLogin")
+                    };
+                }
+            }
+            catch (WebException) { return null; }
+            catch (IOException) { return null; }
+            catch (UriFormatException) { return null; }
+            catch (ArgumentException) { return null; }
+            catch (InvalidOperationException) { return null; }
+        }
+
+        private static bool Flag(Dictionary<string, object> data, string key)
+        {
+            object value;
+            return data.TryGetValue(key, out value) && value is bool && (bool)value;
+        }
+
+        private static string CompanionText(CompanionStatus status, bool launching)
+        {
+            if (status.Running) return "no ar";
+            if (!status.Installed) return "não instalado";
+            return launching ? "ligando…" : "fora do ar";
+        }
+
+        /// <summary>Mostra o estado do companheiro no menu e liga o servidor quando o app pede ou a opção manda.</summary>
+        private void ApplyCompanion(CompanionStatus status)
+        {
+            try
+            {
+                CompanionInfo info = app.Companion;
+                bool shown = info != null && status != null;
+                companionSeparator.Visible = shown;
+                companionHeader.Visible = shown;
+                companionStart.Visible = shown;
+                if (!shown) return;
+                bool launching = Launching && !status.Running;
+                companionHeader.Text = info.Name + " · " + CompanionText(status, launching);
+                companionStart.Text = "Ligar o " + info.Name;
+                companionStart.Enabled = status.Installed && !status.Running && !launching;
+                // ligar: a pedido da pessoa (o app repete o pedido até a bandeja contar que subiu) ou ao entrar no Windows (a opção do app)
+                bool grace = (DateTime.UtcNow - startedAt).TotalSeconds >= LoginGraceSec;
+                if (status.Installed && !status.Running && !launching)
+                {
+                    if (status.StartRequested) LaunchCompanion(false);
+                    else if (status.StartOnLogin && !loginHandled && grace) LaunchCompanion(false);
+                }
+                // ao entrar no Windows vale uma vez por bandeja, na primeira resposta depois da espera: se o servidor já
+                // estava no ar, ou se a pessoa o desligou depois, a bandeja não o liga de novo (isso é o item do menu)
+                if (grace) loginHandled = true;
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>
+        /// Sobe o servidor do companheiro escondido (sem janela, sem ícone) na conta de quem entrou no Windows. O app
+        /// repete o pedido de ligar até a bandeja contar que subiu: sem o item do menu (<paramref name="manual"/>), uma
+        /// tentativa que falhou só se repete depois de RetrySec, para não encher a tela de avisos.
+        /// </summary>
+        private void LaunchCompanion(bool manual)
+        {
+            CompanionInfo info = app.Companion;
+            if (info == null || Launching) return;
+            if (!manual && (DateTime.UtcNow - attemptedAt).TotalSeconds < RetrySec) return;
+            attemptedAt = DateTime.UtcNow;
+            string path = info.FindExecutable();
+            if (path == null)
+            {
+                Balloon(info.Name + " não encontrado", "O programa não está nos lugares esperados; instale o " + info.Name + ".", ToolTipIcon.Warning);
+                return;
+            }
+            try
+            {
+                var start = new ProcessStartInfo(path, info.Arguments ?? "")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WorkingDirectory = Path.GetDirectoryName(path)
+                };
+                using (Process started = Process.Start(start))
+                {
+                    launchedAt = DateTime.UtcNow;
+                }
+                companionStart.Enabled = false;
+            }
+            catch (System.ComponentModel.Win32Exception e)
+            {
+                Balloon("Não foi possível ligar o " + info.Name, e.Message, ToolTipIcon.Error);
+            }
+            catch (InvalidOperationException e)
+            {
+                Balloon("Não foi possível ligar o " + info.Name, e.Message, ToolTipIcon.Error);
+            }
         }
 
         private static string ServiceStatus(string service)

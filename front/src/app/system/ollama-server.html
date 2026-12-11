@@ -1,0 +1,27 @@
+<div class="server" aria-label="Servidor do Ollama">
+  <div class="line">
+    <strong>Servidor</strong>
+    @if (state(); as s) {
+    <app-tag [tone]="s.tone">{{ s.label }}</app-tag>
+    }
+    <button class="btn btn-small" [disabled]="!canStart()" (click)="start()">Ligar agora</button>
+  </div>
+  @if (state(); as s) { @if (s.note) {
+  <p class="hint note">{{ s.note }}</p>
+  } } @if (error(); as err) {
+  <div class="alert alert-error">{{ err }}</div>
+  }
+  <label class="toggle" [class.on]="view()?.startOnLogin">
+    <input
+      type="checkbox"
+      [checked]="view()?.startOnLogin === true"
+      [disabled]="busy() || demo() || view() === null"
+      (change)="setOnLogin($any($event.target).checked)"
+    />
+    Ligar o Ollama quando o PC ligar
+  </label>
+  <p class="hint">
+    A bandeja do Cofre sobe o servidor, escondido e sem o ícone do Ollama, quando você entra no Windows. Desligada, o Ollama só liga quando
+    você mandar.
+  </p>
+</div>
