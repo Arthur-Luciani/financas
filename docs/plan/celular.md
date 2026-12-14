@@ -722,6 +722,9 @@ Na demonstração, a busca com `categoryId` e o período bate com a categoria do
   spec, o teste manda uma cópia (`{ ...overview }`).
 - A tela de Transações só põe a categoria no `select` quando as opções chegam: o `[value]` do `select` não se reaplica
   depois, por isso o `[selected]` em cada opção.
+- Na linha estreita do Mês no celular, a etiqueta "recorrente" virava "re…" (as etiquetas de `.name-tags` cedem antes
+  do nome): ela tem `min-width: max-content`, e o nome é que corta. As outras etiquetas da linha seguem a regra geral
+  (o que ainda corta em 390 px é da etapa 8).
 
 **Pendências.**
 - `/code-review`: o "Recorrentes →" levava a uma lista vazia quando o recorrente era de outra categoria → resolvida

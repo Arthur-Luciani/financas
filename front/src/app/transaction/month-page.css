@@ -492,6 +492,11 @@
   max-width: 45%;
 }
 
+/* a palavra é curta e cortada não diz nada ("re…"): o nome cede antes dela */
+.name-tags .tx-recurring {
+  min-width: max-content;
+}
+
 .tx-value {
   font-weight: 500;
 }
