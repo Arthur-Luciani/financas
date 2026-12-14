@@ -11,7 +11,7 @@ import { EmptyState } from '../shared/ui/empty-state';
 import { Tag } from '../shared/ui/tag';
 import { formatStopped } from '../shared/todo';
 import { statusTone } from '../shared/connections';
-import { SyncService } from './sync';
+import { SyncService } from '../shared/sync';
 
 /** Onde a pessoa atualiza a conexão: o Cofre não consegue pedir (o item recusa o PATCH). */
 const MEU_PLUGGY_URL = 'https://meu.pluggy.ai';

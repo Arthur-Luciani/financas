@@ -418,6 +418,15 @@ describe('tela Transações pelos atalhos do Mês', () => {
     expect(el.querySelector('app-filter-chip')!.textContent).toContain('Pendentes no banco');
   });
 
+  it('com ?busca=, a busca já vem preenchida e vai ao servidor (o "Ver todas" do Explorar)', async () => {
+    await open({ busca: 'mercado' });
+    await new Promise((r) => setTimeout(r, 300));
+    await render();
+    expect(searches.at(-1)!).toContain('q=mercado');
+    expect(searches.at(-1)!).toContain('from=2026-08-01');
+    expect(el.querySelector<HTMLInputElement>('app-search-field input')!.value).toBe('mercado');
+  });
+
   it('o × dos pendentes tira só esse filtro e fica no mês', async () => {
     await open({ provisorios: '1' });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

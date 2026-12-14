@@ -131,13 +131,17 @@ export class TransactionsPage {
   /** Parâmetro de consulta `?provisorios=1`: só as ainda pendentes no banco, no mês (o aviso do Mês). */
   readonly provisorios = input<string>();
 
+  /** Parâmetro de consulta `?busca=<termo>`: a busca já preenchida (o "Ver todas" do Explorar). */
+  readonly busca = input<string>();
+
   protected readonly month = computed(() => this.period() ?? this.overview.lastMonth());
   protected readonly found = signal<SearchRow[]>([]);
   protected readonly spent = signal(0);
   /** Quantas a busca achou: sem período, além da página que veio (a página é do servidor). */
   protected readonly total = signal(0);
   protected readonly loading = signal(true);
-  protected readonly query = signal('');
+  /** O texto da busca; começa pelo `?busca=`. */
+  protected readonly query = linkedSignal(() => this.busca() ?? '');
   protected readonly filter = signal<Filter>('all');
   /** '' = todas; senão o id da categoria (a de topo inclui as subcategorias). Começa pelo `?categoria=`. */
   protected readonly categoryFilter = linkedSignal(() => {

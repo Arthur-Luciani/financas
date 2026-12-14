@@ -4,6 +4,7 @@ import { Observable, of } from 'rxjs';
 import { ChipOption, Chips } from './chips';
 import { Column, ColumnHead } from './column-head';
 import { EmptyState } from './empty-state';
+import { ExploreCard } from './explore-card';
 import { FilterChip } from './filter-chip';
 import { NoBankData } from './no-bank-data';
 import { Money } from './money';
@@ -76,6 +77,7 @@ class CatalogAccounts extends AccountStore {
     SearchField,
     Tip,
     EmptyState,
+    ExploreCard,
     FilterChip,
     NoBankData,
     PrivacyToggle,
