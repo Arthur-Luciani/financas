@@ -3,14 +3,27 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 
-import { ACCOUNTS, A_CLASSIFICAR, LAZER, SALDO_INICIAL, MERCADO, counter, fact, transaction, outcome } from '../api/testing';
+import {
+  ACCOUNTS,
+  A_CLASSIFICAR,
+  CINEMA,
+  FUTEBOL,
+  LAZER,
+  SALDO_INICIAL,
+  MERCADO,
+  counter,
+  fact,
+  transaction,
+  outcome,
+} from '../api/testing';
 import { flushAccountRequests } from '../ledger/testing';
-import { OrderResult, Resolution, Rule, RuleEntry, RuleSuggestion, Transaction } from '../api/types';
+import { OrderResult, Resolution, ReviewGuess, Rule, RuleEntry, RuleSuggestion, Transaction } from '../api/types';
 import { RuleDialogStore } from '../shared/rule-dialog-store';
 import { ToastStore } from '../shared/toast';
 import { TransactionDrawer } from './transaction-drawer';
 import { SidePanels } from '../shared/side-panels';
 import { TransactionDrawerStore } from '../shared/transaction-drawer-store';
+import { fakeViewport } from '../shared/viewport.testing';
 
 const RESOLUTION: Resolution = {
   transactionId: 1,
@@ -68,6 +81,10 @@ describe('sidebar de correção (tela)', () => {
   let opened: Partial<Transaction> = {};
   /** o resultado da busca do pedido no email (null = 404, nunca buscada) */
   let orderResult: OrderResult | null = null;
+  /** os palpites de categoria da transação aberta (a folha do celular) */
+  let guesses: ReviewGuess[] = [];
+  /** o celular ou o computador */
+  let viewport = fakeViewport();
 
   /** Responde o que a sidebar pede (contas, transação, resolução, regras, histórico). */
   function answerReads(): void {
@@ -80,6 +97,7 @@ describe('sidebar de correção (tela)', () => {
       else if (url.endsWith('/resolution')) req.flush(resolution);
       else if (/^\/api\/rules\/\d+$/.test(url)) req.flush(rules.find((r) => r.rule.id === Number(url.split('/').at(-1))) ?? null);
       else if (url === '/api/rules/suggestions') req.flush(suggestions);
+      else if (url.endsWith('/guesses')) req.flush(guesses);
       else if (url.endsWith('/history')) req.flush([]);
       else if (url.endsWith('/source-records')) req.flush([]);
       else if (/^\/api\/orders\/\d+$/.test(url)) {
@@ -117,8 +135,10 @@ describe('sidebar de correção (tela)', () => {
     rules = [];
     opened = {};
     orderResult = null;
+    guesses = [];
+    viewport = fakeViewport();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), viewport.provider],
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(TransactionDrawer);
@@ -737,6 +757,122 @@ describe('sidebar de correção (tela)', () => {
       button('Dividir').click();
       await render();
       expect(el.querySelector('app-split-dialog')).not.toBeNull();
+    });
+  });
+
+  describe('no celular, a folha que sobe (#627)', () => {
+    const guess = (accountId: number, count = 1): ReviewGuess => ({ accountId, basis: 'PAYEE', count, total: count, examples: [] });
+
+    /** Abre a transação no celular (os palpites só se pedem lá). */
+    async function openOnPhone(id = 2): Promise<void> {
+      viewport.phone.set(true);
+      TestBed.inject(TransactionDrawerStore).close();
+      await render();
+      TestBed.inject(TransactionDrawerStore).open(id);
+      await render();
+    }
+
+    // o voltar que o fechar pede (history.back) chega depois: espera, para não cair no teste seguinte
+    afterEach(() => new Promise((done) => setTimeout(done, 20)));
+
+    const guessLabels = (): string[] =>
+      [...el.querySelectorAll('.where .guess:not(.other) .guess-label')].map((b) => b.textContent?.trim() ?? '');
+
+    it('no computador, nem "Para onde foi?" nem palpite pedido: o painel de sempre, com as abas', () => {
+      expect(el.querySelector('.where')).toBeNull();
+      expect(el.querySelector('.tabs')).not.toBeNull();
+      expect(el.querySelector('.drawer.sheet')).toBeNull();
+      http.expectNone((r) => r.url.endsWith('/guesses'));
+    });
+
+    it('mostra os palpites na ordem da API, até 3, e "Outra categoria…"', async () => {
+      guesses = [guess(LAZER.id, 3), guess(MERCADO.id, 2), guess(FUTEBOL.id), guess(CINEMA.id)];
+      await openOnPhone();
+      expect(el.querySelector('.drawer.sheet')).not.toBeNull();
+      expect(el.querySelector('.where-title')?.textContent).toBe('Para onde foi?');
+      expect(guessLabels()).toEqual(['Lazer', 'Mercado', 'Lazer › Futebol']);
+      expect(el.querySelector('.where .guess .guess-reason')?.textContent).toBe('As 3 últimas deste favorecido foram Lazer.');
+      expect(el.querySelector('.where .guess.other')?.textContent).toContain('Outra categoria…');
+    });
+
+    it('sem palpite, só "Outra categoria…"', async () => {
+      await openOnPhone();
+      expect(guessLabels()).toEqual([]);
+      expect(el.querySelectorAll('.where .guess').length).toBe(1);
+      expect(el.querySelector('.where .guess.other')).not.toBeNull();
+    });
+
+    it('as abas viram "Como veio do banco" e Histórico recolhidos, e o Salvar fica no pé ("Nada mudou")', async () => {
+      await openOnPhone();
+      expect(el.querySelector('.tabs')).toBeNull();
+      expect([...el.querySelectorAll('details.fold summary')].map((x) => x.textContent?.trim())).toEqual([
+        'Como veio do banco',
+        'Histórico 0',
+      ]);
+      const save = el.querySelector<HTMLButtonElement>('.actions .save')!;
+      expect(save.textContent?.trim()).toBe('Nada mudou');
+      expect(save.disabled).toBe(true);
+      const note = el.querySelector<HTMLInputElement>('.note-input')!;
+      note.value = 'aula';
+      note.dispatchEvent(new Event('input'));
+      await render();
+      expect(save.textContent?.trim()).toBe('Salvar');
+      expect(save.disabled).toBe(false);
+    });
+
+    it('tocar num palpite salva na hora a categoria, com o aviso e o Desfazer', async () => {
+      guesses = [guess(MERCADO.id, 2)];
+      await openOnPhone();
+      el.querySelector<HTMLButtonElement>('.where .guess')!.click();
+
+      const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/2/correction');
+      expect(req.request.body).toEqual({ scope: 'ONLY_THIS', accountId: MERCADO.id });
+      req.flush({ transaction: transaction(), resolution: RESOLUTION, changeSetId: 12, outcome: outcome({ accountId: MERCADO.id }) });
+      await render();
+      expect(TestBed.inject(ToastStore).message()?.text).toBe('Pessoa Exemplo → Mercado.');
+      expect(TestBed.inject(ToastStore).message()?.action?.label).toBe('Desfazer');
+      expect(TestBed.inject(TransactionDrawerStore).transactionId()).toBeNull();
+    });
+
+    it('"Outra categoria…" abre o seletor numa folha própria, e escolher salva', async () => {
+      await openOnPhone();
+      el.querySelector<HTMLButtonElement>('.where .guess.other')!.click();
+      await render();
+      const sheet = el.querySelector('app-dialog app-category-picker.sheet');
+      expect(sheet).not.toBeNull();
+      expect(el.querySelector('app-dialog h2')?.textContent).toBe('Outra categoria');
+      [...sheet!.querySelectorAll<HTMLButtonElement>('.row')].find((r) => r.textContent?.includes('Mercado'))!.click();
+
+      const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/2/correction');
+      expect(req.request.body).toEqual({ scope: 'ONLY_THIS', accountId: MERCADO.id });
+      req.flush({ transaction: transaction(), resolution: RESOLUTION, changeSetId: 13, outcome: outcome({ accountId: MERCADO.id }) });
+      await render();
+      expect(el.querySelector('app-dialog')).toBeNull();
+    });
+
+    it('a sugestão de regra aparece quando a API devolve uma, e "Não sugerir" a tira', async () => {
+      suggestions = [
+        {
+          signature: 'REPEATED:PESSOA EXEMPLO:10:60',
+          kind: 'REPEATED',
+          text: 'Você pôs 2 de R$ 60 para Pessoa Exemplo em Mercado à mão. Criar a regra?',
+          command: { scope: 'RULE', accountId: MERCADO.id },
+        } as RuleSuggestion,
+      ];
+      await openOnPhone();
+      expect(el.querySelector('.suggestion')?.textContent).toContain('Criar a regra?');
+      button('Não sugerir').click();
+      http.expectOne((r) => r.method === 'POST' && r.url === '/api/rules/suggestions/dismiss').flush(null);
+      await render();
+      expect(el.querySelector('.suggestion')).toBeNull();
+    });
+
+    it('"Criar regra…" abre o diálogo da regra e não grava regra pela folha', async () => {
+      await openOnPhone();
+      button('Criar regra…').click();
+      await render();
+      expect(TestBed.inject(RuleDialogStore).request()?.transactionId).toBe(2);
+      http.expectNone((r) => r.method === 'POST');
     });
   });
 });

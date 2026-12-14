@@ -435,3 +435,187 @@
   font-size: var(--text-2xs);
   color: var(--ink-muted);
 }
+
+/*
+ * No celular (#627), a folha que sobe: quase a tela inteira, com a alça e o × no topo; o corpo rola, o Salvar fica
+ * parado no pé. A casca põe a classe pelo Viewport.phone (sem @media de largura).
+ */
+.drawer.sheet {
+  top: var(--sheet-top);
+  left: 0;
+  width: 100%;
+  border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
+}
+
+.drawer.sheet.anim-slide-in {
+  animation-name: sheet-up;
+}
+
+.drawer.sheet.anim-slide-out {
+  animation-name: sheet-down;
+}
+
+.handle {
+  width: 40px;
+  height: 4px;
+  margin: -8px auto 10px;
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
+}
+
+.sheet .top {
+  padding: 18px 16px 12px;
+}
+
+/* o favorecido sem cortar: quebra a linha */
+.sheet .meta {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.sheet .close {
+  min-width: 44px;
+  min-height: 44px;
+  margin: -12px -10px 0 0;
+}
+
+.pencil {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+/* 16px nos campos: o iOS não dá zoom */
+.sheet .name-input,
+.sheet .note-input {
+  min-height: 44px;
+  font-size: var(--text-xl);
+}
+
+.sheet .name-row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* o valor numa linha própria, acima do nome: o campo do nome fica com a largura toda */
+.sheet .name-row .value {
+  order: -1;
+  flex-basis: 100%;
+}
+
+.sheet .body {
+  overflow-y: auto;
+  padding: 14px 16px;
+  gap: 14px;
+}
+
+.sheet .field-row {
+  flex-wrap: wrap;
+}
+
+.sheet .link-btn {
+  min-height: 44px;
+}
+
+.sheet .hint,
+.sheet .stale {
+  margin-left: 0;
+}
+
+.sheet .suggestion {
+  flex-wrap: wrap;
+}
+
+/* "Para onde foi?": os palpites em botões grandes, um por linha */
+.where {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.where-title {
+  margin: 0 0 2px;
+  font-family: var(--serif);
+  font-size: var(--text-3xl);
+  font-weight: 400;
+}
+
+.guess {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.guess.current {
+  border-color: var(--ink);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.guess.other {
+  border-style: dashed;
+  justify-content: center;
+}
+
+.guess-label {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.guess-reason {
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.sheet .extra {
+  margin-left: 0;
+  align-self: flex-start;
+}
+
+.sheet .extra-btn {
+  min-height: 44px;
+}
+
+/* "Como veio do banco" e o Histórico, recolhidos */
+.fold {
+  border-top: 1px solid var(--line);
+  padding-top: 4px;
+}
+
+.fold summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--ink-body);
+  cursor: pointer;
+}
+
+.fold .history-list {
+  flex: none;
+}
+
+/* recolhido, o conteúdo não anima: a animação não andaria até abrir */
+.fold .anim-fade-in {
+  animation: none;
+}
+
+.sheet .actions {
+  padding: 10px 16px max(12px, env(safe-area-inset-bottom));
+}
+
+.sheet .actions .save {
+  flex: 1;
+  min-height: 48px;
+}

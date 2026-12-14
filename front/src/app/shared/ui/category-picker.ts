@@ -61,7 +61,7 @@ interface Row {
  */
 @Component({
   selector: 'app-category-picker',
-  host: { '[class.compact]': 'compact()' },
+  host: { '[class.compact]': 'compact()', '[class.sheet]': 'sheet()' },
   imports: [NgTemplateOutlet, Popover],
   templateUrl: './category-picker.html',
   styleUrl: './category-picker.css',
@@ -84,6 +84,11 @@ export class CategoryPicker {
    * os grupos fora do principal recolhidos (#345).
    */
   readonly compact = input(false, { transform: booleanAttribute });
+  /**
+   * Numa folha própria (a "Outra categoria…" do celular, #627): a busca e a lista em dois níveis sempre à vista, sem
+   * campo nem lista suspensa, com as linhas de 44px; quem usa põe o seletor num diálogo de tela cheia.
+   */
+  readonly sheet = input(false, { transform: booleanAttribute });
   /** No celular: linhas de 44px e a lista na largura do campo. */
   readonly touch = input(false, { transform: booleanAttribute });
   /** O texto da busca no `inline` ("Outra categoria… digite qualquer letra"). */
@@ -175,7 +180,7 @@ export class CategoryPicker {
 
   /** As de topo do grupo principal, com os atalhos (só a sidebar). */
   readonly shortcuts = computed(() =>
-    this.inline() || this.compact()
+    this.inline() || this.compact() || this.sheet()
       ? []
       : this.groups()[0]
           .nodes.slice(0, CATEGORY_KEYS.length)

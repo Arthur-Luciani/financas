@@ -24,7 +24,7 @@ import { PAGE_SIZE, clampPage, pageCount, pageSlice } from '../shared/pagination
 import { Pagination } from '../shared/ui/pagination';
 import { RuleDialogStore } from '../shared/rule-dialog-store';
 import { editChanged, editLines, editTitle } from './edit';
-import { guessReason } from './guess';
+import { guessReason } from '../shared/guess';
 import { joinQuestion, suggestionsIn } from './join';
 import { howText, nextPending } from './month-list';
 

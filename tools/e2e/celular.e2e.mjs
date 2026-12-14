@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 import AxeBuilder from '@axe-core/playwright';
 
-import { abrir, api, jornadas, mesFechado } from './suporte.mjs';
+import { abrir, api, jornadas, mesFechado, texto } from './suporte.mjs';
 
 const jornada = jornadas({ celular: true });
 
@@ -104,6 +104,115 @@ jornada('o Explorar provisório não tem violação grave de acessibilidade', as
   await abrir(page, '/explorar');
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
   const resultado = await new AxeBuilder({ page }).analyze();
+  const graves = resultado.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert.deepEqual(graves.map((v) => `${v.id}: ${v.help} → ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), []);
+});
+
+// A folha de correção (#627, etapa 4): no celular, o painel da transação sobe de baixo com "Para onde foi?" no topo.
+
+const folha = (page) => page.locator('app-side-panel.sheet[aria-label="Corrigir transação"]');
+
+/** Um mês com pendentes que têm palpite na revisão (a mesma heurística da folha). */
+async function mesComPalpite() {
+  for (const { period } of (await api('/overview')).toReview) {
+    const fila = (await api(`/review?month=${period}`)).pending;
+    if (fila.some((item) => item.guesses.length > 0)) return period;
+  }
+  return null;
+}
+
+/** Abre as pendentes do mês (a barra sem categoria) e devolve as linhas delas. */
+async function pendentesDoMes(page, periodo) {
+  await abrir(page, `/mes/${periodo}`);
+  const barra = page.locator('.bar-btn:has(.bar-name.uncategorized)');
+  await barra.tap();
+  const linhas = page.locator('.bar-row.open button.tx');
+  await linhas.first().waitFor();
+  return linhas;
+}
+
+/** Toca nas pendentes até a folha de uma ter palpite; devolve o id dela. */
+async function abrirPendenteComPalpite(page, linhas) {
+  const total = await linhas.count();
+  for (let i = 0; i < total; i++) {
+    const palpites = page.waitForResponse((r) => /\/api\/transactions\/\d+\/guesses$/.test(r.url()));
+    await linhas.nth(i).tap();
+    const resposta = await palpites;
+    await page.locator('.where').waitFor();
+    if ((await resposta.json()).length > 0) {
+      await page.locator('.where .guess:not(.other)').first().waitFor();
+      return Number(new URL(resposta.url()).pathname.split('/').at(-2));
+    }
+    await folha(page).getByRole('button', { name: 'Fechar' }).tap();
+    await folha(page).waitFor({ state: 'detached' });
+  }
+  throw new Error('nenhuma pendente do mês com palpite');
+}
+
+jornada('na folha, tocar no primeiro palpite classifica: o Mês atualiza e a pendência sai do contador', async ({ page }) => {
+  const periodo = await mesComPalpite();
+  assert.ok(periodo, 'a demonstração tem pendente com palpite');
+  const antes = (await api('/overview')).toReview.reduce((soma, r) => soma + r.count, 0);
+  const linhas = await pendentesDoMes(page, periodo);
+  const id = await abrirPendenteComPalpite(page, linhas);
+  assert.ok(await folha(page).isVisible());
+  assert.equal(await page.locator('.where-title').innerText(), 'Para onde foi?');
+  const botoes = page.locator('.where .guess:not(.other)');
+  assert.ok((await botoes.count()) <= 3, 'até 3 palpites');
+  const categoria = texto(await botoes.first().locator('.guess-label').innerText());
+  for (const alvo of await page.locator('.where .guess').all()) {
+    const caixa = await alvo.boundingBox();
+    assert.ok(caixa.height >= 44, `alvo pequeno: ${await alvo.innerText()}`);
+  }
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nada passa da largura');
+
+  const salvo = page.waitForResponse((r) => r.url().endsWith(`/api/transactions/${id}/correction`) && r.request().method() === 'POST');
+  await botoes.first().tap();
+  assert.ok((await salvo).ok());
+  await folha(page).waitFor({ state: 'detached' });
+  const aviso = page.locator('app-toast .toast');
+  await aviso.waitFor();
+  assert.ok((await aviso.innerText()).includes(categoria.split(' › ').at(-1)), 'o aviso diz a categoria');
+  assert.equal((await api(`/transactions/${id}`)).pending, false, 'a transação saiu da fila');
+  const contador = aba(page, 'Revisar').locator('.count');
+  await page.waitForFunction(
+    ([seletor, esperado]) => (document.querySelector(seletor)?.textContent?.trim() ?? '0') === String(esperado),
+    ['app-tab-bar a.tab[href="/revisar"] .count', antes - 1],
+  );
+  if (antes - 1 > 0) assert.equal((await contador.innerText()).trim(), String(antes - 1));
+
+  // o Desfazer do aviso devolve a pendente (e a demonstração fica como estava para as outras jornadas)
+  await aviso.getByRole('button', { name: 'Desfazer' }).tap();
+  await page.waitForFunction(async (tx) => (await (await fetch(`/api/transactions/${tx}`)).json()).pending, id);
+});
+
+jornada('o voltar fecha a folha da categoria e depois a folha, sem sair do Mês', async ({ page }) => {
+  const periodo = await mesComPalpite();
+  const linhas = await pendentesDoMes(page, periodo);
+  await linhas.first().tap();
+  await folha(page).waitFor();
+  await page.locator('.where .guess.other').tap();
+  const categorias = page.locator('app-dialog[role="presentation"]', { has: page.locator('app-category-picker.sheet') });
+  await categorias.waitFor();
+  await categorias.locator('.sheet-body .row').first().waitFor(); // a lista à vista, sem abrir nada
+
+  await page.evaluate(() => history.back());
+  await categorias.waitFor({ state: 'detached' });
+  assert.ok(await folha(page).isVisible(), 'a folha continua');
+
+  await page.evaluate(() => history.back());
+  await folha(page).waitFor({ state: 'detached' });
+  assert.equal(new URL(page.url()).pathname, `/mes/${periodo}`, 'continua no Mês');
+});
+
+jornada('a folha aberta não tem violação grave de acessibilidade', async ({ page }) => {
+  const linhas = await pendentesDoMes(page, await mesComPalpite());
+  await linhas.first().tap();
+  await folha(page).waitFor();
+  await page.locator('.where').waitFor();
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  const resultado = await new AxeBuilder({ page }).include('app-side-panel').analyze();
   const graves = resultado.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   assert.deepEqual(graves.map((v) => `${v.id}: ${v.help} → ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), []);
 });

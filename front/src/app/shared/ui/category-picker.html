@@ -2,6 +2,10 @@
 <div class="embedded" (focusin)="focusIn()" (focusout)="focusOut($event)">
   <ng-container [ngTemplateOutlet]="body" />
 </div>
+} @else if (sheet()) {
+<div class="sheet-body">
+  <ng-container [ngTemplateOutlet]="body" />
+</div>
 } @else {
 <button #field class="field" [class.active]="isOpen()" (click)="isOpen() ? close() : open()" aria-haspopup="listbox">
   <span class="field-value">
@@ -53,7 +57,7 @@
       (focus)="emitActive()"
       (blur)="emitActive()"
     />
-    @if (!inline()) {
+    @if (!inline() && !sheet()) {
     <span class="hint">{{ compact() ? '↑↓ ↵' : '↑↓ ←→ ↵ escolhe' }}</span>
     }
   </div>

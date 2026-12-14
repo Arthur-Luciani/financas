@@ -1,6 +1,9 @@
 @if (open()) {
-<app-side-panel #panel class="drawer" label="Corrigir transação" [focusOnOpen]="drawer.focusPanel">
+<app-side-panel #panel class="drawer" [class.sheet]="phone()" label="Corrigir transação" [focusOnOpen]="drawer.focusPanel">
   <div class="top">
+    @if (phone()) {
+    <div class="handle" aria-hidden="true"></div>
+    }
     <div class="meta-row">
       <div class="meta">
         @if (subject(); as s) { {{ dayMonth(s.transaction.date) }} @if (fact()?.channel) { · {{ channelLabel(fact()!.channel) }} } ·
@@ -9,7 +12,7 @@
         <span class="note"> · pendente no banco</span>
         } }
       </div>
-      @if (position(); as at) {
+      @if (position(); as at) { @if (!phone()) {
       <app-panel-position
         [index]="at.index"
         [total]="at.total"
@@ -17,11 +20,14 @@
         nextLabel="Próxima transação"
         (step)="step($event)"
       />
-      }
+      } }
       <button class="close" (click)="close()" aria-label="Fechar">×</button>
     </div>
     @if (draft(); as d) {
     <div class="name-row">
+      @if (phone()) {
+      <span class="pencil" aria-hidden="true">✎</span>
+      }
       <input
         class="name-input"
         aria-label="Nome da transação"
@@ -37,7 +43,7 @@
     <div class="name-row muted">{{ err }}</div>
     } @else {
     <app-skeleton kind="lines" [rows]="1" />
-    }
+    } @if (!phone()) {
     <div class="tabs" role="tablist">
       <button role="tab" [class.on]="tab() === 'main'" (click)="tab.set('main')">Transação</button>
       <button role="tab" [class.on]="tab() === 'raw'" (click)="tab.set('raw')">Como veio do banco</button>
@@ -47,58 +53,33 @@
         }
       </button>
     </div>
+    }
   </div>
 
   <div class="body">
     @switch (tab()) { @case ('raw') {
-    <div class="raw" animate.enter="anim-fade-in">
-      @if (records(); as list) { @for (f of list; track f.entry.id) {
-      <div class="raw-title">
-        {{ accounts.label(f.entry.accountId) }} · {{ dayMonth(f.entry.postedOn) }} ·
-        <app-money [value]="f.entry.amount" signed currency />
-        @if (f.entry.status === 'PENDING') { · pendente } @else if (f.entry.status === 'REMOVED') { · removido pelo banco }
-      </div>
-      @for (r of f.records; track r.id) {
-      <div class="raw-meta">Recebido do banco {{ when(r.receivedAt) }}</div>
-      <pre>{{ payload(r) }}</pre>
-      } @empty {
-      <div class="muted">Lançado à mão: não veio do banco.</div>
-      } } } @else {
-      <app-skeleton kind="lines" [rows]="4" />
-      }
-    </div>
+    <ng-container [ngTemplateOutlet]="rawView" />
     } @case ('hist') {
-    <div class="history-list" animate.enter="anim-fade-in">
-      @if (entries(); as list) { @for (b of list; track b.id) {
-      <div class="entry">
-        <div class="entry-head">
-          <span>{{ when(b.at) }}</span>
-          <span class="entry-cause">{{ causeLabel(b) }}</span>
-        </div>
-        <div class="entry-summary">{{ mask(b.summary) }}</div>
-        @if (b.undoneBy !== null) {
-        <div class="entry-change">desfeito depois</div>
-        }
-      </div>
-      } @empty {
-      <div class="muted">Nada registrado para esta transação ainda.</div>
-      } } @else {
-      <app-skeleton kind="lines" [rows]="4" />
+    <ng-container [ngTemplateOutlet]="histView" />
+    } @default { @if (!phone()) {
+    <ng-container [ngTemplateOutlet]="suggestionsView" />
+    } @if (draft(); as d) { @if (showGuesses()) {
+    <section class="where" aria-labelledby="where-title">
+      <h2 id="where-title" class="where-title">Para onde foi?</h2>
+      @for (g of guessRows(); track g.accountId) {
+      <button class="guess" type="button" [class.current]="g.current" [disabled]="saving()" (click)="choose(g.accountId)">
+        <span class="guess-label">{{ g.label }}</span>
+        <span class="guess-reason">{{ g.reason }}</span>
+      </button>
       }
-    </div>
-    <div class="hist-foot">
-      Para desfazer, use o aviso que aparece depois de salvar ou o
-      <a routerLink="/sistema" fragment="historico" (click)="close()">Histórico, em Sistema</a>.
-    </div>
-    } @default { @for (s of suggestions(); track s.signature) {
-    <div class="suggestion" animate.enter="anim-fade-in">
-      <span class="suggestion-text">{{ mask(s.text) }}</span>
-      <span class="suggestion-actions">
-        <button class="link-btn" (click)="openRule(s)">Criar regra</button>
-        <button class="link-btn muted" (click)="dismissSuggestion(s)">Não sugerir</button>
-      </span>
-    </div>
-    } @if (draft(); as d) { @if (fixed(); as reason) {
+      <button class="guess other" type="button" [disabled]="saving()" (click)="picking.set(true)">
+        <span class="guess-label">Outra categoria…</span>
+        @if (d.accountId !== null && !currentGuessed()) {
+        <span class="guess-reason">Agora: {{ accounts.categoryLabel(d.accountId) }}</span>
+        }
+      </button>
+    </section>
+    } @if (fixed(); as reason) {
     <div class="auto">{{ reason }}</div>
     @if (joined()) {
     <div class="legs">
@@ -120,7 +101,13 @@
       }
       <button class="link-btn" type="button" [disabled]="saving() || dirty()" (click)="splitting.set(true)">Editar divisão</button>
     </div>
-    } @else {
+    } @else if (phone()) { @if (dividable()) {
+    <div class="field-row">
+      <span class="label">Dividir</span>
+      <span class="grow muted">Parte sua, parte de outras pessoas</span>
+      <button class="link-btn" type="button" [disabled]="saving() || dirty()" (click)="splitting.set(true)">Dividir…</button>
+    </div>
+    } } @else {
     <div class="field-row">
       <span class="label">Categoria</span>
       <app-category-picker
@@ -157,6 +144,8 @@
         {{ ordering() ? 'Buscando…' : neverSearched() ? 'Buscar agora' : 'Buscar de novo' }}
       </button>
     </div>
+    } @if (phone()) {
+    <ng-container [ngTemplateOutlet]="suggestionsView" />
     } @if (ruleable()) {
     <div class="field-row rule-row">
       <span class="label">Regra</span>
@@ -167,8 +156,9 @@
         }
       </span>
       <button class="link-btn" type="button" [disabled]="saving()" (click)="openRule()">
-        {{ rule() ? 'Editar a regra…' : 'Criar regra…' }}
+        {{ rule() ? 'Editar a regra…' : 'Criar regra…' }} @if (!phone()) {
         <kbd class="key">R</kbd>
+        }
       </button>
     </div>
     @if (stale(); as st) {
@@ -181,7 +171,22 @@
     <div class="hint" animate.enter="anim-fade-in">
       Salvar vale só para esta transação: ela deixa de seguir a regra de {{ payeeName() }}, que continua valendo para as outras.
     </div>
-    } } } } }
+    } } @if (phone()) { @if (!fixed()) {
+    <ng-container [ngTemplateOutlet]="extraView" [ngTemplateOutletContext]="{ $implicit: d }" />
+    }
+    <details class="fold">
+      <summary>Como veio do banco</summary>
+      <ng-container [ngTemplateOutlet]="rawView" />
+    </details>
+    <details class="fold">
+      <summary>
+        Histórico @if (entries(); as list) {
+        <span class="count">{{ list.length }}</span>
+        }
+      </summary>
+      <ng-container [ngTemplateOutlet]="histView" />
+    </details>
+    } } } }
   </div>
 
   @if (error(); as err) {
@@ -210,20 +215,13 @@
       (discard)="panels.proceed()"
       (stay)="panels.stay()"
     />
+    } @else if (phone()) {
+    <button class="btn save" [class.idle]="!dirty()" [disabled]="!canSave()" (click)="save()">{{ saveLabel() }}</button>
     } @else if (tab() === 'main') {
     <button class="btn" [class.idle]="!dirty()" [disabled]="!canSave()" (click)="save()">{{ saveLabel() }}</button>
     <button class="btn btn-ghost" (click)="close()">{{ dirty() ? 'Cancelar' : 'Fechar' }}</button>
     @if (!fixed()) { @if (draft(); as d) {
-    <span class="extra">
-      <button class="toggle extra extra-btn" [class.on]="d.extraordinary" (click)="patch({ extraordinary: !d.extraordinary })">
-        <span class="checkbox">{{ d.extraordinary ? '✓' : '' }}</span>
-        Fora da rotina
-      </button>
-      <app-tip class="extra-tip" label="O que é fora da rotina?">
-        Um gasto fora da rotina, como comprar um instrumento ou consertar o carro. Continua na categoria, mas sai do gasto do
-        <b>dia a dia</b> e dos recorrentes.
-      </app-tip>
-    </span>
+    <ng-container [ngTemplateOutlet]="extraView" [ngTemplateOutletContext]="{ $implicit: d }" />
     } } } @else {
     <button class="btn btn-ghost" (click)="tab.set('main')">← Transação</button>
     <button class="btn btn-ghost" (click)="close()">Fechar</button>
@@ -232,4 +230,86 @@
 </app-side-panel>
 } @if (splitting() && subject(); as s) {
 <app-split-dialog [transaction]="s.transaction" [phone]="phone()" (closed)="splitting.set(false)" (saved)="splitSaved($event)" />
+}
+
+<ng-template #extraView let-d>
+  <span class="extra">
+    <button class="toggle extra extra-btn" [class.on]="d.extraordinary" (click)="patch({ extraordinary: !d.extraordinary })">
+      <span class="checkbox">{{ d.extraordinary ? '✓' : '' }}</span>
+      Fora da rotina
+    </button>
+    <app-tip class="extra-tip" label="O que é fora da rotina?">
+      Um gasto fora da rotina, como comprar um instrumento ou consertar o carro. Continua na categoria, mas sai do gasto do
+      <b>dia a dia</b> e dos recorrentes.
+    </app-tip>
+  </span>
+</ng-template>
+
+<ng-template #suggestionsView>
+  @for (s of suggestions(); track s.signature) {
+  <div class="suggestion" animate.enter="anim-fade-in">
+    <span class="suggestion-text">{{ mask(s.text) }}</span>
+    <span class="suggestion-actions">
+      <button class="link-btn" (click)="openRule(s)">Criar regra</button>
+      <button class="link-btn muted" (click)="dismissSuggestion(s)">Não sugerir</button>
+    </span>
+  </div>
+  }
+</ng-template>
+
+<ng-template #rawView>
+  <div class="raw" animate.enter="anim-fade-in">
+    @if (records(); as list) { @for (f of list; track f.entry.id) {
+    <div class="raw-title">
+      {{ accounts.label(f.entry.accountId) }} · {{ dayMonth(f.entry.postedOn) }} ·
+      <app-money [value]="f.entry.amount" signed currency />
+      @if (f.entry.status === 'PENDING') { · pendente } @else if (f.entry.status === 'REMOVED') { · removido pelo banco }
+    </div>
+    @for (r of f.records; track r.id) {
+    <div class="raw-meta">Recebido do banco {{ when(r.receivedAt) }}</div>
+    <pre>{{ payload(r) }}</pre>
+    } @empty {
+    <div class="muted">Lançado à mão: não veio do banco.</div>
+    } } } @else {
+    <app-skeleton kind="lines" [rows]="4" />
+    }
+  </div>
+</ng-template>
+
+<ng-template #histView>
+  <div class="history-list" animate.enter="anim-fade-in">
+    @if (entries(); as list) { @for (b of list; track b.id) {
+    <div class="entry">
+      <div class="entry-head">
+        <span>{{ when(b.at) }}</span>
+        <span class="entry-cause">{{ causeLabel(b) }}</span>
+      </div>
+      <div class="entry-summary">{{ mask(b.summary) }}</div>
+      @if (b.undoneBy !== null) {
+      <div class="entry-change">desfeito depois</div>
+      }
+    </div>
+    } @empty {
+    <div class="muted">Nada registrado para esta transação ainda.</div>
+    } } @else {
+    <app-skeleton kind="lines" [rows]="4" />
+    }
+  </div>
+  <div class="hist-foot">
+    Para desfazer, use o aviso que aparece depois de salvar ou o
+    <a routerLink="/sistema" fragment="historico" (click)="close()">Histórico, em Sistema</a>.
+  </div>
+</ng-template>
+
+@if (picking()) {
+<app-dialog heading="Outra categoria" phone (closed)="picking.set(false)">
+  <app-category-picker
+    sheet
+    [value]="draft()?.accountId ?? null"
+    [direction]="direction()"
+    [exclude]="factAccounts()"
+    [disabled]="saving()"
+    (valueChange)="pickOther($event)"
+  />
+</app-dialog>
 }

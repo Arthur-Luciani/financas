@@ -532,6 +532,57 @@ Não mexe: o back (tudo veio na etapa 2), as regras do diálogo, o computador.
 
 ### Handoff
 
+**Feito.**
+- O painel da transação (`transaction/transaction-drawer.*`) vira folha com `phone()`: o mesmo componente, com ramos
+  `@if (phone())` no template e a classe `.sheet` no `app-side-panel` (o CSS é do painel, sem `@media`). A folha começa
+  em `--sheet-top` (abaixo da faixa da demonstração e da margem segura), sobe de baixo (`sheet-up`/`sheet-down` em
+  `styles/motion.css`), tem a alça, o × de 44 px, o valor numa linha própria acima do nome com lápis e o favorecido sem
+  cortar. As abas viram dois `details` no fim ("Como veio do banco" e Histórico); o "2 de 5" e o atalho `R` não
+  aparecem. No pé, só o Salvar ("Nada mudou" enquanto nada mudou), de largura toda.
+- "Para onde foi?": os palpites de `GET /api/transactions/{id}/guesses` (pedidos só no celular, e só na que se
+  classifica aqui), até 3, na ordem da API, com o motivo do `guessReason`; "Outra categoria…" sempre (com "Agora: …"
+  quando a categoria atual não é um palpite). Tocar num palpite chama `choose`: marca a categoria e salva na hora pela
+  correção de sempre (`POST …/correction`), com o aviso e o Desfazer; a mesma categoria sem outra mudança só fecha.
+- "Outra categoria…" abre um `app-dialog phone` com o `CategoryPicker` no modo novo `sheet` (a busca e a lista em
+  dois níveis sempre à vista, linhas de 44 px, campo de 16 px, sem atalhos); escolher fecha a folha e salva, como o
+  palpite. O `app-dialog` já empilha o voltar (`BackCloses`): o voltar fecha a folha da categoria e depois a folha.
+- Na ordem do desenho: Dividir (linha própria, abre o `split-dialog` em tela cheia), Anotação, Pedido, a sugestão de
+  regra (o mesmo bloco, agora num `ng-template`, com "Criar regra" e "Não sugerir"), a linha Regra com "Criar regra…"
+  (abre o diálogo da regra, ADR-0038), Fora da rotina (no corpo, não no pé) e os recolhidos.
+- `shared/`: `review/guess.ts` foi para `shared/guess.ts` (a revisão e a folha o usam); `ClassificationApi.guesses`;
+  `CategoryPicker` ganhou `sheet` (com a nota no catálogo); o `app-toast` quebra a linha quando estreito, e sobe acima
+  do pé da folha aberta (`--sheet-foot-height`, `styles/content.css`).
+- Specs (`transaction-drawer.spec.ts`, "no celular, a folha que sobe"): no computador nada de palpite nem folha; até 3
+  na ordem da API; sem palpite, só "Outra categoria…"; os recolhidos e o "Nada mudou"; tocar salva com o Desfazer;
+  "Outra categoria…" salva ao escolher; a sugestão e o "Não sugerir"; "Criar regra…" abre o diálogo sem gravar regra.
+- Jornadas (`tools/e2e/celular.e2e.mjs`): em 390 px, a primeira pendente com palpite do Mês, o primeiro palpite
+  classifica (a transação sai da fila, o número do Revisar cai um, o aviso diz a categoria) e o Desfazer a devolve; o
+  voltar fecha a folha da categoria e depois a folha, sem sair do Mês; o axe passa na folha aberta.
+- `front/CLAUDE.md`, "O que já existe": o `sheet` do `CategoryPicker` e o `guessReason`.
+
+**Verificado.** `cd front; npm test` (697; com a ressalva do #633), `npm run lint`, `npm run format:check`, `node tools/verificar.mjs` e
+`node tools/e2e/rodar.mjs` (as jornadas todas, com as 9 da `celular.e2e.mjs`), verdes. Prints do `comprovar-pr` no PR.
+
+**Decisões.**
+- Uma versão só da correção (o "Parar se" 1 não se aplicou): o painel e a folha são o mesmo componente, e o que muda é
+  o template por `phone()` e o CSS por `.sheet`.
+- Os palpites só se pedem no celular: o computador não faz uma consulta que não mostra.
+- O título "Para onde foi?" é um `h2` (o axe aponta `heading-order` com `h3` sem `h2` no painel).
+- Dentro dos `details` recolhidos, a entrada `anim-fade-in` fica desligada: a animação de um elemento recolhido não
+  anda até abrir, e o `getAnimations().finished` das jornadas ficava esperando para sempre.
+
+**Pegadinhas.**
+- O `answerReads` do spec do painel consome todas as requisições (`http.match(() => true)`), inclusive os `POST`: o
+  teste pega o `POST` com `expectOne` antes do `render()` seguinte.
+- O fechar pelo × no celular chama `history.back()`, que chega depois: os specs do celular esperam um pouco no
+  `afterEach`, senão o `popstate` cai no teste seguinte (NG0953).
+- O `back-closes.spec.ts` (etapa 3) falha de vez em quando no `npm test` completo (4 de 7 rodadas), também na
+  entrega sem esta etapa; sozinho, passa sempre. Nada desta etapa mexe nele.
+
+**Pendências.**
+- O aviso (`app-toast`) espremia o texto em colunas no celular → resolvida aqui (`flex-wrap`).
+- O `back-closes.spec.ts` instável no `npm test` completo → #633.
+
 ## 5. Mês no celular, com os atalhos
 
 **Revisar:** não — os dados são os do Mês de hoje; os atalhos levam a telas que já existem, e os prints vão no PR final.
