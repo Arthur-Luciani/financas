@@ -13,7 +13,9 @@ Aceito (2026-10-19), com as fases N1 a N4 aplicadas; substituído em parte pelo
 inicial mudam), o [ADR-0011](0011-base-visual-e-conta.md) (a tela Conta vira o Início) e o
 [ADR-0012](0012-motor-de-regras.md), item 6 (a tela Regras entra em O que o Cofre aprendeu). A barra de
 abas do celular continua no [ADR-0023](0023-cofre-no-celular-pwa-pelo-tailscale.md) (M3), agora com a
-navegação daqui.
+navegação daqui. Em 2026-12-14 (#627), o ADR-0023 revisto (item 5) trocou o "no celular" da coluna "Onde" do item 2.
+No celular, só o Mês e a Revisar são abas. As outras Visões, os Cadastros e o Sistema ficam no **Explorar** (o antigo
+"Mais"), um painel com um cartão por tela.
 
 ## Contexto
 Depois da v1.0.0, o menu tinha cinco atalhos e um grupo "Ajustes" com sete telas de naturezas
@@ -71,8 +73,8 @@ Toda tela é de um tipo, e o tipo diz onde ela fica e como se comporta.
 
 | Tipo | Telas | Onde | Como |
 |---|---|---|---|
-| **Visão** | Início, Mês, Transações, Recorrentes, Tendências | menu principal; no celular, nas abas | responde uma pergunta; seletor de período quando a pergunta depende do tempo; só edita abrindo a transação |
-| **Cadastro** | Categorias, O que o Cofre aprendeu | grupo "Cadastros" do menu; no celular, em "Mais" | lista para conferir e consertar; o detalhe do item abre no painel lateral (#392; editar só o nome, como em Categorias, fica na linha); ensinar continua sendo pela transação |
+| **Visão** | Início, Mês, Transações, Recorrentes, Tendências | menu principal; no celular, o Mês é aba e as outras ficam no Explorar (ADR-0023, item 5) | responde uma pergunta; seletor de período quando a pergunta depende do tempo; só edita abrindo a transação |
+| **Cadastro** | Categorias, O que o Cofre aprendeu | grupo "Cadastros" do menu; no celular, no Explorar | lista para conferir e consertar; o detalhe do item abre no painel lateral (#392; editar só o nome, como em Categorias, fica na linha); ensinar continua sendo pela transação |
 | **Sistema** | uma página só: Conexão com o banco, Abrir no celular, Versão, Histórico | engrenagem no rodapé da barra lateral, fora do menu | pode falar de programa (Pluggy, Tailscale, versão); infraestrutura nova vira seção, nunca tela |
 
 A Revisar continua imersiva (ADR-0004, item 4). O "A fazer" continua na barra lateral.

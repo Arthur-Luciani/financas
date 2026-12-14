@@ -5,6 +5,10 @@ status: nao-iniciada
 
 # Plano: o Cofre no celular (PWA)
 
+> **Substituído** pelo [`celular.md`](../celular.md) (#627), que segue o protótipo Cofre — Celular (#625) e o
+> ADR-0023 revisto. Fica como registro: o detalhe do PWA na M1 e a lista do que quebra no celular na M3 servem de
+> consulta.
+
 Épico: [#23](https://github.com/Arthur-Luciani/financas/issues/23) (as fases são sub-issues dele).
 
 Usar o Cofre no celular como o Stemma já é usado: instalado como app pela tela inicial, falando com o

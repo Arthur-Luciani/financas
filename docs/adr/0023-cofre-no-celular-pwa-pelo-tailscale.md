@@ -11,6 +11,11 @@ o domínio; completa o ADR-0020 (o front) e o ADR-0022 com o acesso pelo celular
 item 4 deste ADR (como o Cofre fica no ar) e trouxe para a I1 dele o bind em `127.0.0.1` e o filtro de
 `Host` (item 3).
 
+Revisto em 2026-12-14 (#627). O item 5 passa a seguir o protótipo **Cofre — Celular** (#625), com a escolha do
+usuário: abas Mês, Revisar e Explorar, e a correção numa folha que sobe. O plano passa a ser
+[docs/plan/celular.md](../plan/celular.md), que substitui as fases M1, M3 e M4 de `docs/plan/mobile/`; as sub-issues
+#27 a #29 tinham sido fechadas como "não por ora". Os itens 1 a 4 e 6 não mudam.
+
 ## Contexto
 O Cofre roda no PC Windows do usuário: o jar na 8081, o SQLite em `~/.financas/cofre.db`, sem login,
 com os dados reais do Pluggy. O usuário quer abri-lo no celular como já faz com o **Stemma**, outro app
@@ -103,16 +108,37 @@ painel do Tailscale corta o acesso (o celular não guarda dado nenhum, item 1).
   roda fora de `back/target`. A tarefa agendada S4U que este item propunha (e a M2 do plano) foi
   substituída por ele.
 
-### 5. Um front só, responsivo
-- O celular usa o mesmo front, com um ponto de quebra só, o de 760 px que as telas já usam, lido por
-  um sinal (`shared/viewport.ts`) onde o comportamento muda (não só o CSS).
-- Abaixo dele, a casca troca a barra lateral por uma barra no topo (marca, esconder valores) e uma
-  barra de navegação embaixo (Conta, Mês, Transações, A fazer com o número de pendências, Mais).
-- A sidebar de correção vira tela cheia que rola, com as ações no pé; o botão "voltar" do Android a
-  fecha (ela entra no histórico do navegador).
-- O desktop não muda.
-- Ordem: casca, Mês, Transações, sidebar e Conta primeiro (M3); Revisar, Tendências, Recorrentes e
-  Ajustes depois (M4).
+### 5. Um front só, responsivo: abas Mês, Revisar e Explorar
+Revisto em 2026-12-14 (#627) pelo protótipo **Cofre — Celular** (#625). O uso no celular é quase todo ver o mês e
+classificar, e a casca serve a isso.
+- **Um ponto de quebra.** O celular usa o mesmo front, com um ponto de quebra só, o de 760 px que as telas já usam.
+  Ele é lido por um sinal (`shared/viewport.ts`) onde o comportamento muda, não só no CSS.
+- **A casca.** Abaixo de 760 px, a barra lateral sai:
+  - no topo ficam o seletor de mês compacto e o olho de esconder valores;
+  - embaixo, três abas: **Mês**, **Revisar** (com o número de pendências, o mesmo do "A fazer") e **Explorar** (com
+    um ponto quando há versão nova);
+  - no celular, o app abre no Mês.
+- **O Explorar** é o lugar das outras telas, um painel e não um menu:
+  - busca no topo, que cai em categorias ou transações;
+  - um cartão por tela com uma informação viva: Transações, Recorrentes, Tendências, Início, Categorias, O que o
+    Cofre aprendeu;
+  - depois, o Sistema, "Sincronizar agora" e o aviso de versão nova.
+
+  Cada cartão leva à tela que já existe e carrega sozinho, com a rota dela, sem consulta de resumo. Os valores
+  respeitam o olho.
+- **A correção** vira uma folha que sobe sobre a tela (quase tela inteira, rola, Salvar fixo no pé):
+  - no topo, **"Para onde foi?"**: os palpites de categoria (os da revisão, do `CategoryGuesses`) em botões grandes e
+    "Outra categoria…";
+  - ela decide só a transação, e a regra continua no diálogo "Criar regra…" ([ADR-0038](0038-card-de-regra.md)),
+    em tela cheia no celular.
+- **O voltar do Android** fecha a folha, o diálogo e o painel, que entram no histórico do navegador.
+- **O Mês ganha atalhos** para as outras telas: "Fora do normal" leva a Tendências; a categoria aberta, a Transações e
+  Recorrentes; os avisos, ao lugar de cada um.
+- **A Revisar** mostra um cartão por vez.
+- **As demais telas** ficam as mesmas, empilhadas em 390 px: nada depende de passar o mouse nem de teclado, os alvos
+  têm 44 px, e os campos, 16 px.
+- **O desktop não muda.**
+- Ordem das etapas: [docs/plan/celular.md](../plan/celular.md).
 
 ### 6. Fora
 Instalador, bandeja e atualização pelo app (são do ADR-0025), webhook do
@@ -126,6 +152,14 @@ notificações push e app nativo.
   continua exposto na rede local.
 - **Tailscale Funnel**: põe o Cofre, sem login, na internet.
 - **Login, token ou PIN no app**: ver item 3.
+- **As cinco abas da primeira versão do item 5** (Conta, Mês, Transações, A fazer, Mais): cinco destinos para um uso
+  que é quase todo Mês e classificar.
+- **As propostas descartadas do protótipo #625**:
+  - casca B, com o seletor de mês e o olho numa faixa acima das abas;
+  - casca C, sem abas, com o Mês e um botão "Revisar";
+  - correção B, tela cheia com abas, que sai do contexto do Mês;
+  - correção C, folha baixa, da qual ficaram só os palpites no topo.
+- **"Aplicar a" com alcance crescente na folha**: a folha decide a transação, e a regra nasce no diálogo (ADR-0038).
 - **Guardar dados no celular para uso offline** (IndexedDB, `dataGroup` do ngsw): dado financeiro num
   aparelho que se perde, e sincronização de escrita offline com o histórico (lotes, desfazer) é um
   projeto à parte.
