@@ -45,7 +45,7 @@ O app antigo (v0, PDF do Santander) saiu do repositório na R7. O banco dele
 | O Cofre instalado: instalar, atualizar, bandeja, portas, pastas, logs, espaço, ensaio; o CI no PC (runner local) | `docs/operacao.md` |
 | O Claude Code na nuvem: o hook que instala JDK, Node e Chromium, e como configurar o ambiente | `docs/operacao.md`, "O Claude Code na nuvem"; `tools/nuvem/preparar.sh` |
 | Plano do Cofre instalado (I1 a I3) e o padrão Domus | `docs/plan/instalacao/`, `docs/adr/0025-servico-instalador-e-atualizacao.md` |
-| Protótipo, diretrizes de tela e vocabulário | artifacts "Cofre — App" e "Cofre — Fundamentos" no Claude, `docs/adr/0027-navegacao-historia-e-vocabulario.md`; briefs das rodadas antigas em `docs/prototipos/` |
+| Protótipo, diretrizes de tela e vocabulário | artifacts "Cofre — App", "Cofre — Fundamentos" e "Cofre — Celular" (as propostas do celular, #625) no Claude, `docs/adr/0027-navegacao-historia-e-vocabulario.md`; briefs das rodadas antigas em `docs/prototipos/` |
 
 ## Arquitetura
 
