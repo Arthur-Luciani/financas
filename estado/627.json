@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 627,
-  "estado": "disparada",
+  "estado": "executando",
   "etapa": 7,
-  "desde": "2026-12-14T23:25:42.982Z",
+  "desde": "2026-12-14T23:26:33.625Z",
   "tentativas": 0,
   "entrega": "entrega/627-celular",
   "pr": null,
@@ -217,6 +217,13 @@
       "de": "parada",
       "para": "disparada",
       "evento": "seguir",
+      "nota": "etapa 7"
+    },
+    {
+      "em": "2026-12-14T23:26:33.625Z",
+      "de": "disparada",
+      "para": "executando",
+      "evento": "comecei",
       "nota": "etapa 7"
     }
   ]
