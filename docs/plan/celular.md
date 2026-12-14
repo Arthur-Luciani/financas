@@ -702,7 +702,7 @@ Não mexe: o back, os números do Mês, a Revisar.
   lista com o `provisionalCount`, o × tira o filtro, e o axe passa no Mês com a categoria aberta e na lista dos
   pendentes. O `racha.e2e.mjs` e o `listas.e2e.mjs` acompanharam o chip novo e o link do "Revisar agora".
 
-**Verificado.** `cd front; npm test` (722; com a ressalva do #633: `back-closes.spec.ts` e `dialog.spec.ts` caem de 0 a 3
+**Verificado.** `cd front; npm test` (723; com a ressalva do #633: `back-closes.spec.ts` e `dialog.spec.ts` caem de 0 a 3
 testes por rodada completa, iguais na entrega sem esta etapa), `npm run lint`, `npm run format:check`,
 `node --test tools/*.test.mjs` (485), `node tools/e2e/rodar.mjs` (70 jornadas) e `node tools/verificar.mjs`, verdes.
 Na demonstração, a busca com `categoryId` e o período bate com a categoria do Mês em todos os meses e categorias (o
@@ -710,7 +710,7 @@ Na demonstração, a busca com `categoryId` e o período bate com a categoria do
 
 **Decisões.**
 - "Fora do normal" continua levando a `/tendencias/<mês>` (o link já existia, com o mês): o contrato diz
-  `/tendencias`, e o mês na URL só põe Tendências no mesmo mês.
+  `/tendencias`, e o mês na URL só põe Tendências no mesmo mês. O spec do Mês confere esse destino.
 - O atalho "Recorrentes" só aparece quando o destino mostra algo: o recorrente da linha tem de ser da categoria
   aberta (ou de uma filha), a mesma regra do filtro dos Recorrentes. A etiqueta "recorrente" vale para qualquer
   ocorrência.

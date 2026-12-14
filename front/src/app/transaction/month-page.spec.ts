@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 
 import { account } from '../api/testing';
-import { Month, MonthLine, Overview } from '../api/types';
+import { Month, MonthLine, Overview, Trends } from '../api/types';
 import { MonthPage } from './month-page';
 import { TransactionDrawerStore } from '../shared/transaction-drawer-store';
 import { fakeViewport } from '../shared/viewport.testing';
@@ -249,6 +249,24 @@ describe('tela Mês, os atalhos', () => {
     ],
   };
 
+  const COMPARISON = { last: 92, average: 40, baseMonths: 5, diff: 52, change: 1.3, isNew: false, relevant: true };
+  const TRENDS: Trends = {
+    to: '2026-08',
+    months: [
+      {
+        period: '2026-08',
+        coverage: 'COVERED',
+        inProgress: false,
+        spent: null,
+        income: null,
+        left: null,
+        pendingCount: 0,
+        provisionalCount: 0,
+      },
+    ],
+    categories: [{ accountId: 2, values: [], total: COMPARISON, dayToDay: COMPARISON, parts: [], payees: [] }],
+  };
+
   function answer(): void {
     for (const req of http.match(() => true)) {
       const url = req.request.url;
@@ -260,7 +278,7 @@ describe('tela Mês, os atalhos', () => {
         recurringAsked++;
         expect(req.request.params.get('period')).toBe('2026-08');
         req.flush(recurring);
-      }
+      } else if (url === '/api/trends') req.flush(TRENDS);
     }
   }
 
@@ -295,6 +313,12 @@ describe('tela Mês, os atalhos', () => {
     const link = [...el.querySelectorAll('a')].find((a) => a.textContent!.includes(text));
     return link ? link.getAttribute('href') : null;
   }
+
+  it('"Fora do normal" leva a Tendências do mês', async () => {
+    await open();
+    expect(el.querySelector('.highlights')!.textContent).toContain('Feira');
+    expect(href('Ver tendências')).toBe('/tendencias/2026-08');
+  });
 
   it('o aviso de pendentes no banco leva a Transações só com eles', async () => {
     await open({ provisionalCount: 2 });
