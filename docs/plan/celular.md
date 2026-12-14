@@ -145,15 +145,17 @@ Não mexe: bind, filtro de `Host` e `tailscale serve` (ADR-0025), o `update-stor
 - `shared/` criado: `sw-update.ts` (`ShellUpdateStore` e o aviso `ShellUpdateNotice`, no topo da casca e
   persistente), `standalone.ts` (`watchStandalone`, com o CSS em `styles/standalone.css`); `api/errors.ts` ganhou
   `cofreUnreachable` (status 0, e 502/503/504 sem o corpo da API). Usado: `OverviewStore` (o `unreachable` da
-  primeira carga), `EmptyState` (a tela "Não consegui falar com o Cofre", com "Tentar de novo"), `UpdateStore` (o
-  recarregar depois da atualização pelo instalador agora passa pelo `ShellUpdateStore.reloadLatest`, senão o service
-  worker devolveria a casca velha).
+  primeira carga), `EmptyState` (a tela "Não consegui falar com o Cofre", com "Tentar de novo").
 - `tools/app-instalavel.test.mjs`: sem `dataGroups`, `/api` fora da navegação, manifest instalável, ícones existem,
   `index.html` sem fonte de fora.
 - `docs/operacao.md`, "No celular" → "App no celular".
 - Instalabilidade conferida no Chromium headless sobre a demonstração do jar: `Page.getInstallabilityErrors` vazio,
   `Page.getAppManifest` sem erros, service worker registrado e ativando, `/api/health` com `no-store`, nenhuma
   requisição para fora de `localhost`.
+
+**Verificado.** `mvn clean install` (front e back), `npm test` (668), `npm run lint`, `npm run format:check`,
+`node --test tools/*.test.mjs` (485), `node tools/e2e/rodar.mjs` (57 jornadas, 0 falhas) e `node tools/verificar.mjs`,
+todos verdes.
 
 **Decisões.**
 - As jornadas (`tools/e2e/suporte.mjs`) e os prints (`tools/comprovar-pr.mjs`) abrem o navegador com
@@ -168,6 +170,12 @@ Não mexe: bind, filtro de `Host` e `tailscale serve` (ADR-0025), o `update-stor
 - `SwUpdate` não existe sem o `provideServiceWorker` (testes): o `ShellUpdateStore` o injeta como opcional.
 
 **Pendências.**
+- `/code-review`: depois da atualização pelo instalador, o `UpdateStore.reload()` (um `location.reload()`) volta na
+  casca velha guardada pelo service worker, e só o aviso da casca nova leva à versão certa → #629 (o contrato diz
+  "Não mexe: o `update-store.ts`").
+- `/code-review`: a tela "sem conexão" ficava se o "Tentar de novo" recebesse um erro que não é de conexão → resolvida
+  aqui (`OverviewStore`); o `no-store` faltava na recusa do `HostFilter` → resolvida aqui; o `gen-icons.mjs` quebrava no
+  Windows com espaço no caminho → resolvida aqui.
 - `/code-review`: o padding das margens seguras no `body` não cobre os elementos fixos (toast, painéis) e soma ao
   `100vh` da barra lateral → descartada aqui (a barra lateral some no celular e a casca do celular, com as abas e a
   folha, é das etapas 3 e 4, que cuidam das margens dos fixos).

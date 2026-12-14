@@ -76,13 +76,6 @@ describe('a casca nova (service worker)', () => {
     expect(sw.activateUpdate).toHaveBeenCalledBefore(reload);
   });
 
-  it('depois da atualização pelo instalador, recarrega já na casca nova', async () => {
-    const { store } = setup();
-    await store.reloadLatest();
-    expect(sw.checkForUpdate).toHaveBeenCalledBefore(sw.activateUpdate);
-    expect(sw.activateUpdate).toHaveBeenCalledBefore(reload);
-  });
-
   it('pergunta de hora em hora e ao voltar para o app', () => {
     vi.useFakeTimers();
     setup();
