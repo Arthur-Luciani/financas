@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { Dialog } from './dialog';
+import { fakeViewport } from '../viewport.testing';
 
 @Component({
   imports: [Dialog],
@@ -96,5 +97,42 @@ describe('Dialog', () => {
     expect(document.activeElement).toBe(before);
     before.remove();
     fixture.nativeElement.remove();
+  });
+
+  describe('o voltar do Android (#627)', () => {
+    const popped = (): Promise<void> =>
+      new Promise((resolve) => window.addEventListener('popstate', () => setTimeout(resolve), { once: true }));
+
+    beforeEach(() => TestBed.configureTestingModule({ providers: [fakeViewport(true).provider] }));
+
+    it('o voltar avisa quem abriu, como o ‹; fechado, a entrada sai', async () => {
+      const { fixture } = await render();
+      expect(history.state).toHaveProperty('cofreCamada');
+
+      history.back();
+      await popped();
+      expect(fixture.componentInstance.closes).toBe(1);
+
+      fixture.componentInstance.shown.set(false);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await vi.waitFor(() => expect(history.state ?? {}).not.toHaveProperty('cofreCamada'));
+      fixture.nativeElement.remove();
+    });
+
+    it('se quem abriu não fecha, o diálogo continua e o voltar seguinte vale de novo', async () => {
+      const { fixture } = await render();
+
+      history.back();
+      await popped();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(history.state).toHaveProperty('cofreCamada');
+
+      history.back();
+      await popped();
+      expect(fixture.componentInstance.closes).toBe(2);
+      fixture.nativeElement.remove();
+    });
   });
 });

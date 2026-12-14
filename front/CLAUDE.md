@@ -38,6 +38,9 @@ de escrever uma interação ou um componente:
 | trocar de mês; a visão geral e o "A fazer" | `MonthSwitcher` (`shared/month-switcher.ts`); `OverviewStore` e `todo.ts` (`shared/`) |
 | abrir o diálogo de regra; uma lista de regras | `RuleDialogStore` (`shared/rule-dialog-store.ts`; o componente `RuleDialog` fica na casca); `RuleList` (`shared/ui/rule-list.ts`) e o formulário de regra (`shared/rule-form.ts`) |
 | esconder os valores | `PrivacyToggle` e `valuesHidden` (`shared/privacy.ts`) |
+| saber se é o celular (abaixo de 760px) | `Viewport.phone` (`shared/viewport.ts`): o sinal único; ninguém mais lê o `matchMedia` da largura. Nos testes, `fakeViewport` (`shared/viewport.testing.ts`) |
+| o voltar do Android fechar o que abriu por cima | `BackCloses.push` (`shared/back-closes.ts`): devolve o `release`, para quando fecha pelo ×; o `app-dialog` e o painel da transação já usam. Só no celular |
+| a casca do celular | `TopBar` (o seletor de mês compacto e o olho) e `TabBar` (`shared/ui/`); as abas, `PHONE_TABS` (`shared/navigation.ts`, com as Visões e os Cadastros) |
 | formatar dinheiro, data, período, CNPJ | `shared/format.ts` |
 | texto do aviso de uma decisão (correção, revisão, regra) | `outcomeNotice` (`shared/learned.ts`), com o `outcome` que o back devolve: nunca com o que a tela pediu |
 | mostrar um aviso | `UndoService.offer` (`shared/undo.ts`): com a alteração, oferece Desfazer; com `changeSetId` nulo, é o aviso simples. Quem precisa saber de um desfazer ouve `undone` |

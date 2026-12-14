@@ -391,6 +391,64 @@ Não mexe: as telas (Mês, Revisar e o resto continuam como estão dentro da cas
 
 ### Handoff
 
+**Feito.**
+- `shared/viewport.ts` (novo): `Viewport.phone`, o sinal com `PHONE_QUERY` = `(max-width: 760px)`. O `month-switcher`,
+  o painel da transação e o diálogo de regra passaram a lê-lo (cada um tinha a sua consulta). Nos testes,
+  `fakeViewport` (`shared/viewport.testing.ts`), um sinal que o teste muda a qualquer hora.
+- `shared/back-closes.ts` (novo): `BackCloses.push(close)` empilha uma entrada no histórico (a mesma URL, o estado do
+  roteador junto) e devolve o `release`. O `popstate` fecha as camadas acima da entrada a que se voltou. O `release` (o
+  ×) volta uma entrada, mas só se ela ainda é a da camada e não há navegação a caminho. A entrada que fica órfã (a tela
+  mudou com o painel aberto) é pulada pelo voltar seguinte. Só no celular. Ligado ao `app-dialog` (que se rearma se
+  quem abriu não fechar, como o diálogo de regra salvando) e ao painel da transação.
+- Casca (`app.ts`, `app.html`, `app.css`): com `phone()`, sem a barra lateral. Em cima, `app-top-bar` (parado no topo,
+  abaixo da faixa da demonstração); embaixo, `app-tab-bar` (fixo, com a margem segura). As abas vêm de `PHONE_TABS`.
+  O número do Revisar é a soma de `toReview[].count`, e o ponto do Explorar sai do `ShellUpdateStore.ready()` ou do
+  `UpdateStore.available()`.
+  O seletor do topo aparece nas telas por mês: em Mês e Transações, sempre (sem mês na URL, o `lastMonth`); em
+  Tendências e Recorrentes, só com o mês na URL, porque sem ele o mês vem da resposta da tela. Com o seletor no topo, o
+  do cabeçalho da tela some (`.top-months`, pela casca, sem mexer na tela).
+- `shared/ui/top-bar.ts` e `shared/ui/tab-bar.ts` (novos), com seção no catálogo; tokens `--z-bar` e `--tab-bar-height`.
+- `navigation.ts` foi para `shared/navigation.ts`: a casca e o Explorar usam as listas, e a raiz não é importável por
+  tela (ADR-0047).
+- Rotas: `''` e `'**'` levam a `/mes` no celular e a `/inicio` no computador (`toStart`, pelo `Viewport`); `explorar`
+  (`explore/explore-page.ts`) é uma lista de links para as Visões (sem o Mês), os Cadastros e o Sistema.
+- `app-toast` sobe acima das abas (`--tabs-space`, que a casca põe) e da margem segura de baixo.
+- `tools/e2e/suporte.mjs`: `jornadas({ celular: true })` (390 × 844, toque). `tools/e2e/celular.e2e.mjs` (nova): abre
+  no Mês com o topo e as abas (alvos de 44 px, nada mais largo que a tela), as três abas levam às três telas, o número
+  do Revisar bate com o `/api/overview`, o voltar fecha o painel sem sair do Mês e o × não deixa entrada, e o axe passa
+  na casca e no Explorar.
+- `front/CLAUDE.md`, "O que já existe": `Viewport`, `BackCloses`, `TopBar`, `TabBar` e `PHONE_TABS`.
+
+**Verificado.** `cd front; npm test` (689), `npm run lint`, `npm run format:check`, `node tools/verificar.mjs` e
+`node tools/e2e/rodar.mjs` (63 jornadas, com as 6 da `celular.e2e.mjs`), todos verdes; as jornadas de desktop não
+mudaram.
+
+**Decisões.**
+- A Revisar continua em tela cheia no celular, sem as abas: o topo e o aviso dela são dela, e a etapa 6 a refaz no
+  toque. A aba leva a `/revisar`, e o "← Mês" dela volta.
+- O aviso da casca nova (etapa 1) fica no topo, dentro da margem segura, por cima do topo do celular; o `app-toast` é que
+  sobe acima das abas. Os dois não se cobrem.
+- O voltar só mexe no histórico no celular: no computador, o voltar do navegador continua mudando de tela.
+
+**Pegadinhas.**
+- O `Viewport` lê o `matchMedia` só ao nascer: num spec, mude o `fakeViewport`, não o `window.matchMedia`.
+- A casca troca o `router-outlet` quando a janela cruza 760 px (barra lateral ↔ abas): a tela aberta é recriada.
+- Na primeira rodada completa, a jornada de desktop "Mês: com a página estreita, o cartão…" (`listas.e2e.mjs`) falhou
+  uma vez: ela encolhe a janela para 360 px 300 ms depois do Esc, e a saída do painel ainda estava na tela. Passou
+  sozinha duas vezes e nas duas rodadas completas seguintes. Se voltar a falhar no CI, a causa é a troca da casca no
+  meio da saída do painel.
+
+**Pendências.**
+- `/code-review`: o × durante a navegação de um link do painel voltava por cima dela → resolvida aqui (sem `back` com
+  navegação a caminho); a entrada órfã depois de trocar de tela com o painel aberto → resolvida aqui (o voltar pula);
+  o voltar com o diálogo que não fecha gastava a entrada → resolvida aqui (o diálogo se rearma); o seletor do topo sem
+  mês em Tendências e Recorrentes → resolvida aqui (fica o da tela); o `?conta=abc` escondia o seletor → resolvida aqui
+  (o mesmo teste de id das Transações); "1 pendentes" → resolvida aqui; o `'**'` levava ao Início no celular →
+  resolvida aqui.
+- `/code-review`: no celular, o aviso de versão do instalador, o "Sincronizar agora" e os itens do "A fazer" que não
+  são revisão ficaram sem lugar (eram da barra lateral) → etapas 5 (os avisos no Mês) e 7 (Sistema, "Sincronizar
+  agora" e o aviso de versão no Explorar); até lá, o Explorar leva ao Sistema, que tem a seção Versão e a conexão.
+
 ## 4. Folha de correção no celular
 
 **Revisar:** sim — é o gesto mais usado no celular; o usuário confere os prints e os dois toques antes de entrar na

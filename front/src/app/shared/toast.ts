@@ -55,7 +55,8 @@ export class ToastStore {
     .toast {
       position: fixed;
       left: 50%;
-      bottom: 28px;
+      /* no celular, acima das abas (a casca dá o --tabs-space) e da margem segura de baixo */
+      bottom: calc(28px + var(--tabs-space, 0px) + env(safe-area-inset-bottom, 0px));
       translate: -50% 0;
       z-index: var(--z-toast);
       background: var(--ink);

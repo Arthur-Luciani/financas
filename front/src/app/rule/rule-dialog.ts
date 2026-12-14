@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { Observable, Subscription, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { AccountStore } from '../ledger/account-store';
@@ -16,6 +16,7 @@ import { reportedName } from '../shared/payee';
 import { outcomeNotice } from '../shared/learned';
 import { PayeeOptionsStore } from '../shared/payee-options';
 import { editKey } from '../shared/keys';
+import { Viewport } from '../shared/viewport';
 import { RuleDraftChange, RuleEditor } from './rule-editor';
 import { RuleDialogStore } from '../shared/rule-dialog-store';
 import { RuleForm, RuleSaved, emptyForm, formOf } from '../shared/rule-form';
@@ -152,7 +153,7 @@ export class RuleDialog {
   protected readonly draft = signal<RuleDraftChange | null>(null);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly phone = signal(false);
+  protected readonly phone = inject(Viewport).phone;
 
   protected readonly dayMonth = formatDayMonth;
   protected readonly channelLabel = channelLabel;
@@ -192,13 +193,6 @@ export class RuleDialog {
     );
 
   constructor() {
-    if (typeof window.matchMedia === 'function') {
-      const query = window.matchMedia('(max-width: 760px)');
-      this.phone.set(query.matches);
-      const onChange = (e: MediaQueryListEvent): void => this.phone.set(e.matches);
-      query.addEventListener('change', onChange);
-      inject(DestroyRef).onDestroy(() => query.removeEventListener('change', onChange));
-    }
     effect((onCleanup) => {
       const request = this.store.request();
       untracked(() => this.reset());

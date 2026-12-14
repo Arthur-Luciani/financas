@@ -301,4 +301,17 @@
       Os lançamentos chegam pela conexão com o banco. Quando chegarem, eu mostro para onde foi o dinheiro de cada mês.
     </app-no-bank-data>
   </section>
+
+  <section>
+    <div class="section-title">Celular · app-top-bar e app-tab-bar</div>
+    <p class="hint">
+      A casca do celular (abaixo de 760px): o topo com o seletor de mês compacto e o olho, e as abas embaixo, com o número de pendências e o
+      ponto de versão nova. Alvos de 44px.
+    </p>
+    <div class="phone-demo">
+      <app-top-bar base="/mes" />
+      <app-top-bar />
+      <app-tab-bar [items]="demoTabs" />
+    </div>
+  </section>
 </div>

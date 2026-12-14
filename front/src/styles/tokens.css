@@ -117,6 +117,10 @@
   /* a lista suspensa (app-popover), por cima do conteúdo em volta */
   --z-popover: 21;
   --z-toast: 60;
+  /* as abas e o topo do celular (#627): abaixo do painel, do diálogo e do aviso */
+  --z-bar: 30;
+  /* a altura das abas do celular, sem a margem segura de baixo; o aviso (app-toast) sobe isso */
+  --tab-bar-height: 64px;
 
   /* movimento (a etapa de transicoes usa estes tempos) */
   --dur-fast: 120ms;

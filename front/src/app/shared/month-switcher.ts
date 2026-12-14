@@ -6,6 +6,7 @@ import { CoverageLevel } from '../api/types';
 import { OverviewStore } from './overview-store';
 import { formatPeriod, formatShortPeriod, shortMonthName } from './format';
 import { Popover } from './ui/popover';
+import { Viewport } from './viewport';
 
 /** Largura de um mês na tira: "Ago/2026" no computador; "Ago" com o ano embaixo no celular. */
 const ITEM = 84;
@@ -19,8 +20,6 @@ const PADDING = 3;
 /** Meses visíveis, no máximo: 6 no computador, 3 no celular; com menos espaço, menos (até 1). */
 const MAX_VISIBLE = 6;
 const MAX_VISIBLE_COMPACT = 3;
-/** O mesmo corte do resto do app para o celular. */
-const PHONE = '(max-width: 760px)';
 
 /** Passos do teclado, em meses. */
 const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, PageUp: -12, PageDown: 12 };
@@ -348,7 +347,7 @@ export class MonthSwitcher implements OnDestroy {
   protected readonly all = computed(() => this.overview.overview()?.months ?? []);
 
   /** o celular: até 3 meses, com o ano embaixo, e os alvos de toque maiores */
-  protected readonly compact = signal(false);
+  protected readonly compact = inject(Viewport).phone;
   /** a largura que o seletor tem para a tira (a do componente, menos o prefixo); null antes de medir */
   private readonly room = signal<number | null>(null);
   /**
@@ -427,14 +426,9 @@ export class MonthSwitcher implements OnDestroy {
   });
 
   private observer: ResizeObserver | null = null;
-  private phone: MediaQueryList | null = null;
-  private readonly onPhoneChange = (e: MediaQueryListEvent) => this.compact.set(e.matches);
 
   constructor() {
     afterNextRender(() => {
-      this.phone = typeof window.matchMedia === 'function' ? window.matchMedia(PHONE) : null;
-      this.compact.set(this.phone?.matches ?? false);
-      this.phone?.addEventListener('change', this.onPhoneChange);
       if (typeof ResizeObserver !== 'undefined') {
         this.observer = new ResizeObserver(([entry]) => this.measure(entry.contentRect.width));
         this.observer.observe(this.host.nativeElement);
@@ -444,7 +438,6 @@ export class MonthSwitcher implements OnDestroy {
 
   ngOnDestroy(): void {
     this.observer?.disconnect();
-    this.phone?.removeEventListener('change', this.onPhoneChange);
   }
 
   /** Guarda a largura que a tira tem (a conta dos meses é o `fits`). */

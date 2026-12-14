@@ -7,6 +7,7 @@ import { Router, provideRouter } from '@angular/router';
 import { CoverageLevel } from '../api/types';
 import { OverviewStore } from './overview-store';
 import { MonthSwitcher } from './month-switcher';
+import { fakeViewport } from './viewport.testing';
 
 @Component({
   imports: [MonthSwitcher],
@@ -40,6 +41,7 @@ describe('seletor de meses', () => {
   let el: HTMLElement;
   let fixture: ReturnType<typeof TestBed.createComponent<Host>>;
   let navigate: ReturnType<typeof vi.spyOn>;
+  let viewport: ReturnType<typeof fakeViewport>;
 
   function render(months = MONTHS): void {
     TestBed.inject(OverviewStore).overview.set({ months, lastMonth: months.at(-1)!.period, toReview: [], stale: [], divergences: [] });
@@ -70,7 +72,8 @@ describe('seletor de meses', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    viewport = fakeViewport();
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), viewport.provider] });
     fixture = TestBed.createComponent(Host);
     el = fixture.nativeElement;
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -150,8 +153,7 @@ describe('seletor de meses', () => {
       observed!([{ contentRect: { width } }]);
       fixture.detectChanges();
     };
-    const phone = (matches: boolean) =>
-      vi.stubGlobal('matchMedia', () => ({ matches, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    const phone = (matches: boolean) => viewport.phone.set(matches);
 
     beforeEach(() => {
       observed = null;
