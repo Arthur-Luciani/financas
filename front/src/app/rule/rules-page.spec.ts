@@ -196,7 +196,9 @@ describe('tela Regras', () => {
       if (req.request.method === 'GET' && url === '/api/rules') {
         // o servidor filtra: o "Sem uso" devolve só a terceira
         const idle = req.request.params.get('filter') === 'IDLE';
-        req.flush(idle ? page([ENTRIES[2]], 1, { all: 3, off: 1, idle: 1, recent: 0 }) : page(ENTRIES, 3, { all: 3, off: 1, idle: 1, recent: 0 }));
+        req.flush(
+          idle ? page([ENTRIES[2]], 1, { all: 3, off: 1, idle: 1, recent: 0 }) : page(ENTRIES, 3, { all: 3, off: 1, idle: 1, recent: 0 }),
+        );
       } else if (req.request.method === 'GET' && url === '/api/payees') req.flush(payeePage());
       else if (req.request.method === 'GET' && url === '/api/accounts') req.flush(ACCOUNTS);
       else if (req.request.method === 'POST' && url === '/api/rules/preview') req.flush(preview);
