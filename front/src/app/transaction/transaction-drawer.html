@@ -78,6 +78,11 @@
         <span class="guess-reason">Agora: {{ accounts.categoryLabel(d.accountId) }}</span>
         }
       </button>
+      @if (leavesRule()) {
+      <div class="hint" role="status">
+        Salvar vale só para esta transação: ela deixa de seguir a regra de {{ payeeName() }}, que continua valendo para as outras.
+      </div>
+      }
     </section>
     } @if (fixed(); as reason) {
     <div class="auto">{{ reason }}</div>
@@ -167,7 +172,7 @@
       regra de {{ payeeName() }} leva para <b>{{ accounts.categoryLabel(st.today) }}</b>. } @else { hoje nenhuma regra de {{ payeeName() }}
       leva a uma categoria. }
     </div>
-    } @if (leavesRule()) {
+    } @if (leavesRule() && !showGuesses()) {
     <div class="hint" animate.enter="anim-fade-in">
       Salvar vale só para esta transação: ela deixa de seguir a regra de {{ payeeName() }}, que continua valendo para as outras.
     </div>

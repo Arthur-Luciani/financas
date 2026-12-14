@@ -304,7 +304,7 @@ body:has(.demo-banner) app-side-panel {
 
 /* na demonstração, a folha do celular também começa abaixo da faixa; o aviso sobe acima do pé da folha aberta (#627) */
 body:has(.demo-banner) {
-  --sheet-top: calc(var(--demo-banner-height) + 16px);
+  --sheet-top: calc(env(safe-area-inset-top, 0px) + var(--demo-banner-height) + 16px);
 }
 
 body:has(app-side-panel.sheet:not(.anim-slide-out)) app-toast {

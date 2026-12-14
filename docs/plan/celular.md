@@ -542,7 +542,9 @@ Não mexe: o back (tudo veio na etapa 2), as regras do diálogo, o computador.
 - "Para onde foi?": os palpites de `GET /api/transactions/{id}/guesses` (pedidos só no celular, e só na que se
   classifica aqui), até 3, na ordem da API, com o motivo do `guessReason`; "Outra categoria…" sempre (com "Agora: …"
   quando a categoria atual não é um palpite). Tocar num palpite chama `choose`: marca a categoria e salva na hora pela
-  correção de sempre (`POST …/correction`), com o aviso e o Desfazer; a mesma categoria sem outra mudança só fecha.
+  correção de sempre (`POST …/correction`), com o aviso e o Desfazer; a mesma categoria sem outra mudança só fecha. Com
+  outra mudança por salvar (nome, anotação, fora da rotina), ou na que segue uma regra (salvar a tiraria dela), o toque
+  só marca: o aviso "deixa de seguir a regra" aparece embaixo de "Para onde foi?", e o Salvar do pé decide.
 - "Outra categoria…" abre um `app-dialog phone` com o `CategoryPicker` no modo novo `sheet` (a busca e a lista em
   dois níveis sempre à vista, linhas de 44 px, campo de 16 px, sem atalhos); escolher fecha a folha e salva, como o
   palpite. O `app-dialog` já empilha o voltar (`BackCloses`): o voltar fecha a folha da categoria e depois a folha.
@@ -554,19 +556,25 @@ Não mexe: o back (tudo veio na etapa 2), as regras do diálogo, o computador.
   do pé da folha aberta (`--sheet-foot-height`, `styles/content.css`).
 - Specs (`transaction-drawer.spec.ts`, "no celular, a folha que sobe"): no computador nada de palpite nem folha; até 3
   na ordem da API; sem palpite, só "Outra categoria…"; os recolhidos e o "Nada mudou"; tocar salva com o Desfazer;
-  "Outra categoria…" salva ao escolher; a sugestão e o "Não sugerir"; "Criar regra…" abre o diálogo sem gravar regra.
+  "Outra categoria…" salva ao escolher; a que segue regra e a que tem outra mudança só marcam; o mesmo palpite fecha;
+  a dividida não pede palpite; o Esc da busca vazia fecha a folha da categoria; a sugestão e o "Não sugerir"; "Criar
+  regra…" abre o diálogo sem gravar regra.
 - Jornadas (`tools/e2e/celular.e2e.mjs`): em 390 px, a primeira pendente com palpite do Mês, o primeiro palpite
   classifica (a transação sai da fila, o número do Revisar cai um, o aviso diz a categoria) e o Desfazer a devolve; o
   voltar fecha a folha da categoria e depois a folha, sem sair do Mês; o axe passa na folha aberta.
 - `front/CLAUDE.md`, "O que já existe": o `sheet` do `CategoryPicker` e o `guessReason`.
 
-**Verificado.** `cd front; npm test` (697; com a ressalva do #633), `npm run lint`, `npm run format:check`, `node tools/verificar.mjs` e
+**Verificado.** `cd front; npm test` (702; com a ressalva do #633), `npm run lint`, `npm run format:check`, `node tools/verificar.mjs` e
 `node tools/e2e/rodar.mjs` (as jornadas todas, com as 9 da `celular.e2e.mjs`), verdes. Prints do `comprovar-pr` no PR.
 
 **Decisões.**
 - Uma versão só da correção (o "Parar se" 1 não se aplicou): o painel e a folha são o mesmo componente, e o que muda é
   o template por `phone()` e o CSS por `.sheet`.
-- Os palpites só se pedem no celular: o computador não faz uma consulta que não mostra.
+- Os palpites só se pedem quando "Para onde foi?" aparece (celular, fora da abertura, da juntada e da dividida), uma
+  vez por transação aberta e por recarga, também se a janela estreitar com o painel aberto: o computador não faz uma
+  consulta que não mostra.
+- O "dois toques" vale para o caso comum (a pendente, sem nada editado). Salvar junto um nome pela metade, ou tirar a
+  transação da regra sem o aviso que o computador dá, seria pior que um toque a mais.
 - O título "Para onde foi?" é um `h2` (o axe aponta `heading-order` com `h3` sem `h2` no painel).
 - Dentro dos `details` recolhidos, a entrada `anim-fade-in` fica desligada: a animação de um elemento recolhido não
   anda até abrir, e o `getAnimations().finished` das jornadas ficava esperando para sempre.
@@ -581,7 +589,13 @@ Não mexe: o back (tudo veio na etapa 2), as regras do diálogo, o computador.
 
 **Pendências.**
 - O aviso (`app-toast`) espremia o texto em colunas no celular → resolvida aqui (`flex-wrap`).
-- O `back-closes.spec.ts` instável no `npm test` completo → #633.
+- `/code-review`: o palpite salvava na hora mesmo na que segue uma regra (sem o aviso) e levava junto o nome ou a
+  anotação pela metade → resolvida aqui (só marca; o Salvar decide); o Esc na busca vazia da "Outra categoria…" não
+  fechava a folha → resolvida aqui; a dividida pedia palpite que não mostra e a janela que estreitava com o painel
+  aberto ficava sem palpite → resolvida aqui; a `--sheet-top` da demonstração perdia a margem segura → resolvida aqui.
+- `/code-review`: a janela que cruza 760 px com o painel aberto não empilha a entrada do voltar → descartada (é do
+  `BackCloses` da etapa 3, que empilha ao abrir; o caso pede girar um tablet com o painel aberto).
+- O `back-closes.spec.ts` (e, uma vez, o `dialog.spec.ts`, o voltar do Android) instável no `npm test` completo → #633.
 
 ## 5. Mês no celular, com os atalhos
 

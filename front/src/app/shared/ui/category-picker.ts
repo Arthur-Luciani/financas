@@ -542,6 +542,8 @@ export class CategoryPicker {
     } else if ((key === 'right' || key === 'left') && !this.query()) {
       this.walkTree(e, key === 'right');
     } else if (key === 'cancel') {
+      // na folha própria, o Esc com a busca vazia é do diálogo em volta (fecha a folha)
+      if (this.sheet() && !this.query()) return;
       e.preventDefault();
       e.stopPropagation();
       if (this.query()) this.setQuery('');

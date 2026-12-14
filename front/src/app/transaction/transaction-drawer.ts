@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Subscription, catchError, forkJoin, map, of, switchMap } from 'rxjs';
@@ -316,9 +316,6 @@ export class TransactionDrawer {
               );
             }
             subs.add(this.loadRecords(s));
-            if (this.phone() && !rules.fixedReason(s)) {
-              subs.add(this.loadGuesses(id));
-            }
           },
           error: (e) => this.error.set(apiMessage(e)),
         });
@@ -337,6 +334,26 @@ export class TransactionDrawer {
       );
       onCleanup(() => subs.unsubscribe());
     });
+    // os palpites de "Para onde foi?": só no celular (também se a janela estreitar com o painel aberto), uma vez por
+    // transação aberta, e só na que se classifica aqui
+    let guessed: string | null = null;
+    let guessing = Subscription.EMPTY;
+    effect(() => {
+      const want = this.showGuesses();
+      const id = this.drawer.transactionId();
+      // cada transação aberta (e cada recarga dela) pede de novo
+      const key = `${id}:${this.reload()}`;
+      untracked(() => {
+        if (guessed !== null && guessed !== key) {
+          guessing.unsubscribe();
+          guessed = null;
+        }
+        if (!want || id === null || guessed === key) return;
+        guessed = key;
+        guessing = this.loadGuesses(id);
+      });
+    });
+    inject(DestroyRef).onDestroy(() => guessing.unsubscribe());
     // a regra gravada pelo diálogo muda a transação: recarrega o painel e avisa as listas
     let seen = untracked(() => this.ruleDialog.saved());
     effect(() => {
@@ -542,18 +559,27 @@ export class TransactionDrawer {
 
   /**
    * Um palpite (ou a "Outra categoria…") escolhido no celular: marca a categoria e salva na hora, com o aviso e o
-   * Desfazer de sempre (o "dois toques" do desenho, #627). A mesma categoria, sem outra mudança, só fecha.
+   * Desfazer de sempre (o "dois toques" do desenho, #627). A mesma categoria, sem outra mudança, só fecha. Com outra
+   * mudança por salvar (o nome, a anotação), ou se salvar tira a transação da regra que ela segue, só marca: o aviso da
+   * regra aparece embaixo de "Para onde foi?", e quem decide é o Salvar do pé.
    */
   protected choose(accountId: number): void {
-    if (this.saving() || !this.draft()) {
+    const before = this.draft();
+    if (this.saving() || !before) {
       return;
     }
     this.patch({ accountId });
-    if (this.canSave()) {
-      this.save();
-    } else if (!this.dirty()) {
+    if (!this.dirty()) {
       this.close();
+    } else if (this.canSave() && !this.otherDirty(before) && !this.leavesRule()) {
+      this.save();
     }
+  }
+
+  /** Há mudança no rascunho além da categoria (o nome, a anotação, fora da rotina)? */
+  private otherDirty(d: Draft): boolean {
+    const s = this.subject();
+    return !!s && rules.isDirty(s, { ...d, accountId: rules.startDraft(s).accountId });
   }
 
   /** A categoria escolhida na folha "Outra categoria…": fecha a folha e salva, como um palpite. */

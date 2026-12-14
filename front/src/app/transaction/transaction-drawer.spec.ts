@@ -867,6 +867,79 @@ describe('sidebar de correção (tela)', () => {
       expect(el.querySelector('.suggestion')).toBeNull();
     });
 
+    it('na que segue uma regra, o palpite só marca: o aviso da regra aparece e o Salvar decide', async () => {
+      rules = [{ rule: FUTEBOL_RULE }];
+      resolution = { ...RESOLUTION, transactionId: 2, followedRuleId: 3, payeeId: 4, name: 'Futebol', nameSource: 'RULE' };
+      opened = { source: 'RULE', pending: false, entries: [fact(), counter(MERCADO.id)] };
+      guesses = [guess(LAZER.id, 2)];
+      await openOnPhone();
+      el.querySelector<HTMLButtonElement>('.where .guess')!.click();
+      http.expectNone((r) => r.method === 'POST');
+      await render();
+      expect(el.querySelector('.where .hint')?.textContent).toContain('deixa de seguir a regra de');
+      expect(el.querySelector('.where .guess.current')?.textContent).toContain('Lazer');
+      const save = el.querySelector<HTMLButtonElement>('.actions .save')!;
+      expect(save.textContent?.trim()).toBe('Salvar');
+      save.click();
+      const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/2/correction');
+      expect(req.request.body).toMatchObject({ scope: 'ONLY_THIS', accountId: LAZER.id });
+      req.flush({ transaction: transaction(), resolution: RESOLUTION, changeSetId: 14, outcome: outcome({ accountId: LAZER.id }) });
+    });
+
+    it('com outra mudança por salvar, o palpite só marca a categoria', async () => {
+      guesses = [guess(MERCADO.id)];
+      await openOnPhone();
+      const note = el.querySelector<HTMLInputElement>('.note-input')!;
+      note.value = 'aul';
+      note.dispatchEvent(new Event('input'));
+      await render();
+      el.querySelector<HTMLButtonElement>('.where .guess')!.click();
+      http.expectNone((r) => r.method === 'POST');
+      await render();
+      expect(el.querySelector('.where .guess.current')).not.toBeNull();
+      expect(TestBed.inject(TransactionDrawerStore).transactionId()).toBe(2);
+    });
+
+    it('o mesmo palpite da categoria de agora só fecha a folha', async () => {
+      opened = { pending: false, entries: [fact(), counter(MERCADO.id)] };
+      guesses = [guess(MERCADO.id)];
+      await openOnPhone();
+      el.querySelector<HTMLButtonElement>('.where .guess')!.click();
+      http.expectNone((r) => r.method === 'POST');
+      await render();
+      expect(TestBed.inject(TransactionDrawerStore).transactionId()).toBeNull();
+    });
+
+    it('a dividida não pede palpite', async () => {
+      opened = {
+        pending: false,
+        entries: [fact({ amount: -90 }), counter(MERCADO.id, 60), counter(MERCADO.id, 30, { id: 102, accountId: LAZER.id })],
+      };
+      viewport.phone.set(true);
+      TestBed.inject(TransactionDrawerStore).close();
+      await render();
+      TestBed.inject(TransactionDrawerStore).open(3);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      flushAccountRequests(http);
+      for (let i = 0; i < 3; i++) {
+        http.expectNone((r) => r.url.endsWith('/guesses'));
+        await render();
+      }
+      expect(el.querySelector('.where')).toBeNull();
+    });
+
+    it('o Esc na busca vazia da "Outra categoria…" fecha a folha da categoria, não a de baixo', async () => {
+      await openOnPhone();
+      el.querySelector<HTMLButtonElement>('.where .guess.other')!.click();
+      await render();
+      const search = el.querySelector<HTMLInputElement>('app-category-picker.sheet input')!;
+      search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await render();
+      expect(el.querySelector('app-dialog')).toBeNull();
+      expect(TestBed.inject(TransactionDrawerStore).transactionId()).toBe(2);
+    });
+
     it('"Criar regra…" abre o diálogo da regra e não grava regra pela folha', async () => {
       await openOnPhone();
       button('Criar regra…').click();
