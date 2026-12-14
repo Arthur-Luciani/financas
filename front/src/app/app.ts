@@ -4,7 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter } from 'rxjs';
 
 import { CATALOGS, PHONE_TABS, VIEWS } from './shared/navigation';
-import { SyncService } from './system/sync';
+import { SyncService } from './shared/sync';
 import { OverviewStore } from './shared/overview-store';
 import { TodoItem } from './shared/todo';
 import { formatDateTime } from './shared/format';

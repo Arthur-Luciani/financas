@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import AxeBuilder from '@axe-core/playwright';
 
 import { jornadasDosAtalhos } from './atalhos-do-mes.mjs';
-import { abrir, api, jornadas, mesFechado, texto } from './suporte.mjs';
+import { BASE, abrir, api, brl, jornadas, mesFechado, texto } from './suporte.mjs';
 
 const jornada = jornadas({ celular: true });
 
@@ -49,8 +49,8 @@ jornada('as três abas levam às três telas', async ({ page }) => {
   await page.waitForURL('**/explorar');
   await page.getByRole('heading', { name: 'Explorar' }).waitFor();
   assert.equal(await aba(page, 'Explorar').getAttribute('aria-current'), 'page');
-  await page.getByRole('link', { name: 'Transações' }).waitFor();
-  await page.getByRole('link', { name: 'Sistema' }).waitFor();
+  await page.locator('app-explore-card', { hasText: 'Transações' }).waitFor();
+  await page.locator('a[href="/sistema"]').waitFor();
 
   await aba(page, 'Mês').tap();
   await page.waitForURL(/\/mes/);
@@ -102,8 +102,104 @@ jornada('a casca do celular não tem violação grave de acessibilidade', async 
   assert.deepEqual(graves.map((v) => `${v.id}: ${v.help} → ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), []);
 });
 
-jornada('o Explorar provisório não tem violação grave de acessibilidade', async ({ page }) => {
+// O Explorar (#627, etapa 7): a busca e um cartão vivo por tela.
+
+/** Espera todo cartão do Explorar sair do esqueleto. */
+async function cartoesProntos(page) {
+  await page.locator('app-explore-card').first().waitFor();
+  await page.waitForFunction(() => document.querySelectorAll('app-explore-card a[aria-busy]').length === 0, null, { timeout: 10_000 });
+}
+
+/** Sem acento e em minúsculas, como a pessoa digitaria. */
+const semAcento = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+jornada('no Explorar, cada cartão leva à tela dele, e o tempo até o último aparecer é medido', async ({ page }) => {
+  const inicio = Date.now();
+  await page.goto(`${BASE}/explorar`);
+  await cartoesProntos(page);
+  // a medida que o handoff da etapa 7 pede (a rota de resumo só vira issue acima de 1 s)
+  console.log(`# Explorar: o último cartão apareceu em ${Date.now() - inicio} ms`);
+
+  const destinos = [
+    ['Transações', /^\/transacoes\/\d{4}-\d{2}$/],
+    ['Recorrentes', /^\/recorrentes\/\d{4}-\d{2}$/],
+    ['Tendências', /^\/tendencias$/],
+    ['Início', /^\/inicio$/],
+    ['Categorias', /^\/categorias$/],
+    ['O que o Cofre aprendeu', /^\/aprendido$/],
+  ];
+  for (const [nome, caminho] of destinos) {
+    await abrir(page, '/explorar');
+    const cartao = page.locator('app-explore-card').filter({ has: page.locator('.label', { hasText: nome }) });
+    const caixa = await cartao.locator('a').boundingBox();
+    assert.ok(caixa.height >= 44 && caixa.width >= 44, `alvo pequeno: ${nome}`);
+    await cartao.locator('a').tap();
+    await page.waitForURL((url) => caminho.test(url.pathname));
+  }
   await abrir(page, '/explorar');
+  await page.locator('a[href="/sistema"]').tap();
+  await page.waitForURL('**/sistema');
+});
+
+jornada('o total do cartão Transações bate com o /api/month, e os cartões respeitam o olho', async ({ page }) => {
+  const { lastMonth } = await api('/overview');
+  const mes = await api(`/month/${lastMonth}`);
+  await abrir(page, '/explorar');
+  await cartoesProntos(page);
+  const transacoes = page.locator('app-explore-card').filter({ has: page.locator('.label', { hasText: 'Transações' }) });
+  assert.equal(texto(await transacoes.locator('.value').innerText()), brl(mes.spent.total));
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nada passa da largura');
+
+  await page.locator('app-top-bar app-privacy-toggle button').tap();
+  await transacoes.locator('.value', { hasText: '••••' }).waitFor();
+  assert.doesNotMatch(await page.locator('.cards').innerText(), /\d,\d{2}/, 'nenhum valor em reais à vista');
+  const categorias = page.locator('app-explore-card').filter({ has: page.locator('.label', { hasText: 'Categorias' }) });
+  assert.match(await categorias.locator('.value').innerText(), /^\d+ categorias?$/, 'as contagens ficam');
+  await page.locator('app-top-bar app-privacy-toggle button').tap();
+});
+
+jornada('a busca do Explorar acha a categoria (sem acento) e a transação do mês', async ({ page }) => {
+  const { lastMonth } = await api('/overview');
+  const fim = new Date(Date.UTC(+lastMonth.slice(0, 4), +lastMonth.slice(5, 7), 0)).toISOString().slice(0, 10);
+  const { transactions } = await api(`/transactions/search?from=${lastMonth}-01&to=${fim}`);
+  const comNome = transactions.find((r) => r.name);
+  const grupo = (await api(`/month/${lastMonth}`)).spending.find((g) => g.accountId !== null);
+  const [categoria] = (await api(`/accounts?ids=${grupo.accountId}`)).filter((c) => c.id === grupo.accountId);
+  await abrir(page, '/explorar');
+
+  // a categoria, digitada sem acento e em minúsculas
+  const busca = page.locator('app-search-field input');
+  let respostas = Promise.all([
+    page.waitForResponse((r) => r.url().includes('/api/accounts/options/search')),
+    page.waitForResponse((r) => r.url().includes('/api/transactions/search')),
+  ]);
+  await busca.fill(semAcento(categoria.name));
+  await respostas;
+  const achada = page.locator('nav a.row', { hasText: categoria.name }).first();
+  await achada.waitFor();
+  assert.match(await achada.getAttribute('href'), new RegExp(`^/transacoes/${lastMonth}\\?categoria=\\d+$`));
+
+  // a transação, por uma palavra do nome dela
+  const palavra = comNome.name.split(/\s+/).find((p) => p.length >= 4) ?? comNome.name;
+  respostas = page.waitForResponse((r) => r.url().includes('/api/transactions/search'));
+  await busca.fill(palavra);
+  await respostas;
+  const linhas = page.locator('button.tx');
+  await linhas.first().waitFor();
+  assert.ok((await linhas.count()) <= 5, 'até 5 transações');
+
+  const resultado = await new AxeBuilder({ page }).analyze();
+  const graves = resultado.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert.deepEqual(graves.map((v) => `${v.id}: ${v.help} → ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), []);
+
+  await page.locator('a.see-all').tap();
+  await page.waitForURL((url) => url.pathname === `/transacoes/${lastMonth}` && url.searchParams.get('busca') === palavra);
+  assert.equal(await page.locator('app-search-field input').inputValue(), palavra);
+});
+
+jornada('o Explorar não tem violação grave de acessibilidade', async ({ page }) => {
+  await abrir(page, '/explorar');
+  await cartoesProntos(page);
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
   const resultado = await new AxeBuilder({ page }).analyze();
   const graves = resultado.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');

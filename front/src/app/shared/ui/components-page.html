@@ -313,6 +313,28 @@
   </section>
 
   <section>
+    <div class="section-title">Cartão do Explorar · app-explore-card</div>
+    <p class="hint">
+      Um cartão por tela no Explorar do celular: o nome da tela, a informação viva e o link. Cada um carrega sozinho, com o próprio
+      esqueleto; o que falha mostra só o nome. O que vai além do valor e do detalhe entra pelo conteúdo.
+    </p>
+    <div class="explore-demo">
+      <app-explore-card label="Transações" link="/componentes" state="ready" value="R$ 4.446,80" detail="gasto em novembro" />
+      <app-explore-card
+        label="O que o Cofre aprendeu"
+        link="/componentes"
+        state="ready"
+        value="+2 regras esta semana"
+        detail="14 regras ao todo"
+      >
+        <span><app-tag tone="warn">Juntar? 2</app-tag></span>
+      </app-explore-card>
+      <app-explore-card label="Tendências" link="/componentes" />
+      <app-explore-card label="Início" link="/componentes" state="failed" />
+    </div>
+  </section>
+
+  <section>
     <div class="section-title">Celular · app-top-bar e app-tab-bar</div>
     <p class="hint">
       A casca do celular (abaixo de 760px): o topo com o seletor de mês compacto e o olho, e as abas embaixo, com o número de pendências e o

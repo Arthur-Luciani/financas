@@ -41,6 +41,8 @@ de escrever uma interação ou um componente:
 | esconder os valores | `PrivacyToggle` e `valuesHidden` (`shared/privacy.ts`) |
 | saber se é o celular (abaixo de 760px) | `Viewport.phone` (`shared/viewport.ts`): o sinal único; ninguém mais lê o `matchMedia` da largura. Nos testes, `fakeViewport` (`shared/viewport.testing.ts`) |
 | o voltar do Android fechar o que abriu por cima | `BackCloses.push` (`shared/back-closes.ts`): devolve o `release`, para quando fecha pelo ×; o `app-dialog` e o painel da transação já usam. Só no celular |
+| um cartão do Explorar (nome da tela, informação viva, esqueleto, link) | `ExploreCard` (`shared/ui/explore-card.ts`) |
+| "Sincronizar agora" (a casca, o Sistema e o Explorar) | `SyncService` (`shared/sync.ts`) |
 | a casca do celular | `TopBar` (o seletor de mês compacto e o olho) e `TabBar` (`shared/ui/`); as abas, `PHONE_TABS` (`shared/navigation.ts`, com as Visões e os Cadastros) |
 | formatar dinheiro, data, período, CNPJ | `shared/format.ts` |
 | texto do aviso de uma decisão (correção, revisão, regra) | `outcomeNotice` (`shared/learned.ts`), com o `outcome` que o back devolve: nunca com o que a tela pediu |

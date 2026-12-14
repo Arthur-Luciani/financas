@@ -1,0 +1,125 @@
+<div class="page">
+  <app-page-header title="Explorar" />
+
+  <app-search-field class="search" placeholder="Buscar transação ou categoria" [(value)]="query" />
+
+  @if (term()) {
+  <div class="results" aria-live="polite">
+    @if (searching()) {
+    <app-skeleton kind="lines" [rows]="3" />
+    } @else if (found(); as f) { @if (f.categories.length === 0 && f.transactions.length === 0) {
+    <p class="nothing">
+      Nada encontrado para “{{ f.term }}”.<br />
+      <span class="hint">Tente parte do nome, como “merc” ou “fut”.</span>
+    </p>
+    } @if (f.categories.length) {
+    <section>
+      <h2 class="section-title">Categorias</h2>
+      <nav class="card rows" aria-label="Categorias encontradas">
+        @for (c of f.categories; track c.id) {
+        <a class="row" [routerLink]="transactionsLink()" [queryParams]="{ categoria: c.id }">
+          <span class="name">{{ c.label }}</span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </a>
+        }
+      </nav>
+    </section>
+    } @if (f.transactions.length) {
+    <section>
+      <h2 class="section-title">Transações em {{ monthLabel() }}</h2>
+      <div class="card rows">
+        @for (r of f.transactions; track r.transaction.id) {
+        <button type="button" class="row tx" (click)="open(r)">
+          <span class="date">{{ day(r.transaction.date) }}</span>
+          <span class="name">{{ nameOf(r) }}</span>
+          <span class="amount">{{ amountOf(r) }}</span>
+        </button>
+        }
+      </div>
+      <a class="see-all" [routerLink]="transactionsLink()" [queryParams]="{ busca: f.term }">
+        Ver {{ f.total > f.transactions.length ? 'todas as ' + f.total : 'todas' }} em Transações →
+      </a>
+    </section>
+    } }
+  </div>
+  } @else { @if (shellUpdate.ready()) {
+  <div class="notice" role="status">
+    <span class="notice-text"><b>Nova versão disponível</b><br />Recarregar não mexe em nada do que está salvo.</span>
+    <button type="button" class="btn btn-small" (click)="shellUpdate.apply()">Recarregar</button>
+  </div>
+  } @else if (update.available(); as version) {
+  <div class="notice" role="status">
+    <span class="notice-text"><b>v{{ version }} disponível</b><br />O Cofre do PC tem versão nova.</span>
+    <button type="button" class="btn btn-small" (click)="update.open()">Ver</button>
+  </div>
+  }
+
+  <div class="cards">
+    <app-explore-card
+      label="Transações"
+      [link]="transactionsLink()"
+      [state]="transactionsCard().state"
+      [value]="transactionsCard().value ?? ''"
+      [detail]="transactionsCard().detail ?? ''"
+    />
+    <app-explore-card
+      label="Recorrentes"
+      [link]="recurringLink()"
+      [state]="recurringCard().state"
+      [value]="recurringCard().value ?? ''"
+      [detail]="recurringCard().detail ?? ''"
+    />
+    <app-explore-card label="Tendências" link="/tendencias" [state]="trendCard().state" [detail]="trendCard().detail ?? ''">
+      @if (trendCard().points; as points) {
+      <svg class="spark" viewBox="0 0 120 28" preserveAspectRatio="none" role="img" aria-label="Linha do gasto dos últimos meses">
+        <polyline [attr.points]="points" />
+      </svg>
+      }
+    </app-explore-card>
+    <app-explore-card
+      label="Início"
+      link="/inicio"
+      [state]="netWorthCard().state"
+      [value]="netWorthCard().value ?? ''"
+      [detail]="netWorthCard().detail ?? ''"
+    />
+    <app-explore-card
+      label="Categorias"
+      link="/categorias"
+      [state]="categoriesCard().state"
+      [value]="categoriesCard().value ?? ''"
+      [detail]="categoriesCard().detail ?? ''"
+    />
+    <app-explore-card
+      label="O que o Cofre aprendeu"
+      link="/aprendido"
+      [state]="learnedCard().state"
+      [value]="learnedCard().value ?? ''"
+      [detail]="learnedCard().detail ?? ''"
+    >
+      @if (learnedCard().merge; as merge) {
+      <span><app-tag tone="warn">Juntar? {{ merge }}</app-tag></span>
+      }
+    </app-explore-card>
+  </div>
+
+  <section class="card system" aria-labelledby="explore-system">
+    <h2 id="explore-system" class="section-title">Sistema</h2>
+    <a class="row system-link" routerLink="/sistema">
+      <span class="system-text">
+        <span class="system-title">Conexão com o banco e versão</span>
+        <span class="hint">
+          @if (overview.lastSync(); as last) { Última sincronização {{ when(last) }} } @else { Nenhuma sincronização ainda } @if
+          (update.status()?.current; as current) { · versão {{ current }} }
+        </span>
+      </span>
+      <span class="chevron" aria-hidden="true">›</span>
+    </a>
+    @if (overview.connections().length) {
+    <button type="button" class="btn btn-ghost sync" [disabled]="syncService.running()" (click)="syncService.sync()">
+      {{ syncService.running() ? 'Sincronizando…' : 'Sincronizar agora' }}
+    </button>
+    }
+  </section>
+  }
+</div>

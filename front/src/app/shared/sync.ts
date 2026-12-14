@@ -5,9 +5,9 @@ import { AccountStore } from '../ledger/account-store';
 import { apiMessage } from '../api/errors';
 import { SourcesApi } from '../api/sources-api';
 import { SyncResult } from '../api/types';
-import { OverviewStore } from '../shared/overview-store';
-import { UndoService } from '../shared/undo';
-import { syncSummary } from '../shared/connections';
+import { OverviewStore } from './overview-store';
+import { UndoService } from './undo';
+import { syncSummary } from './connections';
 
 /**
  * "Sincronizar agora", da casca e da tela Conexões: sincroniza as conexões uma depois da outra,
