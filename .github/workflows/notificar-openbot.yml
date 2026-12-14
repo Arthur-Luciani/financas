@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   notificar:
@@ -34,6 +35,7 @@ jobs:
           WF_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           WF_BRANCH: ${{ github.event.workflow_run.head_branch }}
           WF_PRS: ${{ toJson(github.event.workflow_run.pull_requests) }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           node -e '
             const crypto = require("crypto");
@@ -54,43 +56,73 @@ jobs:
               prs = [];
             }
 
-            if (eventName === "workflow_run" && process.env.WF_CONCLUSION === "success") {
-              const isIntermediateOnly =
-                prs.length > 0 &&
-                prs.every((p) => p.base && typeof p.base.ref === "string" && p.base.ref.startsWith("entrega/"));
-              if (isIntermediateOnly) {
-                console.log("CI verde em etapa intermediaria do Piloto (base entrega/*); pulando webhook.");
-                process.exit(0);
+            // Etapa do Piloto com "Revisar: sim" no corpo do PR: o usuário precisa conferir antes do merge.
+            async function etapaParaRevisar(pr) {
+              try {
+                const res = await fetch(`https://api.github.com/repos/${process.env.GH_REPO}/pulls/${pr.number}`, {
+                  headers: {
+                    authorization: `Bearer ${process.env.GH_TOKEN}`,
+                    accept: "application/vnd.github+json"
+                  }
+                });
+                if (!res.ok) {
+                  console.log(`Nao consegui ler o PR #${pr.number} (HTTP ${res.status}).`);
+                  return false;
+                }
+                const info = await res.json();
+                return /Revisar:\s*\**\s*sim/i.test(info.body || "");
+              } catch (err) {
+                console.log(`Nao consegui ler o PR #${pr.number}: ${err}`);
+                return false;
               }
             }
-
-            let type = "teste";
-            if (eventName === "issues" || eventName === "issue_comment") {
-              type = "piloto_parada";
-            } else if (eventName === "workflow_run") {
-              type = process.env.WF_CONCLUSION === "success" ? "pr_pronto" : "ci_falhou";
-            }
-
-            const payload = {
-              type,
-              occurredAt: new Date().toISOString(),
-              data: {
-                repo: process.env.GH_REPO,
-                event: eventName,
-                issueNumber: process.env.ISSUE_NUMBER ? Number(process.env.ISSUE_NUMBER) : null,
-                conclusion: process.env.WF_CONCLUSION || null,
-                headBranch: process.env.WF_BRANCH || null,
-                baseBranches: prs.map((p) => p.base && p.base.ref).filter(Boolean)
-              }
-            };
-
-            const body = JSON.stringify(payload);
-            const timestamp = Math.floor(Date.now() / 1000).toString();
-            const deliveryId = `gh-${process.env.GH_RUN_ID}-${process.env.GH_RUN_ATTEMPT}`;
-            const signed = `${timestamp}.${deliveryId}.${body}`;
-            const sig = crypto.createHmac("sha256", secret).update(signed, "utf8").digest("hex");
 
             (async () => {
+              let type = "teste";
+              let reviewPrs = [];
+              if (eventName === "issues" || eventName === "issue_comment") {
+                type = "piloto_parada";
+              } else if (eventName === "workflow_run") {
+                type = process.env.WF_CONCLUSION === "success" ? "pr_pronto" : "ci_falhou";
+              }
+
+              if (eventName === "workflow_run" && process.env.WF_CONCLUSION === "success") {
+                const isIntermediateOnly =
+                  prs.length > 0 &&
+                  prs.every((p) => p.base && typeof p.base.ref === "string" && p.base.ref.startsWith("entrega/"));
+                if (isIntermediateOnly) {
+                  for (const pr of prs) {
+                    if (await etapaParaRevisar(pr)) reviewPrs.push(pr.number);
+                  }
+                  if (reviewPrs.length === 0) {
+                    console.log("CI verde em etapa intermediaria do Piloto (base entrega/*); pulando webhook.");
+                    process.exit(0);
+                  }
+                  type = "etapa_para_revisar";
+                }
+              }
+
+              const payload = {
+                type,
+                occurredAt: new Date().toISOString(),
+                data: {
+                  repo: process.env.GH_REPO,
+                  event: eventName,
+                  issueNumber: process.env.ISSUE_NUMBER ? Number(process.env.ISSUE_NUMBER) : null,
+                  conclusion: process.env.WF_CONCLUSION || null,
+                  headBranch: process.env.WF_BRANCH || null,
+                  baseBranches: prs.map((p) => p.base && p.base.ref).filter(Boolean),
+                  prNumbers: prs.map((p) => p.number).filter(Boolean),
+                  reviewPrNumbers: reviewPrs
+                }
+              };
+
+              const body = JSON.stringify(payload);
+              const timestamp = Math.floor(Date.now() / 1000).toString();
+              const deliveryId = `gh-${process.env.GH_RUN_ID}-${process.env.GH_RUN_ATTEMPT}`;
+              const signed = `${timestamp}.${deliveryId}.${body}`;
+              const sig = crypto.createHmac("sha256", secret).update(signed, "utf8").digest("hex");
+
               const res = await fetch(url, {
                 method: "POST",
                 headers: {
