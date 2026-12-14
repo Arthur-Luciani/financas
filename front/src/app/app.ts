@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DOCUMENT, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
@@ -16,17 +16,34 @@ import { UpdatePanel } from './system/update-panel';
 import { UpdateStore } from './shared/update-store';
 import { RuleDialog } from './rule/rule-dialog';
 import { SidePanels } from './shared/side-panels';
+import { ShellUpdateNotice, ShellUpdateStore } from './shared/sw-update';
+import { watchStandalone } from './shared/standalone';
+import { EmptyState } from './shared/ui/empty-state';
 import { TransactionDrawer } from './transaction/transaction-drawer';
 
 /**
  * Casca do app: barra lateral (as Visões e os Cadastros, o "A fazer", sincronizar, versão nova e a
  * engrenagem do Sistema; ADR-0027, item 2) + conteúdo.
  * A revisão (`/revisar/...`) é imersiva: ocupa a tela toda, sem a barra lateral. `?atualizacao=1`
- * (o item da bandeja) abre o painel da atualização.
+ * (o item da bandeja) abre o painel da atualização. Sem resposta do Cofre na primeira carga, mostra
+ * "Não consegui falar com o Cofre" no lugar das telas; a casca nova do app instalável avisa no topo
+ * (ADR-0023, item 1).
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, TransactionDrawer, RuleDialog, ToastHost, PrivacyToggle, UpdateNotice, UpdatePanel],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    TransactionDrawer,
+    RuleDialog,
+    ToastHost,
+    PrivacyToggle,
+    UpdateNotice,
+    UpdatePanel,
+    ShellUpdateNotice,
+    EmptyState,
+  ],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -48,6 +65,8 @@ export class App {
   constructor() {
     this.overview.refresh();
     this.update.start();
+    inject(ShellUpdateStore).start();
+    inject(DestroyRef).onDestroy(watchStandalone(inject(DOCUMENT)));
     this.mode.load();
     let path = '';
     this.router.events

@@ -269,7 +269,8 @@ export async function capturar(roteiro, { celular = false, saida = join(PASTA_TR
   }
   try {
     const viewport = celular ? VIEWPORT_CELULAR : VIEWPORT_PC;
-    const contexto = await navegador.newContext({ viewport, locale: 'pt-BR', isMobile: celular, hasTouch: celular });
+    // sem o service worker do app instalável: o print mostra a casca do jar da branch, não uma guardada
+    const contexto = await navegador.newContext({ viewport, locale: 'pt-BR', isMobile: celular, hasTouch: celular, serviceWorkers: 'block' });
     // só a demonstração: nada de rede de fora (fontes, rastreadores) nas capturas
     await contexto.route((url) => url.origin !== base, (rota) => rota.abort());
     const page = await contexto.newPage();

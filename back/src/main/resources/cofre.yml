@@ -73,6 +73,9 @@ server:
   port: 8081
   # Parar o serviço (Ctrl+C do WinSW) espera as requisições em andamento terminarem.
   shutdown: graceful
+  # O manifest do app instalável (ADR-0023, item 1) com o tipo que o navegador espera.
+  mime-mappings:
+    webmanifest: application/manifest+json
 
 # Log em arquivo só quando alguém passa --logging.file.name (o serviço); sem ele, só o console.
 logging:

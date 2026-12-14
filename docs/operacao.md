@@ -225,6 +225,24 @@ tailscale serve status          # o que o Tailscale publica neste PC
 tailscale serve --https=7320 off   # desliga só a do Cofre (o desinstalador faz isso sozinho)
 ```
 
+### App no celular
+
+O Cofre é instalável ([ADR-0023](adr/0023-cofre-no-celular-pwa-pelo-tailscale.md), item 1): no Android, abra
+`https://<pc>.<tailnet>.ts.net:7320` no Chrome e escolha ⋮ → **Instalar app**. O ícone vai para a tela inicial e o
+Cofre abre sem a barra do navegador. No PC, o Chrome e o Edge também instalam (o ícone de instalar na barra de
+endereço).
+
+- **O que fica no celular:** só a casca (o HTML, o JavaScript, o CSS, os ícones e as fontes), guardada pelo service
+  worker. Nenhum dado: o service worker não guarda resposta da API, e a API sai com `Cache-Control: no-store`. Cada
+  tela pede os dados ao PC na hora.
+- **Versão nova:** depois que o Cofre do PC atualiza, o app baixa a casca nova sozinho (ao abrir, ao voltar para ele e
+  de hora em hora) e mostra **Nova versão disponível · Recarregar** no topo. O aviso fica até você recarregar: o app
+  nunca recarrega no meio de uma correção.
+- **Sem o PC:** com o PC desligado, o Cofre parado ou o Tailscale do celular desconectado, o app abre a casca e
+  mostra **Não consegui falar com o Cofre**, com **Tentar de novo**.
+- **Celular perdido:** não há dado do Cofre nele, mas o Tailscale dele ainda alcança o PC. Tire o aparelho do
+  tailnet no painel do Tailscale (Machines → o celular → Remove); o app instalado fica sem ter com quem falar.
+
 ## Desinstalar
 
 "Adicionar ou remover programas" → Cofre. O desinstalador fecha a bandeja, para e remove o serviço,

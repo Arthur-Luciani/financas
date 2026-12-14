@@ -1,0 +1,18 @@
+/*
+ * O Cofre aberto como app instalado (o <html> com data-standalone, marcado por shared/standalone.ts):
+ * sem seleção de texto nem menu ao segurar (os campos continuam normais), toque sem a espera do
+ * duplo toque e o conteúdo dentro das margens seguras do aparelho (o viewport-fit=cover do index.html).
+ */
+[data-standalone] body {
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+[data-standalone] input,
+[data-standalone] textarea,
+[data-standalone] [contenteditable] {
+  user-select: text;
+  -webkit-touch-callout: default;
+}

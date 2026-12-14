@@ -3,6 +3,7 @@ import { forkJoin } from 'rxjs';
 
 import { InsightsApi } from '../api/insights-api';
 import { SourcesApi } from '../api/sources-api';
+import { cofreUnreachable } from '../api/errors';
 import { Connection, CoverageLevel, Overview } from '../api/types';
 import { UndoService } from './undo';
 import { todoItems, withRecentReviews } from './todo';
@@ -21,6 +22,13 @@ export class OverviewStore {
   readonly overview = signal<Overview | null>(null);
   readonly connections = signal<Connection[]>([]);
   readonly loaded = computed(() => this.overview() !== null);
+
+  /**
+   * A primeira carga falhou porque o Cofre não respondeu (o PC desligado, o Tailscale do celular
+   * desconectado): a casca mostra "Não consegui falar com o Cofre" no lugar das telas. Depois de
+   * carregada uma vez, uma falha não tira a tela (cada tela trata a dela).
+   */
+  readonly unreachable = signal(false);
 
   /** O último mês com dado (onde o Mês, as Transações e os Recorrentes abrem). */
   readonly lastMonth = computed(() => this.overview()?.lastMonth ?? null);
@@ -58,9 +66,22 @@ export class OverviewStore {
   });
 
   refresh(): void {
-    forkJoin({ overview: this.insights.overview(), connections: this.sources.connections() }).subscribe(({ overview, connections }) => {
-      this.connections.set(connections);
-      this.overview.set(overview);
+    forkJoin({ overview: this.insights.overview(), connections: this.sources.connections() }).subscribe({
+      next: ({ overview, connections }) => {
+        this.connections.set(connections);
+        this.overview.set(overview);
+        this.unreachable.set(false);
+      },
+      error: (e: unknown) => {
+        if (!cofreUnreachable(e)) {
+          // o Cofre respondeu (com erro): a tela "sem conexão" não vale mais
+          this.unreachable.set(false);
+          throw e;
+        }
+        if (!this.loaded()) {
+          this.unreachable.set(true);
+        }
+      },
     });
   }
 
