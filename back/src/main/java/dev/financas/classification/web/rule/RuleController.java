@@ -76,8 +76,12 @@ class RuleController {
 	record RulePage(List<RuleEntry> items, int total, RuleCounts counts) {
 	}
 
-	/** Quantas regras cada filtro mostra: todas, desligadas e sem uso. */
-	record RuleCounts(int all, int off, int idle) {
+	/**
+	 * Quantas regras cada filtro mostra: todas, desligadas e sem uso.
+	 *
+	 * @param recent as criadas nos últimos {@value EditRulesUseCase#RECENT_DAYS} dias; a sem data de criação não conta
+	 */
+	record RuleCounts(int all, int off, int idle, int recent) {
 	}
 
 	record MoveRequest(@Nullable Integer delta, RuleRepository.@Nullable Scope scope) {
@@ -95,7 +99,8 @@ class RuleController {
 		}
 		EditRulesUseCase.Page page = editRules.page(q, filter, limit, offset);
 		return new RulePage(page.items().stream().map(RuleEntry::of).toList(), page.total(),
-				new RuleCounts(page.counts().all(), page.counts().off(), page.counts().idle()));
+				new RuleCounts(page.counts().all(), page.counts().off(), page.counts().idle(),
+						page.counts().recent()));
 	}
 
 	@GetMapping("/{id}")

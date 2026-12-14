@@ -111,6 +111,13 @@ class TransactionTest {
 	}
 
 	@Test
+	void provisionalWhenSomeFactIsStillPendingAtTheSource() {
+		assertThat(umaPendente(umFato(corrente, "-10.00", DIA, EntryStatus.PENDING)).isProvisional()).isTrue();
+		assertThat(umaPendente(umFato(corrente, "-10.00", DIA, EntryStatus.POSTED)).isProvisional()).isFalse();
+		assertThat(umaPendente(umFato(corrente, "-10.00", DIA, EntryStatus.REMOVED)).isProvisional()).isFalse();
+	}
+
+	@Test
 	void counterWithAnotherStatusIsRefused() {
 		Entry fact = umFato(corrente, "-10.00", DIA, EntryStatus.PENDING);
 		Entry counter = Entry.counter(mercado.ref(), valor("10.00"), DIA, EntryStatus.POSTED);

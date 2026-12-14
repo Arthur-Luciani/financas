@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import dev.financas.classification.application.correction.CorrectTransactionUseCase;
+import dev.financas.classification.application.guess.GuessesUseCase;
 import dev.financas.classification.application.resolution.GetResolutionUseCase;
 import dev.financas.classification.application.review.ReviewUseCase;
 import dev.financas.classification.application.rule.PreviewReport;
@@ -22,7 +23,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
 import dev.financas.ledger.web.transaction.TransactionView;
 
 /**
- * A correção (sidebar), a revisão das pendentes e a resolução de uma transação. Toda escrita devolve
+ * A correção (sidebar), a revisão das pendentes, a resolução e os palpites de uma transação. Toda escrita devolve
  * a alteração do histórico e a transação como ficou depois dela (já reclassificada).
  */
 @RestController
@@ -34,10 +35,14 @@ class CorrectionController {
 
 	private final GetResolutionUseCase resolution;
 
-	CorrectionController(CorrectTransactionUseCase correct, ReviewUseCase review, GetResolutionUseCase resolution) {
+	private final GuessesUseCase guesses;
+
+	CorrectionController(CorrectTransactionUseCase correct, ReviewUseCase review, GetResolutionUseCase resolution,
+			GuessesUseCase guesses) {
 		this.correct = correct;
 		this.review = review;
 		this.resolution = resolution;
+		this.guesses = guesses;
 	}
 
 	/**
@@ -73,20 +78,6 @@ class CorrectionController {
 	 */
 	record ReviewItem(TransactionView transaction, String name, String nameSource, @Nullable String payeeName,
 			boolean statusPending, List<Guess> guesses) {
-	}
-
-	/**
-	 * Um palpite da revisão, com o motivo em números (a tela escreve a frase).
-	 *
-	 * @param basis    {@code PAYEE} (para onde foram as do favorecido) ou {@code SIMILAR} (favorecidos de nome
-	 *                 parecido)
-	 * @param count    {@code PAYEE}: quantas do favorecido foram para a conta; {@code SIMILAR}: quantos parecidos
-	 *                 estão nela
-	 * @param total    {@code PAYEE}: quantas do favorecido já foram classificadas; {@code SIMILAR}: quantos
-	 *                 parecidos há
-	 * @param examples {@code SIMILAR}: até dois nomes dos parecidos que estão na conta
-	 */
-	record Guess(long accountId, String basis, int count, int total, List<String> examples) {
 	}
 
 	/** Uma revisada da mesma alteração que fica onde está: a tela diz a data dela. */
@@ -148,6 +139,15 @@ class CorrectionController {
 		return ResolutionView.of(resolution.of(id));
 	}
 
+	/**
+	 * Os palpites de categoria de uma transação, classificada ou não (a folha de correção do celular): os mesmos da
+	 * revisão, até três, só com base; vazio sem base.
+	 */
+	@GetMapping("/api/transactions/{id}/guesses")
+	List<Guess> guesses(@PathVariable long id) {
+		return Guess.of(guesses.forTransaction(id));
+	}
+
 	@PostMapping("/api/transactions/{id}/correction")
 	CorrectionResponse correct(@PathVariable long id, @RequestBody CorrectionRequest request) {
 		Recorded<CorrectTransactionUseCase.Corrected> recorded = correct.correct(request.toCommand(id));
@@ -169,11 +169,7 @@ class CorrectionController {
 			.stream()
 			.map(item -> new ReviewItem(TransactionView.of(item.transaction()), item.resolution().name(), item.resolution().nameSource().name(),
 					item.payee(), item.statusPending(),
-					item.guesses()
-						.stream()
-						.map(guess -> new Guess(guess.accountId(), guess.basis().name(), guess.count(), guess.total(),
-								guess.examples()))
-						.toList()))
+					Guess.of(item.guesses())))
 			.toList();
 		List<ReviewedItem> reviewed = found.reviewed()
 			.stream()

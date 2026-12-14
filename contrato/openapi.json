@@ -1923,6 +1923,36 @@
         }
       }
     },
+    "/api/transactions/{id}/guesses" : {
+      "get" : {
+        "tags" : [ "correction-controller" ],
+        "operationId" : "guesses",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/dev.financas.classification.web.correction.Guess"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/transactions/search" : {
       "get" : {
         "tags" : [ "search-controller" ],
@@ -1987,6 +2017,13 @@
           "schema" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }, {
+          "name" : "provisional",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
           }
         }, {
           "name" : "offset",
@@ -5494,6 +5531,33 @@
         },
         "required" : [ "at", "cause", "changeCount", "id", "summary", "undoable", "undoes", "undoneBy" ]
       },
+      "dev.financas.classification.web.correction.Guess" : {
+        "type" : "object",
+        "properties" : {
+          "accountId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "basis" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "examples" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "accountId", "basis", "count", "examples", "total" ]
+      },
       "dev.financas.insights.web.search.SearchController.Row" : {
         "type" : "object",
         "properties" : {
@@ -5570,9 +5634,13 @@
           "idle" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "recent" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         },
-        "required" : [ "all", "idle", "off" ]
+        "required" : [ "all", "idle", "off", "recent" ]
       },
       "dev.financas.classification.web.rule.RuleController.RulePage" : {
         "type" : "object",
@@ -5656,33 +5724,6 @@
         },
         "required" : [ "date", "id", "name" ]
       },
-      "dev.financas.classification.web.correction.CorrectionController.Guess" : {
-        "type" : "object",
-        "properties" : {
-          "accountId" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "basis" : {
-            "type" : "string"
-          },
-          "count" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "total" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "examples" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          }
-        },
-        "required" : [ "accountId", "basis", "count", "examples", "total" ]
-      },
       "dev.financas.classification.web.correction.CorrectionController.ReviewItem" : {
         "type" : "object",
         "properties" : {
@@ -5708,7 +5749,7 @@
           "guesses" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/dev.financas.classification.web.correction.CorrectionController.Guess"
+              "$ref" : "#/components/schemas/dev.financas.classification.web.correction.Guess"
             }
           }
         },

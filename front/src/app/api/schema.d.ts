@@ -788,6 +788,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transactions/{id}/guesses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["guesses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transactions/search": {
         parameters: {
             query?: never;
@@ -1831,6 +1847,16 @@ export interface components {
             undoneBy: number | null;
             undoable: boolean;
         };
+        "dev.financas.classification.web.correction.Guess": {
+            /** Format: int64 */
+            accountId: number;
+            basis: string;
+            /** Format: int32 */
+            count: number;
+            /** Format: int32 */
+            total: number;
+            examples: string[];
+        };
         "dev.financas.insights.web.search.SearchController.Row": {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
             name: string | null;
@@ -1853,6 +1879,8 @@ export interface components {
             off: number;
             /** Format: int32 */
             idle: number;
+            /** Format: int32 */
+            recent: number;
         };
         "dev.financas.classification.web.rule.RuleController.RulePage": {
             items: components["schemas"]["dev.financas.classification.web.rule.RuleEntry"][];
@@ -1883,23 +1911,13 @@ export interface components {
             /** Format: date */
             date: string;
         };
-        "dev.financas.classification.web.correction.CorrectionController.Guess": {
-            /** Format: int64 */
-            accountId: number;
-            basis: string;
-            /** Format: int32 */
-            count: number;
-            /** Format: int32 */
-            total: number;
-            examples: string[];
-        };
         "dev.financas.classification.web.correction.CorrectionController.ReviewItem": {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
             name: string;
             nameSource: string;
             payeeName: string | null;
             statusPending: boolean;
-            guesses: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Guess"][];
+            guesses: components["schemas"]["dev.financas.classification.web.correction.Guess"][];
         };
         "dev.financas.classification.web.correction.CorrectionController.ReviewMonth": {
             pending: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.ReviewItem"][];
@@ -3737,6 +3755,28 @@ export interface operations {
             };
         };
     };
+    guesses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.classification.web.correction.Guess"][];
+                };
+            };
+        };
+    };
     search_1: {
         parameters: {
             query?: {
@@ -3748,6 +3788,7 @@ export interface operations {
                 extraordinary?: boolean;
                 pending?: boolean;
                 payeeId?: number;
+                provisional?: boolean;
                 offset?: number;
                 limit?: number;
             };

@@ -1,6 +1,7 @@
 package dev.financas.classification.application.rule;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -61,8 +62,8 @@ public class RecordingRuleRepository implements RuleRepository {
 	}
 
 	@Override
-	public int countEnabled(boolean enabled) {
-		return delegate.countEnabled(enabled);
+	public Totals totals(Instant since) {
+		return delegate.totals(since);
 	}
 
 	@Override

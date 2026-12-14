@@ -57,6 +57,10 @@ class TransactionSearchFlowTest extends InsightsFlowTest {
 		assertThat(ids("&pending=true")).containsExactly(pendente);
 		assertThat(ids("&extraordinary=true")).containsExactly(bateria);
 		assertThat(ids("&extraordinary=false&pending=false&nature=EXPENSE")).containsExactly(bola, zaffari);
+		// lançadas à mão, todas já efetivadas: só as pendentes no banco não traz nenhuma (a demonstração tem as pendentes)
+		assertThat(ids("&provisional=true")).isEmpty();
+		assertThat(ids("&provisional=true&q=joao")).isEmpty();
+		assertThat(ids("&provisional=false")).containsExactly(bola, bateria, zaffari, pendente, guardar);
 	}
 
 	@Test
@@ -77,6 +81,9 @@ class TransactionSearchFlowTest extends InsightsFlowTest {
 
 		assertThat(found).containsExactlyInAnyOrder(full, cut).doesNotContain(other);
 		assertThat(ids("&payeeId=" + payee)).containsExactly(cut);
+		// sem período, só as pendentes no banco passa pelo filtro do Java: nenhuma aqui, e o total diz isso
+		assertThat(api().get("/api/transactions/search?payeeId={id}&provisional=true", payee).ok().get("total").asInt())
+			.isZero();
 		assertThat(api().get("/api/transactions/search").status()).as("sem período nem favorecido").isEqualTo(400);
 	}
 
