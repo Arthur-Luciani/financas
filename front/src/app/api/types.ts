@@ -206,6 +206,8 @@ export interface SearchFilter {
   nature?: Nature;
   extraordinary?: boolean;
   pending?: boolean;
+  /** só as ainda pendentes no banco (as que o Mês conta em `provisionalCount`) */
+  provisional?: boolean;
   /** o favorecido cadastrado, com todos os nomes juntados nele */
   payeeId?: number;
   /** sem período, a página: a partir desta (de 0) */

@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, ElementRef, computed, effect, inject, input, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Component, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { AccountStore } from '../ledger/account-store';
 import { InsightsApi } from '../api/insights-api';
@@ -17,6 +17,7 @@ import { SegmentOption, Segmented } from '../shared/ui/segmented';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { highlightText, highlights, previousCovered } from '../shared/trends';
+import { Viewport } from '../shared/viewport';
 import { TransactionDrawerStore } from '../shared/transaction-drawer-store';
 import { afterEachStep, arrowKey, revealActive } from '../shared/list-panel';
 
@@ -44,7 +45,8 @@ export class MonthPage {
   ];
 
   private readonly api = inject(InsightsApi);
-  private readonly router = inject(Router);
+  /** No celular, a ordem do protótipo (#627): dia a dia e sobrou em cima. */
+  protected readonly phone = inject(Viewport).phone;
   protected readonly overview = inject(OverviewStore);
   protected readonly accounts = inject(AccountStore);
   protected readonly drawer = inject(TransactionDrawerStore);
@@ -61,6 +63,11 @@ export class MonthPage {
   protected readonly withExtraordinary = signal(false);
   protected readonly openGroup = signal<number | null | undefined>(undefined);
   protected readonly openPart = signal<string | null>(null);
+  /**
+   * As transações recorrentes do mês (as `occurrences` de `GET /api/recurring?period=`), para a etiqueta "recorrente"
+   * na categoria aberta. Só se pede quando uma categoria abre, uma vez por mês.
+   */
+  private readonly recurring = signal<{ month: string; ids: ReadonlySet<number> } | null>(null);
 
   protected readonly title = computed(() => {
     const m = this.month();
@@ -208,6 +215,15 @@ export class MonthPage {
     }));
   });
 
+  /** O mês cujos recorrentes a tela quer: o aberto, quando alguma categoria está aberta. */
+  private readonly recurringFor = computed(() => (this.openGroup() === undefined ? null : this.month()));
+
+  /** Os ids recorrentes do mês aberto (vazio enquanto não chegaram, ou se são de outro mês). */
+  protected readonly recurringIds = computed<ReadonlySet<number>>(() => {
+    const r = this.recurring();
+    return r && r.month === this.month() ? r.ids : new Set();
+  });
+
   protected readonly brl = formatBrl;
   protected readonly money = formatMoney;
   protected readonly dayMonth = formatDayMonth;
@@ -236,6 +252,26 @@ export class MonthPage {
         t.unsubscribe();
       });
     });
+    // a etiqueta "recorrente": a consulta sai só quando uma categoria abre, e uma vez por mês (trocar de categoria
+    // não muda o `recurringFor`, e o mês que já veio não se pede de novo)
+    effect((onCleanup) => {
+      const month = this.recurringFor();
+      if (!month || untracked(this.recurring)?.month === month) {
+        return;
+      }
+      const sub = this.api.recurring(month).subscribe({
+        next: (r) => this.recurring.set({ month, ids: new Set(r.items.flatMap((i) => i.occurrences.map((o) => o.transactionId))) }),
+        // sem a etiqueta, o Mês continua inteiro
+        error: () => undefined,
+      });
+      onCleanup(() => sub.unsubscribe());
+    });
+  }
+
+  /** Alguma linha da categoria é recorrente: mostra o atalho "Recorrentes". */
+  protected hasRecurring(ids: number[]): boolean {
+    const recurring = this.recurringIds();
+    return ids.some((id) => recurring.has(id));
   }
 
   protected groupName(g: MonthGroup): string {
@@ -250,11 +286,6 @@ export class MonthPage {
   /** "Pix", "Débito"…; vazio se a linha não tem meio */
   protected channel(l: MonthLine): string {
     return channelLabel(l.channel);
-  }
-
-  protected review(): void {
-    const m = this.month();
-    void this.router.navigate(m ? ['/revisar', m] : ['/revisar']);
   }
 
   /**

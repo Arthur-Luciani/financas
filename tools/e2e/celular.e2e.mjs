@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 import AxeBuilder from '@axe-core/playwright';
 
+import { jornadasDosAtalhos } from './atalhos-do-mes.mjs';
 import { abrir, api, jornadas, mesFechado, texto } from './suporte.mjs';
 
 const jornada = jornadas({ celular: true });
@@ -216,3 +217,5 @@ jornada('a folha aberta não tem violação grave de acessibilidade', async ({ p
   const graves = resultado.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   assert.deepEqual(graves.map((v) => `${v.id}: ${v.help} → ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), []);
 });
+
+jornadasDosAtalhos(jornada, { largura: '390px', toque: true });

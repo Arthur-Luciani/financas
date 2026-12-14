@@ -29,6 +29,7 @@ de escrever uma interação ou um componente:
 | outra lista suspensa com busca (escolher um item: setas, ↵, Esc, mouse) | `ComboList` e `comboKey` (`shared/combobox.ts`), a base do `CategoryPicker` e do `PayeePicker` (`shared/ui/payee-picker.ts`) |
 | escolher favorecido cadastrado; o nome de um favorecido pelo id | `PayeePicker` (busca no servidor, #573); `PayeeOptionsStore` (`shared/payee-options.ts`): os mais usados, a busca e o cache de nomes por id |
 | filtro de opções | `Segmented`, `Chips`, `SearchField` |
+| o filtro que veio de um link, com o × que o tira ("Favorecido: …", "Pendentes no banco") | `FilterChip` (`shared/ui/filter-chip.ts`) |
 | estado vazio, sem dados do banco, carregando | `EmptyState`, `NoBankData`, `Skeleton` |
 | paginação | `Pagination` e `shared/pagination.ts` (a página na URL) |
 | lista em colunas (as colunas mudam com a largura) | `.list` e `.list-row` (`styles/content.css`): a tela só diz `--list-cols`, `--list-cols-medium` (lista até 720px) e `--list-cols-narrow` (até 520px), e marca a célula que não cabe com `.hide-medium`/`.hide-narrow`; o cabeçalho, `ColumnHead` com `hide` na `Column` (ou `.list-cols` num cabeçalho próprio). Nunca `@media` de largura |

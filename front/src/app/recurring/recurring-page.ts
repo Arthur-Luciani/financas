@@ -1,6 +1,6 @@
 import { Component, ElementRef, computed, effect, inject, input, signal } from '@angular/core';
 
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { AccountStore } from '../ledger/account-store';
 import { InsightsApi } from '../api/insights-api';
@@ -14,6 +14,7 @@ import { UndoService } from '../shared/undo';
 import { TransactionDrawerStore } from '../shared/transaction-drawer-store';
 import { PageHeader } from '../shared/ui/page-header';
 import { EmptyState } from '../shared/ui/empty-state';
+import { FilterChip } from '../shared/ui/filter-chip';
 import { NoBankData } from '../shared/ui/no-bank-data';
 import { Tag } from '../shared/ui/tag';
 import { Tip } from '../shared/ui/tip';
@@ -27,7 +28,7 @@ import { Skeleton } from '../shared/ui/skeleton';
  */
 @Component({
   selector: 'app-recurring-page',
-  imports: [RouterLink, MonthSwitcher, PageHeader, EmptyState, NoBankData, Tag, Tip, Money, Skeleton],
+  imports: [RouterLink, MonthSwitcher, PageHeader, EmptyState, FilterChip, NoBankData, Tag, Tip, Money, Skeleton],
   templateUrl: './recurring-page.html',
   styleUrl: './recurring-page.css',
 })
@@ -39,15 +40,32 @@ export class RecurringPage {
   protected readonly drawer = inject(TransactionDrawerStore);
   protected readonly accounts = inject(AccountStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly router = inject(Router);
 
   /** Parâmetro de rota `:period`; sem ele, o último mês com dado. */
   readonly period = input<string>();
+
+  /** Parâmetro de consulta `?categoria=<id>`: só os recorrentes dessa categoria (a de topo inclui as subcategorias). */
+  readonly categoria = input<string>();
 
   protected readonly data = signal<Recurring | null>(null);
   protected readonly showIgnored = signal(false);
   private readonly reloadTick = signal(0);
 
   protected readonly month = computed(() => this.period() ?? this.data()?.period ?? null);
+  /** A categoria do `?categoria=`, ou nada. */
+  protected readonly categoryId = computed(() => {
+    const id = Number(this.categoria());
+    return Number.isInteger(id) && id > 0 ? id : null;
+  });
+  /** Os recorrentes da lista: todos, ou os da categoria filtrada (ela mesma ou uma filha dela). */
+  protected readonly items = computed(() => {
+    const items = this.data()?.items ?? [];
+    const id = this.categoryId();
+    return id === null
+      ? items
+      : items.filter((i) => i.categoryId !== null && (i.categoryId === id || this.accounts.get(i.categoryId)?.parentId === id));
+  });
   /** Quanto dos recorrentes saiu no mês de referência. */
   protected readonly paidInMonth = computed(() => centsSum((this.data()?.items ?? []).map((i) => i.paidAmount ?? 0)));
   protected readonly share = computed(() => {
@@ -57,7 +75,7 @@ export class RecurringPage {
 
   /** A última ocorrência de cada recorrente, na ordem da lista: o ↑ e o ↓ do painel andam por ela. */
   protected readonly latestIds = computed(() =>
-    (this.data()?.items ?? []).flatMap((i) => (i.latestTransactionId === null ? [] : [i.latestTransactionId])),
+    this.items().flatMap((i) => (i.latestTransactionId === null ? [] : [i.latestTransactionId])),
   );
 
   protected readonly brl = formatBrl;
@@ -99,6 +117,11 @@ export class RecurringPage {
     if (item.latestTransactionId !== null) {
       this.drawer.open(item.latestTransactionId, this.latestIds());
     }
+  }
+
+  /** Tira o filtro de categoria e fica no mês. */
+  protected clearCategory(): void {
+    void this.router.navigate([], { queryParams: { categoria: null }, queryParamsHandling: 'merge' });
   }
 
   protected ignore(item: RecurringItem): void {

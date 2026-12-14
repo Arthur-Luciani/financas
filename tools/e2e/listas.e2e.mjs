@@ -163,7 +163,7 @@ async function cartaoRevisar(page) {
   await cartao.waitFor();
   return cartao.evaluate((el) => {
     const caixa = (seletor) => el.querySelector(seletor).getBoundingClientRect().toJSON();
-    return { cartao: el.getBoundingClientRect().toJSON(), numero: caixa('.task-count'), texto: caixa('.task-text'), botao: caixa('button') };
+    return { cartao: el.getBoundingClientRect().toJSON(), numero: caixa('.task-count'), texto: caixa('.task-text'), botao: caixa('.btn') };
   });
 }
 

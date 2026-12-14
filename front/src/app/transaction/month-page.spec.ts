@@ -7,6 +7,8 @@ import { account } from '../api/testing';
 import { Month, MonthLine, Overview } from '../api/types';
 import { MonthPage } from './month-page';
 import { TransactionDrawerStore } from '../shared/transaction-drawer-store';
+import { fakeViewport } from '../shared/viewport.testing';
+import { OverviewStore } from '../shared/overview-store';
 
 const FEIRA = account({ id: 2, name: 'Feira' });
 
@@ -208,5 +210,174 @@ describe('tela Mês', () => {
     expect(scroll.calls[0].options).toEqual({ block: 'nearest', behavior: 'smooth' });
     scroll.restore();
     store.close();
+  });
+});
+
+/** Os atalhos do Mês (#627, etapa 5): links para telas que já existem, nas duas larguras. */
+describe('tela Mês, os atalhos', () => {
+  let http: HttpTestingController;
+  let el: HTMLElement;
+  let fixture: ReturnType<typeof TestBed.createComponent<MonthPage>>;
+  let month: Month;
+  let overview: Overview;
+  let recurringAsked: number;
+  let viewport: ReturnType<typeof fakeViewport>;
+
+  const RECURRING = {
+    period: '2026-08',
+    months: ['2026-07', '2026-08'],
+    committed: 80,
+    dailySpent: 92,
+    dismissed: [],
+    items: [
+      {
+        groupKey: 'acougue',
+        name: 'Açougue',
+        categoryId: 2,
+        latestTransactionId: 10,
+        typicalAmount: 80,
+        months: ['2026-07', '2026-08'],
+        confident: true,
+        paidAmount: 80,
+        paidOn: '2026-08-04',
+        occurrences: [
+          { transactionId: 3, date: '2026-07-04', amount: 80, name: 'Açougue' },
+          { transactionId: 10, date: '2026-08-04', amount: 80, name: 'Açougue' },
+        ],
+      },
+    ],
+  };
+
+  function answer(): void {
+    for (const req of http.match(() => true)) {
+      const url = req.request.url;
+      if (url === '/api/overview') req.flush(overview);
+      else if (url === '/api/accounts') req.flush([FEIRA]);
+      else if (url === '/api/connections') req.flush([]);
+      else if (url === '/api/month/2026-08') req.flush(month);
+      else if (url === '/api/recurring') {
+        recurringAsked++;
+        expect(req.request.params.get('period')).toBe('2026-08');
+        req.flush(RECURRING);
+      }
+    }
+  }
+
+  async function render(): Promise<void> {
+    for (let i = 0; i < 3; i++) {
+      fixture.detectChanges();
+      answer();
+      await fixture.whenStable();
+    }
+    fixture.detectChanges();
+  }
+
+  async function open(over: Partial<Month> = {}, ov: Partial<Overview> = {}, phone = false): Promise<void> {
+    month = { ...MONTH, ...over };
+    overview = { ...OVERVIEW, ...ov };
+    recurringAsked = 0;
+    viewport = fakeViewport(phone);
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), viewport.provider],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(MonthPage);
+    fixture.componentRef.setInput('period', '2026-08');
+    el = fixture.nativeElement;
+    // a casca é quem carrega a visão geral (as pendências do mês vêm dela)
+    TestBed.inject(OverviewStore).refresh();
+    await render();
+  }
+
+  function href(text: string): string | null {
+    const link = [...el.querySelectorAll('a')].find((a) => a.textContent!.includes(text));
+    return link ? link.getAttribute('href') : null;
+  }
+
+  it('o aviso de pendentes no banco leva a Transações só com eles', async () => {
+    await open({ provisionalCount: 2 });
+    expect(el.querySelector('.provisional-note')!.textContent).toContain('2 lançamentos ainda estão pendentes');
+    expect(href('Ver os pendentes')).toBe('/transacoes/2026-08?provisorios=1');
+  });
+
+  it('o mês incompleto leva à conexão com o banco', async () => {
+    await open({ coverage: 'PARTIAL' });
+    expect(href('Ver a conexão')).toBe('/sistema#conexao');
+  });
+
+  it('as pendências levam à Revisar do mês', async () => {
+    await open({}, { toReview: [{ period: '2026-08', count: 3, outflow: 50 }] });
+    expect(href('Revisar agora')).toBe('/revisar/2026-08');
+  });
+
+  it('sem avisos, nenhum atalho deles', async () => {
+    await open();
+    expect(href('Ver os pendentes')).toBeNull();
+    expect(href('Ver a conexão')).toBeNull();
+    expect(href('Revisar agora')).toBeNull();
+  });
+
+  it('a categoria aberta leva a Transações filtradas, e só ela pede os recorrentes, uma vez por mês', async () => {
+    await open();
+    expect(recurringAsked).toBe(0);
+    expect(href('Ver em Transações')).toBeNull();
+
+    el.querySelector<HTMLButtonElement>('.bar-btn')!.click();
+    await render();
+    expect(href('Ver em Transações')).toBe('/transacoes/2026-08?categoria=2');
+    expect(recurringAsked).toBe(1);
+
+    // fechar e abrir de novo não pede outra vez
+    el.querySelector<HTMLButtonElement>('.bar-btn')!.click();
+    await render();
+    el.querySelector<HTMLButtonElement>('.bar-btn')!.click();
+    await render();
+    expect(recurringAsked).toBe(1);
+  });
+
+  it('a etiqueta "recorrente" só nas linhas que estão nas ocorrências, e com ela o atalho Recorrentes', async () => {
+    await open();
+    el.querySelector<HTMLButtonElement>('.bar-btn')!.click();
+    await render();
+
+    const rows = el.querySelectorAll('.tx');
+    expect(rows[0].querySelector('.tx-recurring')?.textContent).toBe('recorrente');
+    expect(rows[1].querySelector('.tx-recurring')).toBeNull();
+    expect(href('Recorrentes')).toBe('/recorrentes/2026-08?categoria=2');
+  });
+
+  it('sem linha recorrente na categoria, nada de etiqueta nem do atalho Recorrentes', async () => {
+    await open({
+      spending: [
+        {
+          ...MONTH.spending[0],
+          parts: [{ ...MONTH.spending[0].parts[0], lines: [line({ transactionId: 11, name: 'Feirinha', amount: 92 })] }],
+        },
+      ],
+    });
+    el.querySelector<HTMLButtonElement>('.bar-btn')!.click();
+    await render();
+    expect(el.querySelector('.tx-recurring')).toBeNull();
+    expect(href('Recorrentes')).toBeNull();
+    expect(href('Ver em Transações')).toBe('/transacoes/2026-08?categoria=2');
+  });
+
+  it('no celular, o dia a dia e o que sobrou em cima, e depois o livro-caixa do mês', async () => {
+    await open({ income: 200, left: 108 }, {}, true);
+    expect(el.querySelector('.totals')).toBeNull();
+    const hero = el.querySelector('.phone-hero')!.textContent!.replace(/\s+/g, ' ');
+    expect(hero).toContain('Gasto do dia a dia');
+    expect(hero).toContain('Sobrou no dia a dia');
+    const ledger = [...el.querySelectorAll('.phone-ledger .ledger-row span:first-child')].map((e) => e.textContent!.trim());
+    expect(ledger).toEqual(['Fora da rotina', 'Total do mês', 'Entradas', 'Sobrou com o fora da rotina']);
+    // o hero vem antes das categorias
+    const order = [...el.querySelectorAll('.phone-hero, .phone-ledger, .categories')].map((e) => e.className.split(' ').at(-1));
+    expect(order).toEqual(['phone-hero', 'phone-ledger', 'categories']);
+  });
+
+  it('no computador, a ordem e o layout de sempre', async () => {
+    await open();
+    expect(el.querySelector('.totals')).not.toBeNull();
+    expect(el.querySelector('.phone-hero')).toBeNull();
   });
 });
