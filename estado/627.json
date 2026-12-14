@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 627,
-  "estado": "parada",
+  "estado": "disparada",
   "etapa": 7,
-  "desde": "2026-12-14T23:17:01.605Z",
+  "desde": "2026-12-14T23:25:42.982Z",
   "tentativas": 0,
   "entrega": "entrega/627-celular",
   "pr": null,
@@ -32,7 +32,7 @@
     "porque": "O contrato manda tirar a contagem do total de GET /api/accounts?klass=EXPENSE&limit=1, mas essa rota devolve só uma lista, sem total: é o \"Parar se\" 1 (informação viva que não sai da rota indicada sem mudar o back). A opção A já está na branch e dá o número exato das categorias de despesa ativas, sem mudar o back e sem trazer o plano inteiro (só as de topo, com a contagem das filhas). B conta também as arquivadas (e as de receita não, mas o número passa do que a tela Categorias mostra ativo). C muda o back numa etapa que não mexe nele.",
     "texto": "O cartão Categorias do Explorar pode contar as categorias pelo GET /api/accounts/options/tops?klass=EXPENSE (as de topo mais a soma das filhas ativas), já que a rota do contrato não dá o total?"
   },
-  "resposta": null,
+  "resposta": "A: contar pelo /api/accounts/options/tops?klass=EXPENSE (categorias de topo + filhas ativas), como já está na branch. Decisão do usuário.",
   "anterior": null,
   "artefatos": [],
   "provaDoDebrief": null,
@@ -210,6 +210,13 @@
       "de": "executando",
       "para": "parada",
       "evento": "parei",
+      "nota": "etapa 7"
+    },
+    {
+      "em": "2026-12-14T23:25:42.982Z",
+      "de": "parada",
+      "para": "disparada",
+      "evento": "seguir",
       "nota": "etapa 7"
     }
   ]
