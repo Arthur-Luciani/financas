@@ -131,6 +131,53 @@ Não mexe: bind, filtro de `Host` e `tailscale serve` (ADR-0025), o `update-stor
 
 ### Handoff
 
+**Feito.**
+- Back (`boot`): o `SpaNoCacheFilter` põe `no-cache` também em `ngsw-worker.js`, `ngsw.json`, `safety-worker.js` e
+  `manifest.webmanifest`, e `no-store` em `/api/**` (inclusive nos erros); o `HostFilter` também põe `no-store` na
+  recusa do `Host`. O tipo do manifest (`application/manifest+json`) vem de `server.mime-mappings` no `cofre.yml`.
+  Fluxos novos no `SpaFlowTest` (com arquivos de teste em `src/test/resources/static`) e no `HostFilterFlowTest`.
+- Front: `@angular/service-worker` 22.3.2, `provideServiceWorker` só fora do `isDevMode()`, `ngsw-config.json` com
+  "casca" (prefetch) e "arquivos" (lazy: ícones e fontes), **sem `dataGroups`**, `navigationUrls` sem `/api`.
+  `public/manifest.webmanifest`, os cinco PNGs gerados por `front/scripts/gen-icons.mjs` (o `sharp-cli` pelo `npx`) a
+  partir do `favicon.svg` e do `front/icons/icon-maskable.svg` novo. `index.html` com manifest, `theme-color`,
+  `apple-touch-icon`, `viewport-fit=cover` e sem Google Fonts; as fontes em `public/fonts` (woff2, só o subconjunto
+  latino, com as licenças OFL) e `@font-face` em `styles/fonts.css`.
+- `shared/` criado: `sw-update.ts` (`ShellUpdateStore` e o aviso `ShellUpdateNotice`, no topo da casca e
+  persistente), `standalone.ts` (`watchStandalone`, com o CSS em `styles/standalone.css`); `api/errors.ts` ganhou
+  `cofreUnreachable` (status 0, e 502/503/504 sem o corpo da API). Usado: `OverviewStore` (o `unreachable` da
+  primeira carga), `EmptyState` (a tela "Não consegui falar com o Cofre", com "Tentar de novo"), `UpdateStore` (o
+  recarregar depois da atualização pelo instalador agora passa pelo `ShellUpdateStore.reloadLatest`, senão o service
+  worker devolveria a casca velha).
+- `tools/app-instalavel.test.mjs`: sem `dataGroups`, `/api` fora da navegação, manifest instalável, ícones existem,
+  `index.html` sem fonte de fora.
+- `docs/operacao.md`, "No celular" → "App no celular".
+- Instalabilidade conferida no Chromium headless sobre a demonstração do jar: `Page.getInstallabilityErrors` vazio,
+  `Page.getAppManifest` sem erros, service worker registrado e ativando, `/api/health` com `no-store`, nenhuma
+  requisição para fora de `localhost`.
+
+**Decisões.**
+- As jornadas (`tools/e2e/suporte.mjs`) e os prints (`tools/comprovar-pr.mjs`) abrem o navegador com
+  `serviceWorkers: 'block'`: o contrato diz que o service worker não vale nas jornadas, e o build delas é de produção.
+  Os prints mostram a casca do jar da branch, nunca uma guardada.
+- O aviso da casca fica no topo (o `app-toast` fica embaixo), para os dois não se cobrirem.
+- `unrecoverable` mostra "A cópia do Cofre guardada no aparelho falhou. Recarregando…" e recarrega em 3 s.
+
+**Pegadinhas.**
+- O orçamento do bundle inicial (550 kB) já estourava na `main` (629 kB); o service worker soma ~9,5 kB (638 kB). É
+  aviso, não erro.
+- `SwUpdate` não existe sem o `provideServiceWorker` (testes): o `ShellUpdateStore` o injeta como opcional.
+
+**Pendências.**
+- `/code-review`: o padding das margens seguras no `body` não cobre os elementos fixos (toast, painéis) e soma ao
+  `100vh` da barra lateral → descartada aqui (a barra lateral some no celular e a casca do celular, com as abas e a
+  folha, é das etapas 3 e 4, que cuidam das margens dos fixos).
+- `/code-review`: `user-select: none` impede copiar texto no app instalado → descartada (é o que o contrato pede; os
+  campos continuam selecionáveis).
+- `/code-review`: a tela "sem conexão" não tenta de novo sozinha ao voltar para o app → descartada (o contrato pede o
+  "Tentar de novo"; se o uso pedir, vira issue).
+- A limpeza da pasta da demo no fim de `tools/e2e/rodar.mjs` às vezes falha com `ENOTEMPTY` no Linux (as jornadas
+  passam, a saída é 0) → descartada (só a pasta temporária em `/tmp` fica para trás; nada desta etapa mexe na limpeza).
+
 ## 2. Back: palpites para qualquer transação, pendentes do banco na busca e regras da semana
 
 **Revisar:** não — três acréscimos pequenos na API, cobertos por fluxos HTTP, sem heurística nova.

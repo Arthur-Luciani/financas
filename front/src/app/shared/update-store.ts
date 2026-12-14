@@ -4,6 +4,7 @@ import { apiMessage } from '../api/errors';
 import { SystemApi } from '../api/system-api';
 import { UpdateStatus } from '../api/types';
 import { PanelOwner, SidePanels } from './side-panels';
+import { ShellUpdateStore } from './sw-update';
 import { UndoService } from './undo';
 
 /** a versão para a qual a tela pediu a atualização (o aviso depois de recarregar) */
@@ -26,6 +27,7 @@ export class UpdateStore implements PanelOwner {
   private readonly notices = inject(UndoService);
   /** o painel lateral comum: um por vez, o foco de volta, fecha ao mudar de tela (#476) */
   private readonly panels = inject(SidePanels);
+  private readonly shell = inject(ShellUpdateStore);
 
   readonly status = signal<UpdateStatus | null>(null);
   readonly panelOpen = signal(false);
@@ -120,9 +122,9 @@ export class UpdateStore implements PanelOwner {
     });
   }
 
-  /** Recarrega a tela (separado para os testes). */
+  /** Recarrega a tela já na casca nova do service worker, se houver (separado para os testes). */
   reload(): void {
-    location.reload();
+    void this.shell.reloadLatest();
   }
 
   private apply(status: UpdateStatus): void {

@@ -74,6 +74,8 @@ export class OverviewStore {
       },
       error: (e: unknown) => {
         if (!cofreUnreachable(e)) {
+          // o Cofre respondeu (com erro): a tela "sem conexão" não vale mais
+          this.unreachable.set(false);
           throw e;
         }
         if (!this.loaded()) {

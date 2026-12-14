@@ -12,10 +12,11 @@ describe('apiMessage', () => {
     expect(apiMessage(failure(0))).toBe('O Cofre não respondeu. Ele está rodando?');
   });
 
-  it('502 e 504 do tailscale serve com o jar parado: o Cofre não respondeu', () => {
+  it('502, 503 e 504 do tailscale serve com o jar parado: o Cofre não respondeu', () => {
     for (const status of [502, 503, 504]) {
-      expect(cofreUnreachable(failure(status, 'Bad Gateway'))).toBe(true);
-      expect(apiMessage(failure(status))).toBe('O Cofre não respondeu. Ele está rodando?');
+      const error = failure(status, 'Bad Gateway');
+      expect(cofreUnreachable(error)).toBe(true);
+      expect(apiMessage(error)).toBe('O Cofre não respondeu. Ele está rodando?');
     }
   });
 

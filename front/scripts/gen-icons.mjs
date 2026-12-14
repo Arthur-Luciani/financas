@@ -22,10 +22,17 @@ const icons = [
 ];
 
 for (const { from, to, size } of icons) {
+  // no Windows o npx é um .cmd e pede o shell, que não põe aspas: os caminhos vão entre aspas
+  const windows = process.platform === 'win32';
+  const caminho = (p) => (windows ? `"${p}"` : p);
   const out = join(front, 'public', to);
-  execFileSync('npx', ['--yes', SHARP_CLI, '--density', '600', '-i', from, '-o', out, 'resize', String(size), String(size)], {
-    stdio: 'inherit',
-    shell: process.platform === 'win32',
-  });
+  execFileSync(
+    'npx',
+    ['--yes', SHARP_CLI, '--density', '600', '-i', caminho(from), '-o', caminho(out), 'resize', String(size), String(size)],
+    {
+      stdio: 'inherit',
+      shell: windows,
+    },
+  );
   console.log(`${to} (${size}×${size})`);
 }

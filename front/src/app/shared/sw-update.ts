@@ -75,6 +75,20 @@ export class ShellUpdateStore {
     await this.sw?.activateUpdate().catch(() => false);
     this.reload();
   }
+
+  /**
+   * Recarrega já na casca da versão que o PC serve agora: depois da atualização pelo instalador, o
+   * service worker ainda guarda a casca antiga e a devolveria no recarregar. Pergunta pela nova, ativa
+   * e só então recarrega. Sem service worker, só recarrega.
+   */
+  async reloadLatest(): Promise<void> {
+    const sw = this.sw;
+    if (sw?.isEnabled) {
+      await sw.checkForUpdate().catch(() => false);
+      await sw.activateUpdate().catch(() => false);
+    }
+    this.reload();
+  }
 }
 
 /**

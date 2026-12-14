@@ -50,6 +50,8 @@ class HostFilter extends OncePerRequestFilter {
 			return;
 		}
 		response.setStatus(HttpStatus.FORBIDDEN.value());
+		// a recusa também não fica em cache nenhum (como a API, no SpaNoCacheFilter)
+		response.setHeader("Cache-Control", "no-store");
 		response.setContentType(MediaType.APPLICATION_JSON_VALUE);
 		response.setContentLength(refusal.length);
 		response.getOutputStream().write(refusal);
