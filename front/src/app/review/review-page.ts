@@ -36,8 +36,14 @@ interface Feedback {
   detail: string;
 }
 
-/** De onde a folha "Outra categoria" foi aberta no celular: a pendente (escolher grava) ou a revisada (troca a categoria). */
-type Picking = 'pending' | 'reviewed';
+/**
+ * De onde a folha "Outra categoria" foi aberta no celular: a pendente (escolher grava) ou a revisada (troca a
+ * categoria), e a transação aberta naquela hora.
+ */
+interface Picking {
+  kind: 'pending' | 'reviewed';
+  transactionId: number;
+}
 
 /** Uma decisão feita nesta revisão, para o "Desfazer" (Z). */
 interface Done {
@@ -89,8 +95,10 @@ export class ReviewPage {
   protected readonly accounts = inject(AccountStore);
   /** No celular, o cartão no toque (#627). */
   protected readonly phone = inject(Viewport).phone;
-  /** A folha "Outra categoria" aberta no celular, e para quem; `null` = fechada. */
-  protected readonly picking = signal<Picking | null>(null);
+  /** A folha "Outra categoria" aberta no celular, e para quem; `null` = fechada. Só vale no celular. */
+  private readonly pickingFor = signal<Picking | null>(null);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly picking = computed(() => (this.phone() ? this.pickingFor() : null));
 
   /** Parâmetro de rota `:period`; sem ele, o primeiro mês com pendentes. */
   readonly period = input<string>();
@@ -249,6 +257,12 @@ export class ReviewPage {
   protected readonly joinQuestion = joinQuestion;
 
   constructor() {
+    // a janela que passa de 760 px fecha a folha: no computador, a busca é a do cartão
+    effect(() => {
+      if (!this.phone()) {
+        untracked(() => this.pickingFor.set(null));
+      }
+    });
     // abrir outra pendente (escolher, pular, decidir) volta a lista para a página dela
     const openId = computed(() => this.current()?.transaction.id ?? null);
     effect(() => {
@@ -385,9 +399,12 @@ export class ReviewPage {
     if (this.busy() || id === this.selectedId()) {
       return;
     }
-    this.picking.set(null);
     this.resetOptions();
     this.selectedId.set(id);
+    // no celular, a lista fica embaixo do cartão: o cartão novo volta à vista
+    if (this.phone()) {
+      this.host.nativeElement.querySelector('.main')?.scrollIntoView?.({ block: 'start' });
+    }
   }
 
   /** Pular, ou sair de uma revisada: a próxima pendente depois da aberta, sem decidir. */
@@ -426,12 +443,23 @@ export class ReviewPage {
   /** A escolha na folha "Outra categoria" do celular: na pendente grava, na revisada troca a categoria (Salvar grava). */
   protected pickOther(accountId: number): void {
     const from = this.picking();
-    this.picking.set(null);
-    if (from === 'reviewed') {
+    this.pickingFor.set(null);
+    // a fila pode ter voltado do back com a folha aberta: só vale para a transação de quando ela abriu
+    if (from?.kind === 'reviewed' && from.transactionId === this.shownReviewed()?.transaction.id) {
       this.editAccount.set(accountId);
-    } else if (from === 'pending') {
+    } else if (from?.kind === 'pending' && from.transactionId === this.current()?.transaction.id) {
       this.choose(accountId);
     }
+  }
+
+  /** Abre a folha "Outra categoria" para a transação aberta. */
+  protected pickFor(kind: Picking['kind'], transactionId: number): void {
+    this.pickingFor.set({ kind, transactionId });
+  }
+
+  /** Fecha a folha "Outra categoria" sem escolher. */
+  protected closePicking(): void {
+    this.pickingFor.set(null);
   }
 
   protected focusTitle(): void {
@@ -625,7 +653,7 @@ export class ReviewPage {
   }
 
   private resetOptions(): void {
-    this.picking.set(null);
+    this.pickingFor.set(null);
     this.target.set(null);
     this.guessTarget.set(null);
     this.extraordinary.set(false);

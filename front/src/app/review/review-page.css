@@ -622,10 +622,9 @@
   min-width: 0;
 }
 
+/* o marcador do details (▸/▾) fica: é ele que diz que a lista abre */
 .month-details summary {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
+  padding: 13px 0;
   cursor: pointer;
 }
 

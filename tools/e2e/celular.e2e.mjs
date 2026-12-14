@@ -256,24 +256,29 @@ jornada('a Revisar zera um mês só no toque, com o progresso e "Tudo revisado."
     assert.equal(await page.locator('kbd:visible').count(), 0, 'nenhuma tecla à vista');
     await conferirAlvos(page);
 
-    for (let feitas = 1; feitas <= mes.pending.length; feitas++) {
-      await page.locator('.current').waitFor();
+    // até o mês acabar: uma classificação pode tirar mais de uma da fila (`leftTheQueue`)
+    for (let vez = 0; vez < mes.pending.length; vez++) {
+      if ((await page.locator('.current').count()) === 0) break;
       const resposta = classificou(page);
       if ((await page.locator('.current .guess').count()) > 0) {
         await page.locator('.current .guess').tap();
       } else {
         await page.locator('.current .other').tap();
         const folhaDaCategoria = page.locator('app-dialog', { has: page.locator('app-category-picker.sheet') });
-        // os grupos vêm fechados: abre o primeiro e toca na primeira subcategoria
+        // os grupos vêm fechados: toca no primeiro (que abre o grupo, ou escolhe a categoria sem subcategoria) e, se
+        // ele abriu, na primeira subcategoria
         await folhaDaCategoria.locator('.sheet-body .row').first().tap();
-        await folhaDaCategoria.locator('.sheet-body .row.sub').first().tap();
+        if (await folhaDaCategoria.locator('.sheet-body .row.sub').first().waitFor({ timeout: 2_000 }).then(() => true, () => false)) {
+          await folhaDaCategoria.locator('.sheet-body .row.sub').first().tap();
+        }
       }
       const r = await resposta;
       assert.ok(r.ok());
       alteracoes.push((await r.json()).changeSetId);
+      const revisadas = (await api(`/review?month=${periodo}`)).reviewed.length;
       await page.waitForFunction(
         (esperado) => document.querySelector('.phone-progress .progress-text')?.textContent?.replace(/\s+/g, ' ').trim() === esperado,
-        `${mes.reviewed.length + feitas} de ${total} revisados`,
+        `${revisadas} de ${total} revisados`,
       );
       await page.locator('.feedback').getByRole('button', { name: 'Desfazer' }).waitFor();
     }
@@ -310,7 +315,10 @@ jornada('na Revisar, Pular leva à próxima, o palpite classifica e o Desfazer v
     await page.waitForFunction((antes) => document.querySelector('details.month-details .row[aria-current="true"] .row-desc')?.textContent?.trim() !== antes, primeira);
 
     // a pendente com palpite, pela lista do mês (recolhida embaixo do cartão)
-    const alvo = fila.find((i) => i.guesses.length > 0);
+    // a primeira página da lista, com nome único (a linha se acha pelo nome)
+    const nomes = fila.map((i) => i.name);
+    const alvo = fila.find((i, n) => n < 50 && i.guesses.length > 0 && nomes.indexOf(i.name) === nomes.lastIndexOf(i.name));
+    assert.ok(alvo, 'uma pendente com palpite na primeira página');
     await page.locator('details.month-details summary').tap();
     await page.locator('details.month-details .month-block').first().locator('.row', { hasText: alvo.name }).first().tap();
     await page.locator('.current .guess').waitFor();

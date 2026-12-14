@@ -835,7 +835,7 @@ Não mexe: o back (os palpites já vêm no `GET /api/review`), a Revisar no comp
   próxima, o palpite classifica e o Desfazer do aviso volta o cartão, com os alvos de 44 px e o axe no cartão; o axe
   na folha da categoria e o voltar que a fecha sem sair da Revisar. Cada jornada desfaz o que gravou.
 
-**Verificado.** `cd front; npm test` (734), `npm run lint`, `npm run format:check`, `node --test tools/*.test.mjs`
+**Verificado.** `cd front; npm test` (735), `npm run lint`, `npm run format:check`, `node --test tools/*.test.mjs`
 (485), `node tools/e2e/rodar.mjs` (73 jornadas) e `node tools/verificar.mjs`, verdes. As invariantes do back não se
 aplicam (a etapa é só do front).
 
@@ -857,6 +857,12 @@ aplicam (a etapa é só do front).
 **Pendências.**
 - O resumo do `details` repete o "A revisar · N" do título do bloco logo abaixo → descartada (o título nomeia o bloco
   e é o mesmo do computador; tirá-lo pediria outro template para a lista).
+- `/code-review`: tocar numa linha da lista recolhida trocava o cartão fora da vista → resolvida aqui (o cartão volta
+  à vista); a folha ficava aberta e as teclas mudas quando a janela passava de 760 px → resolvida aqui (a folha só vale
+  no celular e fecha); a escolha na folha valia para a transação da vez, mesmo que a fila tivesse mudado com ela
+  aberta → resolvida aqui (só vale para a de quando a folha abriu); o resumo do `details` perdia o marcador ▸ →
+  resolvida aqui; a jornada achava a pendente com palpite só pelo nome e supunha um grupo com subcategorias e uma
+  pendente por toque → resolvida aqui.
 
 ## 7. Explorar: busca e cartões vivos
 

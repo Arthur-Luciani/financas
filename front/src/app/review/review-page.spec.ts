@@ -1013,6 +1013,19 @@ describe('revisão (tela)', () => {
       expect([...el.querySelectorAll('.edit-to-box > *')].map(text)).toEqual(['Lazer › Futebol', 'era Mercado']);
     });
 
+    it('a janela que passa de 760 px com a folha aberta a fecha, e as teclas voltam a valer', async () => {
+      await onPhone();
+      button('Outra categoria…').click();
+      await render();
+      expect(el.querySelector('app-dialog')).not.toBeNull();
+
+      viewport.phone.set(false);
+      await render();
+      expect(el.querySelector('app-dialog')).toBeNull();
+      key('Enter');
+      expect(classified().request.body.accountId).toBe(FUTEBOL.id);
+    });
+
     it('no computador, nada muda: a busca no cartão e as teclas', () => {
       expect(el.querySelector('.current app-category-picker')).not.toBeNull();
       expect(el.querySelector('details.month-details')).toBeNull();

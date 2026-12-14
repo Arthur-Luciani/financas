@@ -103,7 +103,7 @@
           na lista.' }}
         </p>
         } @if (phone()) {
-        <button class="other" type="button" [disabled]="busy()" (click)="picking.set('pending')">Outra categoria…</button>
+        <button class="other" type="button" [disabled]="busy()" (click)="pickFor('pending', item.transaction.id)">Outra categoria…</button>
         } @else {
         <app-category-picker
           class="picker"
@@ -164,7 +164,9 @@
           ><span class="edit-note">{{ editToNote() }}</span>
         </div>
         @if (phone()) {
-        <button class="other" type="button" [disabled]="busy()" (click)="picking.set('reviewed')">Trocar a categoria…</button>
+        <button class="other" type="button" [disabled]="busy()" (click)="pickFor('reviewed', rv.transaction.id)">
+          Trocar a categoria…
+        </button>
         } @else {
         <app-category-picker
           class="picker"
@@ -286,10 +288,10 @@
 </div>
 
 @if (picking(); as from) {
-<app-dialog [heading]="from === 'reviewed' ? 'Trocar a categoria' : 'Outra categoria'" phone (closed)="picking.set(null)">
+<app-dialog [heading]="from.kind === 'reviewed' ? 'Trocar a categoria' : 'Outra categoria'" phone (closed)="closePicking()">
   <app-category-picker
     sheet
-    [value]="from === 'reviewed' ? editTo() : null"
+    [value]="from.kind === 'reviewed' ? editTo() : null"
     [direction]="direction()"
     [exclude]="own()"
     [disabled]="busy()"
