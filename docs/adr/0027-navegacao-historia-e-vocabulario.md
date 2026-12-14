@@ -31,7 +31,7 @@ uma história que os ligue**. O trabalho do Cofre (o que chegou do banco, o que 
 que aprendeu) era invisível; a pessoa via só o resultado (o Mês) e o pedido de ajuda (Revisar).
 
 O protótipo foi refeito no Claude, já que o Claude Design avulso fecha em 2026-12-14. O projeto antigo
-("Financas", `Cofre v3`) tinha só 4 das 14 telas e várias versões do mesmo app. Agora são dois artifacts
+("Financas", `Cofre v3`) tinha só 4 das 14 telas e várias versões do mesmo app. Agora são artifacts
 privados do dono:
 
 - **Cofre — Fundamentos** (design system): tokens e componentes copiados do código
@@ -39,6 +39,9 @@ privados do dono:
   <https://claude.ai/artifact/EEiGTdQvBY7BVtUiPzq3x6>
 - **Cofre — App** (design): as telas na navegação nova, em computador e celular, com dados fictícios.
   <https://claude.ai/artifact/A1odyeBjAopdfj54MLrqWz>
+- **Cofre — Celular** (design, #625): propostas para o celular (casca, correção, Mês, Revisar, Mais e
+  estados), com dados fictícios; a escolha entre elas fica na #625.
+  <https://claude.ai/artifact/YLnfxWmHkRvPVWjeBTR4FX>
 
 ## Decisões
 
