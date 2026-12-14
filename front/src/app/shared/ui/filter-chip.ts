@@ -3,7 +3,7 @@ import { Component, input, output } from '@angular/core';
 /**
  * O filtro que veio de um link, com o × que o tira: "Favorecido: Padaria ×", "Pendentes no banco ×". O texto é o
  * conteúdo; `hint` é a nota ao lado ("todas as datas"); o × emite `cleared` e tem o `clearLabel` para o leitor de tela.
- * O × tem 44 px de alvo no toque, sem crescer o chip.
+ * O × tem 44 px de alvo no toque, sem crescer o chip e sem cobrir o texto.
  */
 @Component({
   selector: 'app-filter-chip',
@@ -47,14 +47,15 @@ import { Component, input, output } from '@angular/core';
       padding: 2px 6px;
       cursor: pointer;
     }
-    /* o alvo de 44 px no toque, por cima do chip */
+    /* o alvo de 44 px no toque: começa no × e cresce para fora do chip, nunca por cima do texto */
     .chip-clear::after {
       content: '';
       position: absolute;
-      inset: 50% auto auto 50%;
+      top: 50%;
+      left: 0;
       width: 44px;
       height: 44px;
-      transform: translate(-50%, -50%);
+      transform: translateY(-50%);
     }
   `,
 })

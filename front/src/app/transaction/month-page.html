@@ -207,7 +207,7 @@
             <a class="link-btn" [routerLink]="['/transacoes', month()]" [queryParams]="{ categoria: b.group.accountId }"
               >Ver em Transações →</a
             >
-            @if (hasRecurring(b.ids)) {
+            @if (hasRecurring(b.group.accountId, b.ids)) {
             <a class="link-btn" [routerLink]="['/recorrentes', month()]" [queryParams]="{ categoria: b.group.accountId }">Recorrentes →</a>
             }
           </div>
@@ -243,7 +243,7 @@
       <app-tag tone="pending" title="Ainda pendente no banco: o valor e a data podem mudar">pendente no banco</app-tag>
       } @if (line(l).extraordinary) {
       <app-tag tone="extra">fora da rotina</app-tag>
-      } @if (recurringIds().has(line(l).transactionId)) {
+      } @if (isRecurring(line(l).transactionId)) {
       <app-tag tone="ok" class="tx-recurring">recorrente</app-tag>
       }
     </span>

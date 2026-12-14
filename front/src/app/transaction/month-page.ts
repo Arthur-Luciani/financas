@@ -67,7 +67,7 @@ export class MonthPage {
    * As transações recorrentes do mês (as `occurrences` de `GET /api/recurring?period=`), para a etiqueta "recorrente"
    * na categoria aberta. Só se pede quando uma categoria abre, uma vez por mês.
    */
-  private readonly recurring = signal<{ month: string; ids: ReadonlySet<number> } | null>(null);
+  private readonly recurring = signal<{ month: string; source: unknown; categories: ReadonlyMap<number, number | null> } | null>(null);
 
   protected readonly title = computed(() => {
     const m = this.month();
@@ -218,10 +218,13 @@ export class MonthPage {
   /** O mês cujos recorrentes a tela quer: o aberto, quando alguma categoria está aberta. */
   private readonly recurringFor = computed(() => (this.openGroup() === undefined ? null : this.month()));
 
-  /** Os ids recorrentes do mês aberto (vazio enquanto não chegaram, ou se são de outro mês). */
-  protected readonly recurringIds = computed<ReadonlySet<number>>(() => {
+  /**
+   * As transações recorrentes do mês aberto, cada uma com a categoria do recorrente dela (vazio enquanto não chegaram,
+   * ou se são de outro mês).
+   */
+  private readonly recurringCategories = computed<ReadonlyMap<number, number | null>>(() => {
     const r = this.recurring();
-    return r && r.month === this.month() ? r.ids : new Set();
+    return r && r.month === this.month() ? r.categories : new Map();
   });
 
   protected readonly brl = formatBrl;
@@ -256,11 +259,19 @@ export class MonthPage {
     // não muda o `recurringFor`, e o mês que já veio não se pede de novo)
     effect((onCleanup) => {
       const month = this.recurringFor();
-      if (!month || untracked(this.recurring)?.month === month) {
+      // uma correção, um desfazer ou uma sincronização mudam a visão geral: aí os recorrentes se pedem de novo
+      const source = this.overview.overview();
+      const current = untracked(this.recurring);
+      if (!month || (current?.month === month && current.source === source)) {
         return;
       }
       const sub = this.api.recurring(month).subscribe({
-        next: (r) => this.recurring.set({ month, ids: new Set(r.items.flatMap((i) => i.occurrences.map((o) => o.transactionId))) }),
+        next: (r) =>
+          this.recurring.set({
+            month,
+            source,
+            categories: new Map(r.items.flatMap((i) => i.occurrences.map((o) => [o.transactionId, i.categoryId] as const))),
+          }),
         // sem a etiqueta, o Mês continua inteiro
         error: () => undefined,
       });
@@ -268,10 +279,21 @@ export class MonthPage {
     });
   }
 
-  /** Alguma linha da categoria é recorrente: mostra o atalho "Recorrentes". */
-  protected hasRecurring(ids: number[]): boolean {
-    const recurring = this.recurringIds();
-    return ids.some((id) => recurring.has(id));
+  /** A linha é a ocorrência de um recorrente: a etiqueta "recorrente". */
+  protected isRecurring(transactionId: number): boolean {
+    return this.recurringCategories().has(transactionId);
+  }
+
+  /**
+   * O atalho "Recorrentes" da categoria: alguma linha dela é de um recorrente que a tela Recorrentes mostra com o
+   * `?categoria=` desta categoria (a do recorrente é ela ou uma filha dela, a mesma regra do filtro de lá).
+   */
+  protected hasRecurring(groupId: number, ids: number[]): boolean {
+    const categories = this.recurringCategories();
+    return ids.some((id) => {
+      const category = categories.get(id);
+      return category !== undefined && category !== null && (category === groupId || this.accounts.get(category)?.parentId === groupId);
+    });
   }
 
   protected groupName(g: MonthGroup): string {

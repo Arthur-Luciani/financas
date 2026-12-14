@@ -222,6 +222,7 @@ describe('tela Mês, os atalhos', () => {
   let overview: Overview;
   let recurringAsked: number;
   let viewport: ReturnType<typeof fakeViewport>;
+  let recurring: object;
 
   const RECURRING = {
     period: '2026-08',
@@ -251,14 +252,14 @@ describe('tela Mês, os atalhos', () => {
   function answer(): void {
     for (const req of http.match(() => true)) {
       const url = req.request.url;
-      if (url === '/api/overview') req.flush(overview);
+      if (url === '/api/overview') req.flush({ ...overview });
       else if (url === '/api/accounts') req.flush([FEIRA]);
       else if (url === '/api/connections') req.flush([]);
       else if (url === '/api/month/2026-08') req.flush(month);
       else if (url === '/api/recurring') {
         recurringAsked++;
         expect(req.request.params.get('period')).toBe('2026-08');
-        req.flush(RECURRING);
+        req.flush(recurring);
       }
     }
   }
@@ -276,6 +277,7 @@ describe('tela Mês, os atalhos', () => {
     month = { ...MONTH, ...over };
     overview = { ...OVERVIEW, ...ov };
     recurringAsked = 0;
+    recurring = RECURRING;
     viewport = fakeViewport(phone);
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), viewport.provider],
@@ -344,6 +346,26 @@ describe('tela Mês, os atalhos', () => {
     expect(rows[0].querySelector('.tx-recurring')?.textContent).toBe('recorrente');
     expect(rows[1].querySelector('.tx-recurring')).toBeNull();
     expect(href('Recorrentes')).toBe('/recorrentes/2026-08?categoria=2');
+  });
+
+  it('o recorrente de outra categoria dá a etiqueta, mas não o atalho (lá ele não apareceria)', async () => {
+    await open();
+    recurring = { ...RECURRING, items: [{ ...RECURRING.items[0], categoryId: 99 }] };
+    el.querySelector<HTMLButtonElement>('.bar-btn')!.click();
+    await render();
+    expect(el.querySelectorAll('.tx-recurring').length).toBe(1);
+    expect(href('Recorrentes')).toBeNull();
+  });
+
+  it('uma mudança na visão geral (correção, desfazer, sincronização) pede os recorrentes de novo', async () => {
+    await open();
+    el.querySelector<HTMLButtonElement>('.bar-btn')!.click();
+    await render();
+    expect(recurringAsked).toBe(1);
+
+    TestBed.inject(OverviewStore).refresh();
+    await render();
+    expect(recurringAsked).toBe(2);
   });
 
   it('sem linha recorrente na categoria, nada de etiqueta nem do atalho Recorrentes', async () => {

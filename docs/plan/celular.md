@@ -673,6 +673,71 @@ Não mexe: o back, os números do Mês, a Revisar.
 
 ### Handoff
 
+**Feito.**
+- Mês (`transaction/month-page.*`):
+  - no celular (`Viewport.phone`), a ordem do protótipo: em cima, o gasto do dia a dia e, embaixo dele, o que sobrou
+    no dia a dia, com a faixa das categorias (`.phone-hero`); depois o livro-caixa (fora da rotina, total, entradas e
+    o que sobrou com o fora da rotina, `.phone-ledger`), o "Fora do normal" e as categorias. Os dois números lado a
+    lado não cabiam em 390 px. No computador, os dois cartões de sempre (a faixa virou um `ng-template` usado pelos
+    dois).
+  - os avisos ganharam o atalho, nas duas larguras: "Ver os pendentes →" (`/transacoes/<mês>?provisorios=1`), "Ver a
+    conexão →" (`/sistema#conexao`) e o "Revisar agora →" e o "Revisar →" da "Sem categoria" viraram links para
+    `/revisar/<mês>` (eram botões com `router.navigate`).
+  - a categoria aberta tem "Ver em Transações →" (`/transacoes/<mês>?categoria=<id>`) e, quando alguma linha é de um
+    recorrente da mesma categoria (ou de uma filha), "Recorrentes →" (`/recorrentes/<mês>?categoria=<id>`).
+  - a etiqueta "recorrente" (tom `ok`) nas linhas que estão nas `occurrences` de `GET /api/recurring?period=`. A
+    consulta só sai quando uma categoria abre, uma vez por mês e por visão geral (uma correção, um desfazer ou uma
+    sincronização pedem de novo).
+- Transações: `?categoria=<id>` começa o filtro de categoria (`linkedSignal`; as opções marcam a escolhida com
+  `[selected]`, porque chegam depois do parâmetro); `?provisorios=1` pede `provisional=true`, com o chip "Pendentes no
+  banco", cujo × tira só esse parâmetro. `SearchFilter.provisional` em `api/types.ts`.
+- Recorrentes: `?categoria=<id>` filtra pela `categoryId` (ela ou uma filha dela), com o chip "Categoria: …" e
+  "Nenhum recorrente em …" quando nada sobra.
+- `shared/ui/filter-chip.ts` (novo, `FilterChip`): o chip do filtro que veio de um link, com o × de 44 px de alvo. Usado
+  nas Transações (favorecido, conta e pendentes, no lugar do `.payee-chip` de lá) e nos Recorrentes. Seção no
+  catálogo e linha no `front/CLAUDE.md`.
+- Jornadas: `tools/e2e/atalhos-do-mes.mjs` (novo) registra as duas jornadas nas duas larguras (`mes.e2e.mjs` em
+  1440 px, `celular.e2e.mjs` em 390 px com toque): "Ver em Transações" mostra o mesmo número de transações que a
+  categoria do `/api/month` e a busca da API (e a busca traz os mesmos ids da categoria), o aviso de pendentes leva à
+  lista com o `provisionalCount`, o × tira o filtro, e o axe passa no Mês com a categoria aberta e na lista dos
+  pendentes. O `racha.e2e.mjs` e o `listas.e2e.mjs` acompanharam o chip novo e o link do "Revisar agora".
+
+**Verificado.** `cd front; npm test` (722; com a ressalva do #633: `back-closes.spec.ts` e `dialog.spec.ts` caem de 0 a 3
+testes por rodada completa, iguais na entrega sem esta etapa), `npm run lint`, `npm run format:check`,
+`node --test tools/*.test.mjs` (485), `node tools/e2e/rodar.mjs` (70 jornadas) e `node tools/verificar.mjs`, verdes.
+Na demonstração, a busca com `categoryId` e o período bate com a categoria do Mês em todos os meses e categorias (o
+"Parar se" 1 não se aplicou).
+
+**Decisões.**
+- "Fora do normal" continua levando a `/tendencias/<mês>` (o link já existia, com o mês): o contrato diz
+  `/tendencias`, e o mês na URL só põe Tendências no mesmo mês.
+- O atalho "Recorrentes" só aparece quando o destino mostra algo: o recorrente da linha tem de ser da categoria
+  aberta (ou de uma filha), a mesma regra do filtro dos Recorrentes. A etiqueta "recorrente" vale para qualquer
+  ocorrência.
+- O chip "Pendentes no banco" tira só o `provisorios` (`queryParamsHandling: 'merge'`) e fica no mês; o de favorecido
+  e o de conta continuam voltando a `/transacoes`.
+
+**Pegadinhas.**
+- O `HttpTestingController` entrega no `flush` o mesmo objeto: para o `OverviewStore` ver uma visão geral "nova" no
+  spec, o teste manda uma cópia (`{ ...overview }`).
+- A tela de Transações só põe a categoria no `select` quando as opções chegam: o `[value]` do `select` não se reaplica
+  depois, por isso o `[selected]` em cada opção.
+
+**Pendências.**
+- `/code-review`: o "Recorrentes →" levava a uma lista vazia quando o recorrente era de outra categoria → resolvida
+  aqui; a etiqueta ficava velha depois de uma correção ou sincronização → resolvida aqui; o alvo de 44 px do × cobria o
+  fim do texto do chip → resolvida aqui (cresce para fora do chip).
+- `/code-review`: trocar de mês nas Transações ou nos Recorrentes perde o `?categoria=` (o `MonthSwitcher` não leva a
+  consulta) → descartada (o atalho é do mês aberto; o de favorecido já se comporta assim, e manter pediria mudar o
+  `MonthSwitcher` de todas as telas).
+- `/code-review`: com o Mês em "Dia a dia", "Ver em Transações" lista também as fora da rotina da categoria →
+  descartada (o contrato fixa o destino `?categoria=<id>`, e a jornada confere que são as transações da categoria; a
+  lista marca as "fora da rotina").
+- `/code-review`: com `?categoria=`, o resumo dos Recorrentes ("Comprometido todo mês") continua sendo de todos →
+  descartada (o resumo é do mês, e o chip diz que a lista está filtrada).
+- `/code-review`: `?categoria=` de uma categoria que não está nas opções (arquivada, apagada) filtra sem mostrar no
+  `select` → descartada (só um link velho chega a isso; a lista vazia diz "Nada encontrado com esses filtros").
+
 ## 6. Revisar no toque
 
 **Revisar:** não — a Revisar já tem palpite, Pular e Desfazer; a etapa troca o teclado pelo toque no celular.
