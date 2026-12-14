@@ -216,11 +216,16 @@ class ReviewFlowTest extends ClassificationFlowTest {
 			.orElseThrow();
 		assertThat(inTheQueue.get("guesses")).isEqualTo(api().get("/api/transactions/{id}/guesses", pending).ok());
 
-		// a classificada também tem palpite: a folha de correção abre em qualquer uma
-		assertThat(list(api().get("/api/transactions/{id}/guesses", classified.get(1)).ok()))
-			.extracting(g -> g.get("accountId").asLong())
-			.containsExactly(bakery, sweets);
+		// a classificada também tem palpite (a folha de correção abre em qualquer uma), sem contar a si mesma: a categoria
+		// que ela tem hoje não é base para corrigi-la
+		List<JsonNode> ofTheClassified = list(api().get("/api/transactions/{id}/guesses", classified.get(1)).ok());
+		assertThat(ofTheClassified).extracting(g -> g.get("accountId").asLong()).containsExactly(bakery);
+		assertThat(ofTheClassified.getFirst().get("count").asInt()).isEqualTo(2);
+		assertThat(ofTheClassified.getFirst().get("total").asInt()).isEqualTo(2);
 		assertThat(list(api().get("/api/transactions/{id}/guesses", unknown).ok())).isEmpty();
+		long oneOff = pix(checking, "-300.00", "2026-07-04", "Marmoraria Aurora").get("id").asLong();
+		correct(oneOff, Map.of("scope", "ONLY_THIS", "accountId", sweets)).ok();
+		assertThat(list(api().get("/api/transactions/{id}/guesses", oneOff).ok())).isEmpty();
 		assertThat(api().get("/api/transactions/{id}/guesses", 999_999).status()).isEqualTo(404);
 	}
 

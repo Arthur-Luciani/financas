@@ -79,7 +79,7 @@ class RuleController {
 	/**
 	 * Quantas regras cada filtro mostra: todas, desligadas e sem uso.
 	 *
-	 * @param recent as criadas nos últimos 7 dias; a sem data de criação não conta
+	 * @param recent as criadas nos últimos {@value EditRulesUseCase#RECENT_DAYS} dias; a sem data de criação não conta
 	 */
 	record RuleCounts(int all, int off, int idle, int recent) {
 	}

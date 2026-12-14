@@ -1,5 +1,6 @@
 package dev.financas.classification.application.guess;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -46,22 +47,43 @@ public class GuessesUseCase {
 	 * e o classificador delas, das contrapartes dos grupos e das contas deles.
 	 */
 	public CategoryGuesses forTransactions(List<Transaction> txs) {
-		List<CategoryGuesses.Tally> tallies = this.tallies.classified();
-		Set<Long> accountIds = tallies.stream().map(CategoryGuesses.Tally::accountId).collect(Collectors.toSet());
-		Classifier classifier = reclassifier.classifierFor(txs, new Also(Set.of(), accountIds, Set.of()),
-				tallies.stream().map(CategoryGuesses.Tally::counterparty).filter(Objects::nonNull).distinct().toList());
-		return CategoryGuesses.of(classifier, tallies,
-				companyNames.activityClasses(Candidates.cnpjs(classifier.payees().all(), List.of())));
+		return guesses(txs, this.tallies.classified());
 	}
 
 	/**
-	 * Os palpites de uma transação, classificada ou não; vazio sem base.
+	 * Os palpites de uma transação, classificada ou não; vazio sem base. A classificada não conta a si mesma: sai do
+	 * grupo dela, como a pendente, que nunca entra (a categoria de hoje não é base para corrigi-la). Só o número cai;
+	 * a data da mais recente do grupo, que desempata, fica a do banco.
 	 *
 	 * @throws java.util.NoSuchElementException se a transação não existe
 	 */
 	@Transactional(readOnly = true)
 	public List<CategoryGuesses.Guess> forTransaction(long id) {
 		Transaction tx = transactions.findExisting(id);
-		return forTransactions(List.of(tx)).forTransaction(tx);
+		List<CategoryGuesses.Tally> own = CategoryGuesses.tallies(List.of(tx));
+		List<CategoryGuesses.Tally> others = new ArrayList<>();
+		for (CategoryGuesses.Tally tally : this.tallies.classified()) {
+			int left = tally.count()
+					- own.stream().filter(mine -> sameGroup(tally, mine)).mapToInt(CategoryGuesses.Tally::count).sum();
+			if (left > 0) {
+				others.add(left == tally.count() ? tally
+						: new CategoryGuesses.Tally(tally.counterparty(), tally.direction(), tally.accountId(), left,
+								tally.latest()));
+			}
+		}
+		return guesses(List.of(tx), others).forTransaction(tx);
+	}
+
+	private static boolean sameGroup(CategoryGuesses.Tally a, CategoryGuesses.Tally b) {
+		return Objects.equals(a.counterparty(), b.counterparty()) && a.direction() == b.direction()
+				&& a.accountId() == b.accountId();
+	}
+
+	private CategoryGuesses guesses(List<Transaction> txs, List<CategoryGuesses.Tally> tallies) {
+		Set<Long> accountIds = tallies.stream().map(CategoryGuesses.Tally::accountId).collect(Collectors.toSet());
+		Classifier classifier = reclassifier.classifierFor(txs, new Also(Set.of(), accountIds, Set.of()),
+				tallies.stream().map(CategoryGuesses.Tally::counterparty).filter(Objects::nonNull).distinct().toList());
+		return CategoryGuesses.of(classifier, tallies,
+				companyNames.activityClasses(Candidates.cnpjs(classifier.payees().all(), List.of())));
 	}
 }

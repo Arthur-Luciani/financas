@@ -98,7 +98,7 @@ public class EditRulesUseCase {
 	static final int IDLE_MONTHS = 3;
 
 	/** Os dias corridos das regras "desta semana": não zeram na segunda-feira. */
-	static final int RECENT_DAYS = 7;
+	public static final int RECENT_DAYS = 7;
 
 	private static final int BATCH = 200;
 

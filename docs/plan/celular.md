@@ -260,6 +260,49 @@ Não mexe: o `CategoryGuesses` (nem o `MAX`, nem a ordem, nem as bases), migraç
 
 ### Handoff
 
+**Feito.**
+- Palpites: `classification/application/guess/GuessesUseCase` (novo) recebeu o palpite que estava no `ReviewUseCase`
+  (`forTransactions`, o mesmo código, as mesmas leituras) e ganhou `forTransaction(id)`. O `ReviewUseCase` passa a
+  usá-lo. `GET /api/transactions/{id}/guesses` no `CorrectionController` devolve a lista de `Guess` (o record saiu do
+  controller para `classification/web/correction/Guess.java`, usado pela revisão e pela rota nova) e 404 sem a
+  transação.
+- Busca: `Transaction.isProvisional()` no Livro (algum fato `PENDING`) é o critério único; o `MonthSummary`
+  (`provisionalCount`) e o `ReviewUseCase` (`statusPending`) passaram a usá-lo, sem mudar o que devolvem.
+  `TransactionFilter` ganhou `provisional` (só `true` filtra), e o `SearchController`, o parâmetro `provisional`. Sem
+  período, o filtro vai pelo caminho em lotes do Java, como a busca por texto.
+- Regras: `counts.recent` (`EditRulesUseCase.Counts` e `RuleCounts`), as criadas nos últimos `RECENT_DAYS` = 7 dias
+  pelo `Clock`; a sem `created_at` não conta.
+- `docs/api.md` (a rota e os parâmetros), `docs/dominio.md` (a busca), `docs/heuristicas.md` (o palpite também para
+  qualquer transação), `contrato/openapi.json` e `schema.d.ts` regenerados; no front, só o nome do schema do `Guess`
+  em `api/types.ts` e a contagem nova no spec das regras.
+
+**Verificado.** `mvn install -Dskip.installnodenpm -Dskip.npm` (1623 testes), `cd front; npm test` (668),
+`npm run lint`, `npm run format:check` e `node tools/verificar.mjs`, todos verdes. Fluxos novos: palpites de uma
+pendente, de uma classificada e sem base, iguais aos da fila (`ReviewFlowTest`); `provisional` na busca com e sem
+período (`TransactionSearchFlowTest`) e o total igual ao `provisionalCount` de outubro na demonstração
+(`DemoFlowTest`); `recent` com o relógio da classe (`CadastroDatesFlowTest`, que já tem o `MutableClock`; o
+`FlowTest` não tem relógio fixo).
+
+**Decisões.**
+- A classificada não conta a si mesma no palpite: sai do grupo dela (o número cai; a data da mais recente, que só
+  desempata, fica a do banco). Sem isso, a folha abriria sugerindo a categoria errada que se quer corrigir, "de 1 do
+  favorecido". Para a pendente nada muda: ela nunca entra na contagem. O `CategoryGuesses` não mudou.
+- As três contagens da lista das regras (todas, desligadas e as da semana) saem numa consulta só
+  (`RuleRepository.totals`, que substituiu o `countEnabled`): uma contagem a mais estourava o orçamento de 4 comandos do
+  `GET /api/rules` no `ScaleFlowTest`. A comparação de datas é por `julianday`, não pelo texto ISO.
+- O critério "pendente no banco" foi para o Livro (`Transaction.isProvisional`), ao lado do `isPending`: é o que o
+  Mês, a revisão e a busca usam.
+
+**Pegadinhas.**
+- O nome do schema do palpite no contrato mudou de `…CorrectionController.Guess` para `…correction.Guess`; quem usa
+  os tipos pega pelo `ReviewGuess` de `api/types.ts`.
+- Depois do merge da etapa 1, o `front/node_modules` local pode não ter o `@angular/service-worker`: `npm ci`.
+
+**Pendências.**
+- `/code-review`: a classificada contava a si mesma no palpite → resolvida aqui.
+- `/code-review`: o "7 dias" escrito no Javadoc do `RuleCounts` → resolvida aqui (`{@value}` do `RECENT_DAYS`); o
+  `docs/api.md` continua dizendo 7 dias.
+
 ## 3. Casca do celular: abas Mês, Revisar e Explorar
 
 **Revisar:** sim — é a primeira etapa que o usuário sente no celular; os prints de celular e de desktop vão no PR antes
