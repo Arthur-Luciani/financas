@@ -967,8 +967,8 @@ Não mexe: o back (nenhuma rota de resumo), as telas de destino.
     nome e continua sendo link. Transações: `spent.total` do `GET /api/month/{mês}`, "gasto em <mês>". Recorrentes:
     "Faltam R$ X" / "de R$ Y este mês", `committed` menos a soma dos `paidAmount`, nunca abaixo de zero. Tendências: a
     mini linha do `spent.total` dos meses com gasto de `GET /api/trends?months=6` (sem linha, e "Ainda cedo…", com menos
-    de dois). Início: "Você tem hoje", o `total` de `GET /api/net-worth`, com o sinal quando negativo. Categorias: veja
-    "Pendências" (a parada). O que o Cofre aprendeu: "+N regras esta semana" (ou "N regras"), de `GET /api/rules?limit=1`
+    de dois). Início: "Você tem hoje", o `total` de `GET /api/net-worth`, com o sinal quando negativo. Categorias: as de
+    despesa ativas, de `GET /api/accounts/options/tops?klass=EXPENSE` (a decisão da parada, em "Pendências"). O que o Cofre aprendeu: "+N regras esta semana" (ou "N regras"), de `GET /api/rules?limit=1`
     (`counts`), e "Juntar? N" de `GET /api/payees?limit=1` (`mergeCount`). Os valores passam pelo `formatMoney`: o olho
     os troca por "••••" sem pedir nada de novo; as contagens ficam.
   - Uma visão geral nova (sincronização, correção, desfazer) pede os cartões de novo; o pronto fica com o valor até a
@@ -1014,8 +1014,9 @@ apareceu em 202 a 256 ms (quatro rodadas) desde o `goto`: abaixo de 1 s, sem iss
 
 **Pendências.**
 - O cartão Categorias: a rota do contrato (`GET /api/accounts?klass=EXPENSE&limit=1`) devolve uma lista, sem `total`
-  ("Parar se" 1) → parada da etapa (a pergunta na issue). Na branch, a contagem sai de `GET /api/accounts/options/tops?klass=EXPENSE`
-  (as de topo de despesa e a soma das filhas ativas de cada uma), sem mudar o back.
+  ("Parar se" 1) → resolvida (parada da etapa; o usuário respondeu `/seguir A` em 2026-12-14): a contagem sai de
+  `GET /api/accounts/options/tops?klass=EXPENSE` (as de topo de despesa e a soma das filhas ativas de cada uma), sem
+  mudar o back.
 - `/code-review`: a busca que falhava parava as próximas → resolvida aqui; o Início perdia o sinal do negativo →
   resolvida aqui; os cartões ficavam com o número velho depois de "Sincronizar agora" ou de um desfazer → resolvida
   aqui; a busca antes da visão geral ficava sem transações → resolvida aqui; o cartão do mês mostrava o valor do mês
