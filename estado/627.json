@@ -1,38 +1,16 @@
 {
   "versao": 1,
   "issue": 627,
-  "estado": "em_revisao",
-  "etapa": 7,
-  "desde": "2026-12-14T23:32:12.156Z",
+  "estado": "disparada",
+  "etapa": 8,
+  "desde": "2026-12-14T23:42:30.212Z",
   "tentativas": 0,
   "entrega": "entrega/627-celular",
-  "pr": 638,
+  "pr": null,
   "painel": 7708634768,
   "sessao": "https://claude.ai/code/cse_015EoPZu4SoAqw6J6QCFixuP",
-  "pergunta": {
-    "branch": "feat/627-explorar",
-    "feito": "Tudo o mais da etapa 7 está na branch: a busca, os seis cartões, o Sistema com Sincronizar agora e o aviso de versão, o ?busca= nas Transações, o ExploreCard no catálogo, o SyncService em shared/, specs (17) e jornadas de celular, o /code-review aplicado e o Handoff no plano. npm test (753), lint, format, verificar e as jornadas (76; depois do review, as 17 do celular) verdes. O último cartão aparece em ~250 ms. Falta só abrir o PR e o conferir-contrato.",
-    "opcoes": [
-      {
-        "letra": "A",
-        "recomendada": true,
-        "texto": "Contar pelo /api/accounts/options/tops?klass=EXPENSE (de topo + filhas ativas), como está na branch; o PR sai na próxima sessão"
-      },
-      {
-        "letra": "B",
-        "recomendada": false,
-        "texto": "Usar o total de GET /api/accounts/tree?klass=EXPENSE&limit=1 (conta as ativas e as arquivadas)"
-      },
-      {
-        "letra": "C",
-        "recomendada": false,
-        "texto": "Pôr o total em GET /api/accounts no back (contrato, openapi e schema.d.ts nesta etapa)"
-      }
-    ],
-    "porque": "O contrato manda tirar a contagem do total de GET /api/accounts?klass=EXPENSE&limit=1, mas essa rota devolve só uma lista, sem total: é o \"Parar se\" 1 (informação viva que não sai da rota indicada sem mudar o back). A opção A já está na branch e dá o número exato das categorias de despesa ativas, sem mudar o back e sem trazer o plano inteiro (só as de topo, com a contagem das filhas). B conta também as arquivadas (e as de receita não, mas o número passa do que a tela Categorias mostra ativo). C muda o back numa etapa que não mexe nele.",
-    "texto": "O cartão Categorias do Explorar pode contar as categorias pelo GET /api/accounts/options/tops?klass=EXPENSE (as de topo mais a soma das filhas ativas), já que a rota do contrato não dá o total?"
-  },
-  "resposta": "A: contar pelo /api/accounts/options/tops?klass=EXPENSE (categorias de topo + filhas ativas), como já está na branch. Decisão do usuário.",
+  "pergunta": null,
+  "resposta": null,
   "anterior": null,
   "artefatos": [],
   "provaDoDebrief": null,
@@ -239,6 +217,13 @@
       "para": "em_revisao",
       "evento": "aprovado",
       "nota": "etapa 7"
+    },
+    {
+      "em": "2026-12-14T23:42:30.212Z",
+      "de": "em_revisao",
+      "para": "disparada",
+      "evento": "mergeada",
+      "nota": "etapa 8"
     }
   ]
 }
