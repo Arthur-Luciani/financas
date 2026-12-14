@@ -5,6 +5,8 @@ import { Viewport } from './viewport';
 
 /** A marca da camada no estado do histórico. */
 const KEY = 'cofreCamada';
+/** De que instância (carga da página) é a camada: os ids recomeçam a cada uma, e a entrada de outra não é nossa. */
+const OWNER = 'cofreCamadaDe';
 
 interface Layer {
   id: number;
@@ -23,6 +25,10 @@ interface Layer {
  * mesma URL.
  *
  * Só no celular: no computador, `push` não faz nada e o voltar do navegador continua mudando de tela.
+ *
+ * As entradas levam a marca da instância (`cofreCamadaDe`): os ids recomeçam a cada carga da página, e a entrada que
+ * uma carga anterior deixou no histórico (ou, nos testes, outro `TestBed`) conta como uma entrada comum, abaixo de
+ * todas as camadas abertas agora, e não como a camada de mesmo id (#633).
  */
 @Injectable({ providedIn: 'root' })
 export class BackCloses {
@@ -31,6 +37,7 @@ export class BackCloses {
   private readonly history: History | null = inject(DOCUMENT).defaultView?.history ?? null;
   private readonly layers: Layer[] = [];
   private nextId = 1;
+  private readonly owner = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   /** os `popstate` que o próprio `release` causou, para não fecharem outra camada */
   private ownBacks = 0;
 
@@ -50,7 +57,7 @@ export class BackCloses {
     }
     const layer: Layer = { id: this.nextId++, close };
     // o estado de quem já está lá (o do roteador) vai junto: voltar a esta entrada não é navegação para ele
-    history.pushState({ ...(history.state as object | null), [KEY]: layer.id }, '');
+    history.pushState({ ...(history.state as object | null), [KEY]: layer.id, [OWNER]: this.owner }, '');
     this.layers.push(layer);
     let released = false;
     return () => {
@@ -87,6 +94,6 @@ export class BackCloses {
   private current(): number | null {
     const state = this.history?.state as Record<string, unknown> | null;
     const id = state?.[KEY];
-    return typeof id === 'number' ? id : null;
+    return typeof id === 'number' && state?.[OWNER] === this.owner ? id : null;
   }
 }

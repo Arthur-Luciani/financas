@@ -1,6 +1,7 @@
 // Os números do Mês na tela são os do /api/month, e o contrato do back chega inteiro à tela.
 import assert from 'node:assert/strict';
 
+import { jornadasDosAtalhos } from './atalhos-do-mes.mjs';
 import { abrir, api, brl, jornadas, mesFechado, texto } from './suporte.mjs';
 
 const jornada = jornadas();
@@ -45,3 +46,5 @@ jornada('cada categoria do Mês traz o total da API e abre as transações', asy
   const parte = maior.parts.find((p) => p.accountId !== null);
   await page.getByText(contas.get(parte.accountId), { exact: true }).first().waitFor();
 });
+
+jornadasDosAtalhos(jornada, { largura: '1440px' });

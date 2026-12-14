@@ -76,7 +76,7 @@ describe('tela Transações por favorecido', () => {
     expect(search).toContain('payeeId=7');
     expect(search).not.toContain('from=');
     expect(search).not.toContain('to=');
-    expect(el.querySelector('.payee-chip')?.textContent).toContain('Mercado Bom Preço');
+    expect(el.querySelector('app-filter-chip')?.textContent).toContain('Mercado Bom Preço');
     expect(el.querySelectorAll('.row').length).toBe(2);
     expect(el.querySelector('app-month-switcher')).toBeNull();
   });
@@ -96,8 +96,8 @@ describe('tela Transações por favorecido', () => {
     expect(search).toContain('categoryId=2');
     expect(search).not.toContain('from=');
     expect(search).not.toContain('to=');
-    expect(el.querySelector('.payee-chip')?.textContent).toContain('A receber');
-    expect(el.querySelector('.payee-chip b')?.textContent).toBe('Mercado');
+    expect(el.querySelector('app-filter-chip')?.textContent).toContain('A receber');
+    expect(el.querySelector('app-filter-chip b')?.textContent).toBe('Mercado');
     expect(el.querySelector('app-month-switcher')).toBeNull();
     expect(el.querySelector('.category-filter')).toBeNull();
     expect(el.querySelectorAll('.row').length).toBe(2);
@@ -128,7 +128,7 @@ describe('tela Transações por favorecido', () => {
     fixture.componentRef.setInput('period', '2026-08');
     await render();
 
-    expect(el.querySelector('.payee-chip')).toBeNull();
+    expect(el.querySelector('app-filter-chip')).toBeNull();
     expect(el.querySelector('app-month-switcher')).not.toBeNull();
   });
 
@@ -158,7 +158,7 @@ describe('tela Transações por favorecido', () => {
     fixture.componentRef.setInput('favorecido', '7');
     await render();
 
-    el.querySelector<HTMLButtonElement>('.payee-clear')!.click();
+    el.querySelector<HTMLButtonElement>('.chip-clear')!.click();
 
     expect(navigate).toHaveBeenCalledWith(['/transacoes']);
   });
@@ -350,5 +350,78 @@ describe('tela Transações por favorecido, paginada no servidor', () => {
     expect(el.querySelectorAll('.row').length).toBe(20);
     expect(el.querySelector('.row')!.textContent).toContain('Compra 101');
     expect(el.querySelector('.bar .muted')!.textContent).toContain('120 transações');
+  });
+});
+
+/** Os atalhos do Mês (#627, etapa 5): `?categoria=<id>` e `?provisorios=1`, no mês. */
+describe('tela Transações pelos atalhos do Mês', () => {
+  let http: HttpTestingController;
+  let el: HTMLElement;
+  let fixture: ReturnType<typeof TestBed.createComponent<TransactionsPage>>;
+  let searches: string[];
+
+  async function render(): Promise<void> {
+    for (let i = 0; i < 4; i++) {
+      fixture.detectChanges();
+      for (const req of http.match(() => true)) {
+        const url = req.request.url;
+        if (url === '/api/overview') req.flush(OVERVIEW);
+        else if (url === '/api/accounts') req.flush([account({ id: 2, name: 'Mercado' })]);
+        else if (url === '/api/connections') req.flush([]);
+        else if (url === '/api/transactions/search') {
+          searches.push(req.request.urlWithParams);
+          req.flush(RESULT);
+        } else if (url === '/api/accounts/options/tops') {
+          req.flush(req.request.params.get('klass') === 'EXPENSE' ? [{ account: account({ id: 2, name: 'Mercado' }), children: 0 }] : []);
+        } else if (url.startsWith('/api/accounts/options')) req.flush([]);
+      }
+      await fixture.whenStable();
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    fixture.detectChanges();
+  }
+
+  async function open(inputs: Record<string, string>): Promise<void> {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    searches = [];
+    fixture = TestBed.createComponent(TransactionsPage);
+    fixture.componentRef.setInput('period', '2026-08');
+    for (const [k, v] of Object.entries(inputs)) fixture.componentRef.setInput(k, v);
+    el = fixture.nativeElement;
+    await render();
+  }
+
+  it('sem parâmetro, a busca do mês de sempre, sem chip', async () => {
+    await open({});
+    const last = searches.at(-1)!;
+    expect(last).toContain('from=2026-08-01');
+    expect(last).not.toContain('categoryId');
+    expect(last).not.toContain('provisional');
+    expect(el.querySelector('app-filter-chip')).toBeNull();
+  });
+
+  it('com ?categoria=, filtra a categoria no mês', async () => {
+    await open({ categoria: '2' });
+    const last = searches.at(-1)!;
+    expect(last).toContain('categoryId=2');
+    expect(last).toContain('from=2026-08-01');
+    expect(last).toContain('to=2026-08-31');
+    expect(el.querySelector<HTMLSelectElement>('.category-filter')!.value).toBe('2');
+  });
+
+  it('com ?provisorios=1, pede só as pendentes no banco, no mês, e mostra o chip', async () => {
+    await open({ provisorios: '1' });
+    const last = searches.at(-1)!;
+    expect(last).toContain('provisional=true');
+    expect(last).toContain('from=2026-08-01');
+    expect(el.querySelector('app-filter-chip')!.textContent).toContain('Pendentes no banco');
+  });
+
+  it('o × dos pendentes tira só esse filtro e fica no mês', async () => {
+    await open({ provisorios: '1' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    el.querySelector<HTMLButtonElement>('app-filter-chip .chip-clear')!.click();
+    expect(navigate).toHaveBeenCalledWith([], { queryParams: { provisorios: null }, queryParamsHandling: 'merge' });
   });
 });

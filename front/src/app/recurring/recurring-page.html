@@ -41,6 +41,13 @@
     </div>
   </div>
 
+  @if (categoryId(); as id) {
+  <app-filter-chip clearLabel="Tirar o filtro de categoria" (cleared)="clearCategory()">
+    Categoria: <b>{{ accounts.categoryLabel(id) }}</b>
+  </app-filter-chip>
+  } @if (items().length === 0) {
+  <app-empty-state size="small">Nenhum recorrente em {{ accounts.categoryLabel(categoryId()) }}.</app-empty-state>
+  } @else {
   <div class="card list">
     <div class="list-head list-cols">
       <span>Favorecido</span>
@@ -53,7 +60,7 @@
       <span class="hide-medium">Em {{ monthName(d.period) }}</span>
       <span class="hide-medium"></span>
     </div>
-    @for (i of d.items; track i.groupKey) {
+    @for (i of items(); track i.groupKey) {
     <div class="list-row row" [class.active]="i.latestTransactionId !== null && drawer.transactionId() === i.latestTransactionId">
       <button class="who" (click)="openLatest(i)">
         <span class="name">
@@ -85,7 +92,7 @@
   </div>
 
   <div class="hint">Clique num recorrente para abrir a última transação dele.</div>
-  } @if (d.dismissed.length > 0) {
+  } } @if (d.dismissed.length > 0) {
   <section class="ignored">
     <button class="link-btn muted ignored-toggle" (click)="showIgnored.set(!showIgnored())">
       {{ showIgnored() ? '▾' : '▸' }} Ignorados ({{ d.dismissed.length }})
