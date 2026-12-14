@@ -805,6 +805,69 @@ Não mexe: o back (os palpites já vêm no `GET /api/review`), a Revisar no comp
 
 ### Handoff
 
+**Feito.**
+- Revisar (`review/review-page.*`), com `Viewport.phone` (a classe `phone` no host; o CSS é `:host(.phone)`, sem
+  `@media`):
+  - o progresso ("3 de 7 revisados" e a barra) desce do topo para cima do cartão (`.phone-progress`);
+  - o cartão da vez, um por vez: o palpite em botão grande (com ✓ no lugar do ↵), o motivo, as duas alternativas
+    em duas colunas e "Outra categoria…" (`.other`), que abre um `app-dialog phone` com o `CategoryPicker` no modo
+    `sheet`; escolher fecha a folha e grava pela classificação de sempre (`choose`). Sem palpite, a dica "Ainda não
+    tenho palpite… Escolha na lista." e só "Outra categoria…";
+  - a revisada aberta troca a categoria pela mesma folha ("Trocar a categoria…"): a escolha vai para o "Ao salvar",
+    e o Salvar grava, como no computador;
+  - nenhum `<kbd>` no celular (os atalhos de teclado continuam valendo, mas não aparecem);
+  - a lista do mês ("A revisar" e "Revisadas") recolhida num `details` embaixo do cartão, com o resumo "A revisar · N
+    · Revisadas · M"; o conteúdo é o mesmo `ng-template` do computador;
+  - alvos de 44 px (voltar, links, Fora da rotina, Pular, alternativas, linhas da lista) e o aviso acima da margem
+    segura.
+- O que vem depois de classificar (a próxima pendente, o aviso com Desfazer, "Tudo revisado.") é o que a tela já
+  fazia: a fila do `GET /api/review` e o desfazer pelo histórico da própria Revisar (o "Parar se" não se aplicou: nem
+  a fila nem o `shared/undo.ts` mudaram).
+- `shared/`: usados `Viewport`, `Dialog` (que já empilha o voltar pelo `BackCloses`) e o `CategoryPicker` com
+  `sheet`. Nada criado; `shared/back-closes.ts` não precisou mudar.
+- Specs (`review-page.spec.ts`, "no celular, o cartão no toque"): um cartão por vez com o progresso e a lista
+  recolhida; o palpite, as alternativas e "Outra categoria…" sem a busca no cartão; nenhum `<kbd>`; tocar no palpite
+  classifica e a próxima entra com o progresso andando e o aviso com Desfazer; a alternativa; Desfazer volta o
+  cartão; sem palpite, a folha grava ao escolher; o Esc na folha não volta para o mês; a revisada pela folha só muda
+  o "Ao salvar"; no computador nada muda.
+- Jornadas (`tools/e2e/celular.e2e.mjs`, 390 px com toque): zerar o mês com menos pendentes só no toque, com o
+  progresso a cada uma, "Tudo revisado.", o axe nele, e o número da aba Revisar menor ao voltar ao Mês; Pular leva à
+  próxima, o palpite classifica e o Desfazer do aviso volta o cartão, com os alvos de 44 px e o axe no cartão; o axe
+  na folha da categoria e o voltar que a fecha sem sair da Revisar. Cada jornada desfaz o que gravou.
+
+**Verificado.** `cd front; npm test` (735), `npm run lint`, `npm run format:check`, `node --test tools/*.test.mjs`
+(485), `node tools/e2e/rodar.mjs` (73 jornadas) e `node tools/verificar.mjs`, verdes. As invariantes do back não se
+aplicam (a etapa é só do front).
+
+**Decisões.**
+- A jornada de zerar o mês toca no palpite quando há e, sem ele, em "Outra categoria…" e numa categoria: nenhum mês
+  da demonstração tem palpite em todas as pendentes (novembro não tem nenhum), e "Pular" não zera. Continua só no
+  toque, como o "Pronto quando" da issue pede ("A Revisar zera um mês só no toque").
+- A revisada aberta no celular usa a mesma folha da categoria, não a busca embutida: a busca embutida abria a lista
+  suspensa por cima do cartão, que no celular não cabe.
+- Com a folha da categoria aberta, as teclas da Revisar não respondem (o Esc dela fecha a folha, não volta ao mês).
+- O toast continua o da Revisar (não o `app-toast`): a tela é imersiva no celular, sem as abas (etapa 3), e o desfazer
+  dela devolve o cartão.
+
+**Pegadinhas.**
+- No celular, a categoria se escolhe numa folha com os grupos fechados: a jornada abre o primeiro grupo e toca na
+  primeira subcategoria.
+- O `front/node_modules` velho (sem `@angular/service-worker`) quebra o build: `npm ci` em `front/`.
+
+**Pendências.**
+- O resumo do `details` repete o "A revisar · N" do título do bloco logo abaixo → descartada (o título nomeia o bloco
+  e é o mesmo do computador; tirá-lo pediria outro template para a lista).
+- `/code-review`: tocar numa linha da lista recolhida trocava o cartão fora da vista → resolvida aqui (a tela volta
+  ao topo, com o progresso e o cartão); a folha ficava aberta e as teclas mudas quando a janela passava de 760 px → resolvida aqui (a folha só vale
+  no celular e fecha); a escolha na folha valia para a transação da vez, mesmo que a fila tivesse mudado com ela
+  aberta → resolvida aqui (só vale para a de quando a folha abriu); o resumo do `details` perdia o marcador ▸ →
+  resolvida aqui; a jornada achava a pendente com palpite só pelo nome e supunha um grupo com subcategorias e uma
+  pendente por toque → resolvida aqui.
+- Nos prints, a barra do topo da Revisar (fixa no topo) passava por baixo da faixa da demonstração ao rolar, também no
+  computador → resolvida aqui (`styles/content.css`: com a faixa, ela para embaixo dela, como o painel lateral).
+- `revisar.e2e.mjs`, citado em "Onde mexe", não mudou: as jornadas dele são de computador e continuam passando; as de
+  390 px ficam no `celular.e2e.mjs`, que já abre o navegador como celular → resolvida (aqui, no `celular.e2e.mjs`).
+
 ## 7. Explorar: busca e cartões vivos
 
 **Revisar:** não — cada cartão lê uma rota que já existe; os prints vão no PR final.
