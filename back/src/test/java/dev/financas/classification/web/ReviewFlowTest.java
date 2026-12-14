@@ -2,6 +2,7 @@ package dev.financas.classification.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -186,6 +187,41 @@ class ReviewFlowTest extends ClassificationFlowTest {
 		assertThat(queue).filteredOn(i -> i.get("transaction").get("id").asLong() == unknown.get("id").asLong())
 			.singleElement()
 			.satisfies(item -> assertThat(item.get("guesses")).isEmpty());
+	}
+
+	@Test
+	void anyTransactionHasTheSameGuessesAsTheReviewClassifiedOrNot() {
+		long checking = checking("Banco Sereno");
+		long bakery = category("Panificadora");
+		long sweets = category("Doceria");
+		List<Long> classified = new ArrayList<>();
+		for (String[] before : new String[][] { { "2026-06-02", "Panificadora" }, { "2026-06-09", "Doceria" },
+				{ "2026-06-16", "Panificadora" } }) {
+			long id = pix(checking, "-9.00", before[0], "Forno Sereno").get("id").asLong();
+			correct(id, Map.of("scope", "ONLY_THIS", "accountId", before[1].equals("Panificadora") ? bakery : sweets))
+				.ok();
+			classified.add(id);
+		}
+		long pending = pix(checking, "-11.00", "2026-07-02", "FORNO SERENO").get("id").asLong();
+		long unknown = pix(checking, "-70.00", "2026-07-03", "Vidraçaria Nascente").get("id").asLong();
+
+		List<JsonNode> ofThePending = list(api().get("/api/transactions/{id}/guesses", pending).ok());
+		assertThat(ofThePending).extracting(g -> g.get("accountId").asLong()).containsExactly(bakery, sweets);
+		assertThat(ofThePending.getFirst().get("basis").asString()).isEqualTo("PAYEE");
+		assertThat(ofThePending.getFirst().get("count").asInt()).isEqualTo(2);
+		assertThat(ofThePending.getFirst().get("total").asInt()).isEqualTo(3);
+		JsonNode inTheQueue = queue("2026-07").stream()
+			.filter(i -> i.get("transaction").get("id").asLong() == pending)
+			.findFirst()
+			.orElseThrow();
+		assertThat(inTheQueue.get("guesses")).isEqualTo(api().get("/api/transactions/{id}/guesses", pending).ok());
+
+		// a classificada também tem palpite: a folha de correção abre em qualquer uma
+		assertThat(list(api().get("/api/transactions/{id}/guesses", classified.get(1)).ok()))
+			.extracting(g -> g.get("accountId").asLong())
+			.containsExactly(bakery, sweets);
+		assertThat(list(api().get("/api/transactions/{id}/guesses", unknown).ok())).isEmpty();
+		assertThat(api().get("/api/transactions/{id}/guesses", 999_999).status()).isEqualTo(404);
 	}
 
 	@Test

@@ -3,6 +3,7 @@ package dev.financas.classification.infra.rule;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -154,10 +155,14 @@ public class JdbcRuleRepository implements RuleRepository {
 	}
 
 	@Override
-	public int countEnabled(boolean enabled) {
-		return jdbc.sql("SELECT count(*) FROM rule WHERE enabled = :enabled")
-			.param("enabled", enabled ? 1 : 0)
-			.query(Integer.class)
+	public Totals totals(Instant since) {
+		// julianday compara instantes, não o texto (o ISO-8601 varia nas frações de segundo); sem criação, NULL não soma
+		return jdbc.sql("""
+				SELECT count(*) AS total, coalesce(sum(enabled = 0), 0) AS off,
+				    coalesce(sum(julianday(created_at) >= julianday(:since)), 0) AS recent
+				FROM rule""")
+			.param("since", since.toString())
+			.query((rs, i) -> new Totals(rs.getInt("total"), rs.getInt("off"), rs.getInt("recent")))
 			.single();
 	}
 

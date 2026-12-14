@@ -23,8 +23,9 @@ erros no formato `{code, message}`.
 | `POST` | `/api/transactions/{id}/classify` · `/split` · `/join` · `/separate` | Classificar, dividir, juntar, separar |
 | `POST` | `/api/transactions/{id}/split-bill` | Racha: a minha parte numa categoria e uma conta a receber por devedor (ADR-0048) |
 | `GET` | `/api/transactions/{id}/history` | A linha do tempo da transação |
-| `GET` | `/api/transactions/search` | A busca da tela Transações (sem período, só com `payeeId` ou `categoryId`: de qualquer data, uma página por vez, com `offset`, `limit` e o `total`) |
+| `GET` | `/api/transactions/search` | A busca da tela Transações (sem período, só com `payeeId` ou `categoryId`: de qualquer data, uma página por vez, com `offset`, `limit` e o `total`; `provisional=true`: só as ainda pendentes no banco, as do `provisionalCount` do Mês) |
 | `GET` | `/api/transactions/{id}/resolution` | Favorecido, nome e regras que valem para ela |
+| `GET` | `/api/transactions/{id}/guesses` | Os palpites de categoria de uma transação, classificada ou não: os mesmos da revisão, até três, só com base |
 | `POST` | `/api/transactions/{id}/correction` · `/preview` | A correção da sidebar (escopo só esta, favorecido, regra; "aplicar também" em `adopt`) e a prévia, com as já classificadas à parte |
 | `GET` · `POST` | `/api/review` · `/api/review/{id}` | O mês na revisão (pendentes e revisadas; `month` é obrigatório) · classificar na revisão |
 | `POST` | `/api/review/{id}/edit` · `/api/review/{id}/edit/preview` | Mudar uma revisada na própria revisão · o que a mudança faz |
@@ -35,7 +36,7 @@ erros no formato `{code, message}`.
 | `POST` | `/api/payees/merge-suggestions/dismissed` | "São diferentes": dispensa a sugestão de juntar pela assinatura |
 | `POST` | `/api/payees/standardize` | "Padronizar nomes": grava como apelido o nome do banco escrito direito dos favorecidos sem apelido que não mostram o nome da empresa |
 | `GET` | `/api/payees/{id}/history` | A linha do tempo do favorecido |
-| `GET` `POST` | `/api/rules` | Uma página das regras na ordem em que valem (`limit`, `offset`, `q`, `filter` = `ALL`/`ON`/`OFF`/`IDLE`), em prosa, com quantas seguem e o lugar de cada uma, o total e as contagens dos filtros · cria no topo |
+| `GET` `POST` | `/api/rules` | Uma página das regras na ordem em que valem (`limit`, `offset`, `q`, `filter` = `ALL`/`ON`/`OFF`/`IDLE`), em prosa, com quantas seguem e o lugar de cada uma, o total e as contagens dos filtros (e `recent`, as criadas nos últimos 7 dias) · cria no topo |
 | `GET` | `/api/rules/{id}` | Uma regra, com o uso e o lugar dela |
 | `PUT` | `/api/rules/{id}/move` | Sobe (`delta` -1) ou desce (1) a regra entre as do escopo (`ALL`, `PAYEE`, `GENERAL`), sem mandar a ordem inteira |
 | `PUT` `DELETE` | `/api/rules/{id}` | Edita no lugar · exclui |

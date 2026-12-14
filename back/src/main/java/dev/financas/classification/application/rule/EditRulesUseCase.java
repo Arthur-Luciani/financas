@@ -1,6 +1,7 @@
 package dev.financas.classification.application.rule;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -80,8 +81,13 @@ public class EditRulesUseCase {
 		ALL, ON, OFF, IDLE
 	}
 
-	/** Quantas regras cada filtro mostra, sem a busca. */
-	public record Counts(int all, int off, int idle) {
+	/**
+	 * Quantas regras cada filtro mostra, sem a busca.
+	 *
+	 * @param recent as criadas nos últimos {@value #RECENT_DAYS} dias (o cartão do Explorar, #627); a sem data de
+	 *               criação não conta
+	 */
+	public record Counts(int all, int off, int idle, int recent) {
 	}
 
 	/** Uma página da lista: as regras dela, quantas há com o filtro e a busca, e as contagens dos filtros. */
@@ -90,6 +96,9 @@ public class EditRulesUseCase {
 
 	/** Os meses sem ninguém seguir uma regra ligada até ela ficar "sem uso" (o mesmo da tela). */
 	static final int IDLE_MONTHS = 3;
+
+	/** Os dias corridos das regras "desta semana": não zeram na segunda-feira. */
+	static final int RECENT_DAYS = 7;
 
 	private static final int BATCH = 200;
 
@@ -159,15 +168,19 @@ public class EditRulesUseCase {
 		}).toList();
 	}
 
-	/** Os filtros contam sem trazer as regras: o total e as desligadas pelo SQL, as sem uso pelo agregado do uso. */
+	/**
+	 * Os filtros contam sem trazer as regras: o total, as desligadas e as da semana numa consulta do SQL, as sem uso pelo
+	 * agregado do uso.
+	 */
 	private Counts counts(Map<Long, ResolutionRepository.RuleUse> uses) {
-		int all = rules.count();
-		int off = rules.countEnabled(false);
+		RuleRepository.Totals totals = rules.totals(Instant.now(clock).minus(RECENT_DAYS, ChronoUnit.DAYS));
+		int all = totals.all();
+		int off = totals.off();
 		int followedRecently = (int) rules.findByIds(uses.keySet())
 			.stream()
 			.filter(rule -> rule.enabled() && !idle(rule, uses.get(rule.id())))
 			.count();
-		return new Counts(all, off, all - off - followedRecently);
+		return new Counts(all, off, all - off - followedRecently, totals.recent());
 	}
 
 	/** Ligada e sem nenhuma transação que a siga nos últimos meses (a mesma conta da tela). */

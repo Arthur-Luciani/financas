@@ -60,6 +60,9 @@ public record TransactionSearch(List<Transaction> transactions, BigDecimal spent
 		if (filter.pending() != null && tx.isPending() != filter.pending()) {
 			return false;
 		}
+		if (filter.provisional() && !tx.isProvisional()) {
+			return false;
+		}
 		if (filter.nature() != null
 				&& tx.natures().stream().map(NaturePart::nature).noneMatch(nature -> nature == filter.nature())) {
 			return false;

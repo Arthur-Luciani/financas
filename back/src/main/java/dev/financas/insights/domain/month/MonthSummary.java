@@ -72,7 +72,7 @@ public record MonthSummary(YearMonth period, Totals spent, BigDecimal income, Bi
 				continue;
 			}
 			List<Entry> counters = tx.counters().stream().filter(entry -> entry.status() != EntryStatus.REMOVED).toList();
-			boolean isProvisional = tx.facts().stream().anyMatch(fact -> fact.status() == EntryStatus.PENDING);
+			boolean isProvisional = tx.isProvisional();
 			if (isProvisional) {
 				provisional++;
 			}

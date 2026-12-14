@@ -1,5 +1,6 @@
 package dev.financas.classification.application.rule;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -51,8 +52,18 @@ public interface RuleRepository {
 	 */
 	List<Rule> findEffective(Boolean enabled, int limit, int offset);
 
-	/** Quantas regras estão ligadas ({@code true}) ou desligadas ({@code false}). */
-	int countEnabled(boolean enabled);
+	/**
+	 * As contagens da lista das regras, numa consulta só.
+	 *
+	 * @param all    todas
+	 * @param off    as desligadas
+	 * @param recent as criadas a partir do instante pedido; a sem data de criação não conta
+	 */
+	record Totals(int all, int off, int recent) {
+	}
+
+	/** Quantas regras há, quantas estão desligadas e quantas foram criadas a partir de {@code since}. */
+	Totals totals(Instant since);
 
 	/** A posição de cada regra na ordem em que valem, de 1 em diante, pelos ids dados. */
 	Map<Long, Integer> positionsOf(Collection<Long> ids);
