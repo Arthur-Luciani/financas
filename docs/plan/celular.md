@@ -702,11 +702,10 @@ Não mexe: o back, os números do Mês, a Revisar.
   lista com o `provisionalCount`, o × tira o filtro, e o axe passa no Mês com a categoria aberta e na lista dos
   pendentes. O `racha.e2e.mjs` e o `listas.e2e.mjs` acompanharam o chip novo e o link do "Revisar agora".
 
-**Verificado.** `cd front; npm test` (723; com a ressalva do #633: `back-closes.spec.ts` e `dialog.spec.ts` caem de 0 a 3
-testes por rodada completa, iguais na entrega sem esta etapa), `npm run lint`, `npm run format:check`,
-`node --test tools/*.test.mjs` (485), `node tools/e2e/rodar.mjs` (70 jornadas) e `node tools/verificar.mjs`, verdes.
-Na demonstração, a busca com `categoryId` e o período bate com a categoria do Mês em todos os meses e categorias (o
-"Parar se" 1 não se aplicou).
+**Verificado.** `cd front; npm test` (724, 12 rodadas completas seguidas sem falha depois da correção do #633),
+`npm run lint`, `npm run format:check`, `node --test tools/*.test.mjs` (485), `node tools/e2e/rodar.mjs` (70 jornadas) e
+`node tools/verificar.mjs`, verdes. Na demonstração, a busca com `categoryId` e o período bate com a categoria do Mês em
+todos os meses e categorias (o "Parar se" 1 não se aplicou).
 
 **Decisões.**
 - "Fora do normal" continua levando a `/tendencias/<mês>` (o link já existia, com o mês): o contrato diz
@@ -727,6 +726,13 @@ Na demonstração, a busca com `categoryId` e o período bate com a categoria do
   (o que ainda corta em 390 px é da etapa 8).
 
 **Pendências.**
+- O CI do PR caiu no `back-closes.spec.ts` e no `dialog.spec.ts` (#633) → resolvida aqui. A causa era do `BackCloses`:
+  os ids das camadas recomeçam em 1 a cada instância, e o voltar que caía numa entrada deixada por outra instância (no
+  jsdom, outro teste do mesmo worker; no app, uma carga anterior da página) com um id que esta não tinha aberto a
+  tomava por órfã e passava direto, sem fechar a camada. As entradas agora levam a marca da instância
+  (`cofreCamadaDe`), e a de outra conta como uma entrada comum. Os dois specs começam numa entrada limpa no fim do
+  histórico (o `length` dependia de onde o teste anterior tinha parado), e um caso novo cobre a entrada de outra
+  carga. O #633 fecha no PR final.
 - `/code-review`: o "Recorrentes →" levava a uma lista vazia quando o recorrente era de outra categoria → resolvida
   aqui; a etiqueta ficava velha depois de uma correção ou sincronização → resolvida aqui; o alvo de 44 px do × cobria o
   fim do texto do chip → resolvida aqui (cresce para fora do chip).

@@ -20,10 +20,14 @@ describe('voltar fecha o de cima', () => {
     await new Promise<void>((resolve) => window.addEventListener('popstate', () => setTimeout(resolve), { once: true }));
   }
 
-  beforeEach(() => {
+  beforeEach(async () => {
     viewport = fakeViewport(true);
     TestBed.configureTestingModule({ providers: [viewport.provider] });
     back = TestBed.inject(BackCloses);
+    // o histórico do jsdom é um só para todos os testes do worker (#633): o voltar que um teste anterior pediu assenta
+    // antes, e uma entrada nova põe este teste no fim do histórico, de onde o `length` cresce a cada `push`
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    history.pushState(null, '');
     length = history.length;
   });
 
@@ -53,6 +57,18 @@ describe('voltar fecha o de cima', () => {
     // o voltar seguinte fecha o painel, não cai num passo vazio
     await pressBack();
     expect(closed).toEqual(['painel']);
+  });
+
+  it('a entrada que outra instância deixou (de antes de recarregar) não é tomada pela camada de mesmo id', async () => {
+    const closed: string[] = [];
+    // uma carga anterior da página deixou a entrada da camada 1 dela
+    history.pushState({ cofreCamada: 1, cofreCamadaDe: 'outra-carga' }, '');
+    back.push(() => closed.push('painel'));
+
+    // o voltar cai na entrada da outra carga: para esta, é uma entrada comum, abaixo do painel
+    await pressBack();
+    expect(closed).toEqual(['painel']);
+    expect(history.state).toEqual({ cofreCamada: 1, cofreCamadaDe: 'outra-carga' });
   });
 
   it('o release depois do voltar não volta de novo', async () => {

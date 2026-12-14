@@ -103,7 +103,13 @@ describe('Dialog', () => {
     const popped = (): Promise<void> =>
       new Promise((resolve) => window.addEventListener('popstate', () => setTimeout(resolve), { once: true }));
 
-    beforeEach(() => TestBed.configureTestingModule({ providers: [fakeViewport(true).provider] }));
+    beforeEach(async () => {
+      TestBed.configureTestingModule({ providers: [fakeViewport(true).provider] });
+      // o histórico do jsdom é um só para o worker (#633): o voltar de um teste anterior assenta antes, e a entrada de
+      // baixo deste teste é uma comum, sem a marca de camada que outro teste tenha deixado
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      history.pushState(null, '');
+    });
 
     it('o voltar avisa quem abriu, como o ‹; fechado, a entrada sai', async () => {
       const { fixture } = await render();
