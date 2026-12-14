@@ -953,6 +953,81 @@ Não mexe: o back (nenhuma rota de resumo), as telas de destino.
 
 ### Handoff
 
+**Feito.**
+- Explorar (`explore/explore-page.*`): a busca no topo (`SearchField`) e, sem termo, o aviso de versão nova, os seis
+  cartões em duas colunas e o bloco do Sistema.
+  - A busca (com a pausa do `debouncedSearch`) pede ao mesmo tempo as categorias (`GET /api/accounts/options/search`,
+    só as que são categoria, até 5, "Mãe › Filha") e as transações do último mês com dado
+    (`GET /api/transactions/search?from=&to=&q=&limit=5`; com período o back devolve todas e o `total`, e a tela mostra
+    as 5 primeiras). A categoria leva a `/transacoes/<mês>?categoria=<id>`; a transação abre a folha da etapa 4
+    (`TransactionDrawerStore`); "Ver todas as N em Transações" leva a `/transacoes/<mês>?busca=<termo>`. Com termo, os
+    cartões saem (como no protótipo). A busca que falha diz "Não deu para buscar agora" e não para as próximas; ela
+    refaz quando o mês chega ou muda.
+  - Os cartões (`ExploreCard`), cada um com a sua consulta, em paralelo, e o próprio esqueleto; o que falha mostra só o
+    nome e continua sendo link. Transações: `spent.total` do `GET /api/month/{mês}`, "gasto em <mês>". Recorrentes:
+    "Faltam R$ X" / "de R$ Y este mês", `committed` menos a soma dos `paidAmount`, nunca abaixo de zero. Tendências: a
+    mini linha do `spent.total` dos meses com gasto de `GET /api/trends?months=6` (sem linha, e "Ainda cedo…", com menos
+    de dois). Início: "Você tem hoje", o `total` de `GET /api/net-worth`, com o sinal quando negativo. Categorias: veja
+    "Pendências" (a parada). O que o Cofre aprendeu: "+N regras esta semana" (ou "N regras"), de `GET /api/rules?limit=1`
+    (`counts`), e "Juntar? N" de `GET /api/payees?limit=1` (`mergeCount`). Os valores passam pelo `formatMoney`: o olho
+    os troca por "••••" sem pedir nada de novo; as contagens ficam.
+  - Uma visão geral nova (sincronização, correção, desfazer) pede os cartões de novo; o pronto fica com o valor até a
+    resposta nova, e os do mês voltam ao esqueleto quando o mês muda.
+  - Sistema: "Conexão com o banco e versão" (link para `/sistema`) com a última sincronização e a versão, e
+    "Sincronizar agora" quando há conexão. O aviso de versão nova: o da casca (etapa 1, "Recarregar") ou o do
+    instalador (`UpdateStore`, "Ver" abre o painel da atualização).
+- Transações: `?busca=<termo>` preenche a busca (`linkedSignal`), com spec.
+- `shared/`: novo `ui/explore-card.ts` (`ExploreCard`, com seção no catálogo); `system/sync.ts` foi para `shared/sync.ts`
+  (o Sistema, a casca e o Explorar usam). Usados: `SearchField`, `Skeleton`, `Tag`, `debouncedSearch`, `OverviewStore`,
+  `TransactionDrawerStore`, `UpdateStore`, `ShellUpdateStore`. `front/CLAUDE.md`, "O que já existe": as duas linhas.
+- Specs (`explore/explore-page.spec.ts`, 17): cada cartão com o valor e o link da rota dele; o `limit=1` das regras e
+  dos favorecidos; o que falha mostra só o nome e não derruba os outros; o esqueleto enquanto espera; o olho; "Faltam"
+  nunca negativo; a mini linha; a busca sem acento com até 5 transações; "Ver todas" com o termo; a folha ao tocar; a
+  busca vazia e a que falha; o sinal do Início; a visão geral nova recarrega; o Sistema.
+- Jornadas (`tools/e2e/celular.e2e.mjs`, 390 px com toque): cada cartão (e o Sistema) leva à tela dele, com alvo de
+  44 px; o total do cartão Transações bate com o `GET /api/month/{mês}`, nada passa da largura, e o olho esconde os
+  valores e deixa as contagens; a busca acha a categoria digitada sem acento e a transação por uma palavra do nome, o
+  axe passa com o resultado, e "Ver todas" chega às Transações com o termo no campo; o axe no Explorar carregado. A
+  jornada "o Explorar provisório…" saiu (a do axe nova a substitui), e a das três abas procura o cartão e o link do
+  Sistema.
+
+**Tempo do Explorar.** Na jornada de celular sobre a demonstração (o jar local, Chromium headless), o último cartão
+apareceu em 202 a 256 ms (quatro rodadas) desde o `goto`: abaixo de 1 s, sem issue da rota de resumo.
+
+**Verificado.** `cd front; npm test` (753), `npm run lint`, `npm run format:check`, `node tools/verificar.mjs` e
+`node tools/e2e/rodar.mjs` (76 jornadas antes das correções do `/code-review`; depois delas, as 17 do
+`celular.e2e.mjs` com o jar refeito), verdes. As invariantes do back não se aplicam (a etapa é só do front).
+
+**Decisões.**
+- O mês do Explorar é o último com dado (`OverviewStore.lastMonth`), o mesmo em que o Mês e as Transações abrem.
+- Os cartões em duas colunas (`auto-fill`, mínimo de 150 px), como no protótipo; o aviso de versão nova fica acima
+  deles.
+- O texto do cartão Transações é "gasto em <mês>" (o protótipo dizia "63 lançamentos": o `GET /api/month` não dá essa
+  contagem sem a lista).
+
+**Pegadinhas.**
+- O `HttpTestingController` entrega no `flush` o mesmo objeto (a do handoff 5): o spec da visão geral nova manda uma
+  cópia.
+- A busca usa o `combineLatest` do termo com o mês: aberta direto, sem a visão geral, a primeira busca sai só com as
+  categorias e refaz quando o mês chega.
+- O `front/node_modules` velho (sem `@angular/service-worker`) quebra o build: `npm ci` em `front/`.
+
+**Pendências.**
+- O cartão Categorias: a rota do contrato (`GET /api/accounts?klass=EXPENSE&limit=1`) devolve uma lista, sem `total`
+  ("Parar se" 1) → parada da etapa (a pergunta na issue). Na branch, a contagem sai de `GET /api/accounts/options/tops?klass=EXPENSE`
+  (as de topo de despesa e a soma das filhas ativas de cada uma), sem mudar o back.
+- `/code-review`: a busca que falhava parava as próximas → resolvida aqui; o Início perdia o sinal do negativo →
+  resolvida aqui; os cartões ficavam com o número velho depois de "Sincronizar agora" ou de um desfazer → resolvida
+  aqui; a busca antes da visão geral ficava sem transações → resolvida aqui; o cartão do mês mostrava o valor do mês
+  velho com o nome do novo → resolvida aqui; as consultas não se cancelavam ao sair da tela → resolvida aqui;
+  "últimos 1 meses" → resolvida aqui.
+- `/code-review`: "Faltam" pode sair menor que o devido quando um recorrente foi pago acima do típico (o excesso
+  esconde um que não foi pago) → descartada aqui (o contrato fixa a conta: `committed` menos a soma dos `paidAmount`,
+  nunca abaixo de zero; mudá-la é decisão, e cabe na mesma pergunta se o usuário quiser).
+- A jornada "na Revisar, Pular leva à próxima…" (etapa 6) falhou uma vez no axe por contraste (`.skip`, `.payee-line`)
+  no meio da animação de entrada do cartão, e passou nas rodadas seguintes → descartada (nada desta etapa mexe na
+  Revisar; se voltar no CI, a jornada espera as animações antes do axe).
+
 ## 8. As outras telas cabem no celular
 
 **Revisar:** não — ajustes de layout das telas que o Explorar abre; os prints vão no PR final, onde o usuário ensaia

@@ -1,7 +1,7 @@
-import { Component, WritableSignal, computed, effect, inject, signal, untracked } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, DestroyRef, WritableSignal, computed, effect, inject, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Observable, Subscription, forkJoin, map, of, switchMap } from 'rxjs';
+import { Observable, Subscription, catchError, combineLatest, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { ClassificationApi } from '../api/classification-api';
 import { InsightsApi } from '../api/insights-api';
@@ -9,7 +9,7 @@ import { LedgerApi } from '../api/ledger-api';
 import { SearchRow } from '../api/types';
 import { amountOf, centsSum } from '../ledger/transactions';
 import { hasOwnName } from '../ledger/names';
-import { formatBrl, formatDateTime, formatDayMonth, formatMoney, endOfMonth, monthName } from '../shared/format';
+import { formatBrl, formatSignedBrl, formatDateTime, formatDayMonth, formatMoney, endOfMonth, monthName } from '../shared/format';
 import { OverviewStore } from '../shared/overview-store';
 import { debouncedSearch } from '../shared/search-debounce';
 import { ShellUpdateStore } from '../shared/sw-update';
@@ -59,6 +59,8 @@ interface Found {
   categories: CategoryHit[];
   transactions: SearchRow[];
   total: number;
+  /** a busca não voltou (sem conexão, erro) */
+  failed: boolean;
 }
 
 /**
@@ -116,9 +118,13 @@ export class ExplorePage {
     card(this.recurring(), (r) => ({ value: `Faltam R$ ${formatMoney(r.left)}`, detail: `de R$ ${formatMoney(r.committed)} este mês` })),
   );
   protected readonly trendCard = computed(() =>
-    card(this.trend(), (values) => ({ value: '', detail: `Gasto dos últimos ${values.length} meses`, points: sparkline(values) })),
+    card(this.trend(), (values) => ({
+      value: '',
+      detail: values.length >= 2 ? `Gasto dos últimos ${values.length} meses` : 'Ainda cedo para a linha do gasto',
+      points: sparkline(values),
+    })),
   );
-  protected readonly netWorthCard = computed(() => card(this.netWorth(), (v) => ({ value: formatBrl(v), detail: 'Você tem hoje' })));
+  protected readonly netWorthCard = computed(() => card(this.netWorth(), (v) => ({ value: formatSignedBrl(v), detail: 'Você tem hoje' })));
   protected readonly categoriesCard = computed(() =>
     card(this.categories(), (c) => ({
       value: `${c.count} ${c.count === 1 ? 'categoria' : 'categorias'}`,
@@ -144,26 +150,30 @@ export class ExplorePage {
     if (!this.overview.loaded()) {
       this.overview.refresh();
     }
-    // os que não dependem do mês saem já, em paralelo
-    load(this.insights.trends(TREND_MONTHS), this.trend, (t) => t.months.flatMap((m) => (m.spent === null ? [] : [m.spent.total])));
-    load(this.insights.netWorth(), this.netWorth, (n) => n.total);
-    load(this.ledger.optionTops('EXPENSE'), this.categories, (tops) => ({
-      count: tops.length + tops.reduce((sum, t) => sum + t.children, 0),
-      groups: tops.length,
-    }));
-    load(
-      forkJoin({ rules: this.classification.rulesPage({ limit: 1 }), payees: this.classification.payeesPage({ limit: 1 }) }),
-      this.learned,
-      ({ rules, payees }) => ({ all: rules.counts.all, recent: rules.counts.recent, merge: payees.mergeCount }),
-    );
-
-    // os do mês esperam a visão geral dizer qual é ele
-    let monthSubs: Subscription[] = [];
+    // Cada cartão pede a dele, em paralelo. A visão geral nova (uma sincronização, uma correção, um desfazer) pede
+    // de novo: o cartão pronto fica com o valor até a resposta nova; o do mês, se o mês mudou, volta ao esqueleto.
+    let subs: Subscription[] = [];
+    let shownMonth: string | null = null;
     effect(() => {
+      this.overview.overview();
       const month = this.month();
       const loaded = this.overview.loaded();
       untracked(() => {
-        monthSubs.forEach((s) => s.unsubscribe());
+        subs.forEach((s) => s.unsubscribe());
+        subs = [
+          load(this.insights.trends(TREND_MONTHS), this.trend, (t) => t.months.flatMap((m) => (m.spent === null ? [] : [m.spent.total]))),
+          load(this.insights.netWorth(), this.netWorth, (n) => n.total),
+          load(this.ledger.optionTops('EXPENSE'), this.categories, (tops) => ({
+            count: tops.length + tops.reduce((sum, t) => sum + t.children, 0),
+            groups: tops.length,
+          })),
+          load(
+            forkJoin({ rules: this.classification.rulesPage({ limit: 1 }), payees: this.classification.payeesPage({ limit: 1 }) }),
+            this.learned,
+            ({ rules, payees }) => ({ all: rules.counts.all, recent: rules.counts.recent, merge: payees.mergeCount }),
+          ),
+        ];
+        // os do mês esperam a visão geral dizer qual é ele
         if (!loaded) {
           return;
         }
@@ -172,7 +182,12 @@ export class ExplorePage {
           this.recurring.set({ state: 'failed' });
           return;
         }
-        monthSubs = [
+        if (month !== shownMonth) {
+          shownMonth = month;
+          this.spent.set(LOADING);
+          this.recurring.set(LOADING);
+        }
+        subs.push(
           load(this.insights.month(month), this.spent, (m) => m.spent.total),
           load(this.insights.recurring(month), this.recurring, (r) => ({
             committed: r.committed,
@@ -181,21 +196,26 @@ export class ExplorePage {
               r.items.map((i) => i.paidAmount),
             ),
           })),
-        ];
+        );
       });
     });
+    inject(DestroyRef).onDestroy(() => subs.forEach((s) => s.unsubscribe()));
 
-    debouncedSearch(this.term)
+    // a busca refaz quando o mês chega ou muda; a que falha diz isso e não para as próximas
+    combineLatest([debouncedSearch(this.term), toObservable(this.month)])
       .pipe(
-        switchMap((term) => (term ? this.search(term) : of(null))),
+        switchMap(([term, month]) =>
+          !term
+            ? of(null)
+            : this.search(term, month).pipe(catchError(() => of({ term, categories: [], transactions: [], total: 0, failed: true }))),
+        ),
         takeUntilDestroyed(),
       )
       .subscribe((found) => this.found.set(found));
   }
 
   /** As categorias e as transações do mês que casam com o termo. */
-  private search(term: string): Observable<Found & { term: string }> {
-    const month = this.month();
+  private search(term: string, month: string | null): Observable<Found & { term: string }> {
     const transactions = month
       ? this.insights.search({ from: `${month}-01`, to: endOfMonth(month), q: term, limit: SEARCH_LIMIT })
       : of({ transactions: [], total: 0, spent: 0 });
@@ -208,6 +228,7 @@ export class ExplorePage {
           .map((h) => ({ id: h.account.id, label: h.parent ? `${h.parent.name} › ${h.account.name}` : h.account.name })),
         transactions: transactions.transactions.slice(0, SEARCH_LIMIT),
         total: transactions.total,
+        failed: false,
       })),
     );
   }

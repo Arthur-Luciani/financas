@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 
 import { account, payeePage, transaction } from '../api/testing';
 import { Overview, SearchRow } from '../api/types';
+import { OverviewStore } from '../shared/overview-store';
 import { valuesHidden } from '../shared/privacy';
 import { TransactionDrawerStore } from '../shared/transaction-drawer-store';
 import { ExplorePage, remaining, sparkline } from './explore-page';
@@ -206,6 +207,13 @@ describe('Explorar', () => {
     expect(sparkline([100, 300, 200])).toBe('2,26 60,2 118,14');
   });
 
+  it('com menos de dois meses de gasto, a Tendências diz que é cedo e não desenha', async () => {
+    answers['/api/trends'] = { months: [{ spent: null }, { spent: { total: 10, dayToDay: 5 } }] };
+    await open();
+    expect(text('Tendências')).toContain('Ainda cedo para a linha do gasto');
+    expect(card('Tendências').querySelector('svg')).toBeNull();
+  });
+
   it('a busca acha a categoria sem acento e mostra até 5 transações do mês', async () => {
     await open();
     await search('mercado');
@@ -246,6 +254,34 @@ describe('Explorar', () => {
     await open();
     await search('zzz');
     expect(el.querySelector('.nothing')!.textContent).toContain('Nada encontrado para “zzz”');
+  });
+
+  it('uma busca que falha diz isso, e a próxima busca sai', async () => {
+    answers['/api/transactions/search'] = FAIL;
+    await open();
+    await search('mercado');
+    expect(el.querySelector('.nothing')!.textContent).toContain('Não deu para buscar agora');
+    answers = responses();
+    await search('feira');
+    expect(el.querySelectorAll('button.tx')).toHaveLength(5);
+  });
+
+  it('o Início mostra o sinal quando o que você tem é negativo', async () => {
+    answers['/api/net-worth'] = { total: -1500 };
+    await open();
+    expect(card('Início').querySelector('.value')!.textContent!.trim()).toBe('−R$ 1.500,00');
+  });
+
+  it('a visão geral nova (sincronização, desfazer) pede os cartões de novo', async () => {
+    await open();
+    // uma cópia: o mesmo objeto não conta como visão geral nova
+    answers['/api/overview'] = { ...OVERVIEW };
+    answers['/api/net-worth'] = { total: 10 };
+    answers['/api/month/2026-09'] = { spent: { total: 99, dayToDay: 90 } };
+    TestBed.inject(OverviewStore).refresh();
+    await render();
+    expect(text('Início')).toContain('R$ 10,00');
+    expect(text('Transações')).toContain('R$ 99,00');
   });
 
   it('o Sistema com a última sincronização e o "Sincronizar agora" quando há conexão', async () => {

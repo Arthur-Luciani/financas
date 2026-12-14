@@ -7,7 +7,9 @@
   <div class="results" aria-live="polite">
     @if (searching()) {
     <app-skeleton kind="lines" [rows]="3" />
-    } @else if (found(); as f) { @if (f.categories.length === 0 && f.transactions.length === 0) {
+    } @else if (found(); as f) { @if (f.failed) {
+    <p class="nothing">Não deu para buscar agora. Confira a conexão e tente de novo.</p>
+    } @else if (f.categories.length === 0 && f.transactions.length === 0) {
     <p class="nothing">
       Nada encontrado para “{{ f.term }}”.<br />
       <span class="hint">Tente parte do nome, como “merc” ou “fut”.</span>
