@@ -1,10 +1,10 @@
 <div class="topbar">
   <div class="topbar-inner">
-    <button class="back link-btn muted" (click)="back()">← {{ backLabel() }} <kbd>Esc</kbd></button>
+    <button class="back link-btn muted" (click)="back()">← {{ backLabel() }} @if (!phone()) {<kbd>Esc</kbd>}</button>
     <h1 class="top-title">Revisar {{ monthLabel() }}</h1>
     <div class="spacer"></div>
     <app-privacy-toggle />
-    @if (total() > 0) {
+    @if (total() > 0 && !phone()) {
     <div class="progress-text"><strong>{{ reviewedCount() }} de {{ total() }}</strong>&nbsp;<span>revisados</span></div>
     <div class="bar"><div class="bar-fill" [style.width.%]="progress()"></div></div>
     }
@@ -13,7 +13,12 @@
 
 <div class="page">
   <div class="main">
-    @for (j of joins(); track j.signature) {
+    @if (phone() && !loading() && total() > 0) {
+    <div class="phone-progress">
+      <span class="progress-text"><strong>{{ reviewedCount() }} de {{ total() }}</strong>&nbsp;<span>revisados</span></span>
+      <span class="bar"><span class="bar-fill" [style.width.%]="progress()"></span></span>
+    </div>
+    } @for (j of joins(); track j.signature) {
     <div class="join card" animate.enter="anim-fade-in">
       <div class="join-question">{{ joinQuestion(j.kind) }}</div>
       @for (t of [j.first, j.second]; track t.id) {
@@ -71,7 +76,8 @@
           (focus)="guessTarget.set(g.accountId)"
           (blur)="guessTarget.set(null)"
         >
-          <span>{{ accounts.label(g.accountId) }}</span><kbd>↵</kbd>
+          <span class="ellipsis">{{ accounts.label(g.accountId) }}</span>@if (phone()) {<span aria-hidden="true">✓</span>} @else
+          {<kbd>↵</kbd>}
         </button>
         <p class="hint guess-why">{{ reasonOf(g) }}</p>
         @if (guesses().length > 1) {
@@ -87,13 +93,18 @@
             (focus)="guessTarget.set(a.accountId)"
             (blur)="guessTarget.set(null)"
           >
-            <span class="ellipsis">{{ accounts.label(a.accountId) }}</span><kbd>{{ i + 1 }}</kbd>
+            <span class="ellipsis">{{ accounts.label(a.accountId) }}</span>@if (!phone()) {<kbd>{{ i + 1 }}</kbd>}
           </button>
           }
         </div>
         } } @else {
-        <p class="hint">Ainda não tenho palpite{{ item.payeeName ? ' para este favorecido' : '' }}. Digite ou escolha na lista.</p>
-        }
+        <p class="hint">
+          Ainda não tenho palpite{{ item.payeeName ? ' para este favorecido' : '' }}. {{ phone() ? 'Escolha na lista.' : 'Digite ou escolha
+          na lista.' }}
+        </p>
+        } @if (phone()) {
+        <button class="other" type="button" [disabled]="busy()" (click)="picking.set('pending')">Outra categoria…</button>
+        } @else {
         <app-category-picker
           class="picker"
           inline
@@ -104,27 +115,27 @@
           (valueChange)="choose($event)"
           (targetChange)="target.set($event)"
         />
+        }
       </div>
 
       @if (suggestion(); as sg) {
       <div class="suggestion" animate.enter="anim-fade-in">
         <span class="suggestion-text">{{ sg.text }}</span>
-        <button class="link-btn create-rule" (click)="createRule()">Criar regra <kbd>R</kbd></button>
+        <button class="link-btn create-rule" (click)="createRule()">Criar regra @if (!phone()) {<kbd>R</kbd>}</button>
         <button class="link-btn muted" (click)="dismissSuggestion()">Não sugerir</button>
       </div>
       }
       <div class="toggles">
         <button class="toggle extra" [class.on]="extraordinary()" (click)="extraordinary.set(!extraordinary())">
           <span class="checkbox">{{ extraordinary() ? '✓' : '' }}</span>
-          Fora da rotina, só esta
-          <kbd>E</kbd>
+          Fora da rotina, só esta @if (!phone()) {<kbd>E</kbd>}
         </button>
         @if (!suggestion()) {
-        <button class="link-btn create-rule" (click)="createRule()">Criar regra… <kbd>R</kbd></button>
+        <button class="link-btn create-rule" (click)="createRule()">Criar regra… @if (!phone()) {<kbd>R</kbd>}</button>
         }
         <span class="spacer"></span>
         @if (queue().length > 1) {
-        <button class="link-btn muted skip" (click)="next()">Pular <kbd>S</kbd></button>
+        <button class="link-btn muted skip" (click)="next()">Pular @if (!phone()) {<kbd>S</kbd>}</button>
         }
       </div>
     </div>
@@ -152,6 +163,9 @@
           <strong>{{ editTo() === null ? categoryOf(rv) : accounts.label(editTo()) }}</strong
           ><span class="edit-note">{{ editToNote() }}</span>
         </div>
+        @if (phone()) {
+        <button class="other" type="button" [disabled]="busy()" (click)="picking.set('reviewed')">Trocar a categoria…</button>
+        } @else {
         <app-category-picker
           class="picker"
           inline
@@ -162,11 +176,12 @@
           [disabled]="busy()"
           (valueChange)="editAccount.set($event)"
         />
+        }
       </div>
 
       <div class="effect" role="status" [class.payee]="editChanged()">
         <div class="effect-head">
-          <b>{{ editTitle() }}</b>@if (editChanged()) {<span>desfaz com <kbd>Z</kbd></span
+          <b>{{ editTitle() }}</b>@if (editChanged() && !phone()) {<span>desfaz com <kbd>Z</kbd></span
           >}
         </div>
         @if (editEffects().length > 0) {
@@ -183,10 +198,10 @@
       <div class="reviewed-actions">
         <span class="hint edit-hint">Mudar uma revisada pede Salvar: aqui não há próxima para seguir.</span>
         @if (queue().length > 0) {
-        <button class="btn btn-ghost btn-small" (click)="next()">Voltar às pendentes <kbd>Esc</kbd></button>
+        <button class="btn btn-ghost btn-small" (click)="next()">Voltar às pendentes @if (!phone()) {<kbd>Esc</kbd>}</button>
         }
         <button class="btn btn-small save-edit" [class.btn-accent]="editChanged()" [disabled]="!canSave()" (click)="saveEdit()">
-          Salvar alteração <kbd>↵</kbd>
+          Salvar alteração @if (!phone()) {<kbd>↵</kbd>}
         </button>
       </div>
     </div>
@@ -198,7 +213,17 @@
     }
   </div>
 
-  @if (!loading()) {
+  @if (!loading()) { @if (phone()) {
+  <details class="month-details">
+    <summary class="section-title">A revisar · {{ queue().length }} · Revisadas · {{ reviewedCount() }}</summary>
+    <ng-container [ngTemplateOutlet]="monthList" />
+  </details>
+  } @else {
+  <ng-container [ngTemplateOutlet]="monthList" />
+  } }
+</div>
+
+<ng-template #monthList>
   <aside class="side" aria-label="O mês">
     <section class="month-block" aria-labelledby="to-review-title">
       <h2 class="section-title block-title" id="to-review-title">A revisar · {{ queue().length }}</h2>
@@ -242,12 +267,11 @@
         </button>
         }
       </div>
-      <div class="hint reviewed-hint">Clique numa revisada para mudar a decisão aqui mesmo.</div>
+      <div class="hint reviewed-hint">{{ phone() ? 'Toque' : 'Clique' }} numa revisada para mudar a decisão aqui mesmo.</div>
     </section>
     }
   </aside>
-  }
-</div>
+</ng-template>
 
 <div class="toast-area" role="status">
   @if (feedback(); as fb) {
@@ -255,8 +279,21 @@
     <span class="check" aria-hidden="true">✓</span>
     <div class="feedback-text"><strong>{{ fb.title }}</strong><span class="feedback-detail">{{ fb.detail }}</span></div>
     @if (canUndo()) {
-    <button class="link-btn" (click)="undo()">Desfazer <kbd>Z</kbd></button>
+    <button class="link-btn" (click)="undo()">Desfazer @if (!phone()) {<kbd>Z</kbd>}</button>
     }
   </div>
   }
 </div>
+
+@if (picking(); as from) {
+<app-dialog [heading]="from === 'reviewed' ? 'Trocar a categoria' : 'Outra categoria'" phone (closed)="picking.set(null)">
+  <app-category-picker
+    sheet
+    [value]="from === 'reviewed' ? editTo() : null"
+    [direction]="direction()"
+    [exclude]="own()"
+    [disabled]="busy()"
+    (valueChange)="pickOther($event)"
+  />
+</app-dialog>
+}

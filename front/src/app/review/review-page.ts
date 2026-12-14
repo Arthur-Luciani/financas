@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -23,6 +24,8 @@ import { cardKey } from '../shared/keys';
 import { PAGE_SIZE, clampPage, pageCount, pageSlice } from '../shared/pagination';
 import { Pagination } from '../shared/ui/pagination';
 import { RuleDialogStore } from '../shared/rule-dialog-store';
+import { Dialog } from '../shared/ui/dialog';
+import { Viewport } from '../shared/viewport';
 import { editChanged, editLines, editTitle } from './edit';
 import { guessReason } from '../shared/guess';
 import { joinQuestion, suggestionsIn } from './join';
@@ -32,6 +35,9 @@ interface Feedback {
   title: string;
   detail: string;
 }
+
+/** De onde a folha "Outra categoria" foi aberta no celular: a pendente (escolher grava) ou a revisada (troca a categoria). */
+type Picking = 'pending' | 'reviewed';
 
 /** Uma decisão feita nesta revisão, para o "Desfazer" (Z). */
 interface Done {
@@ -61,13 +67,17 @@ interface Done {
  *
  * Atalhos: ↵ = o palpite, 1 e 2 = as alternativas, / = buscar, E = fora da rotina,
  * L = lembrar (só na revisada aberta: só esta / sempre para), T = o nome (o foco no título), R = criar regra (o diálogo), S = pular, Z = desfazer, Esc = voltar para o mês.
+ *
+ * No celular (`Viewport.phone`, #627), a mesma fila no toque: o cartão da vez com o progresso em cima, o palpite em
+ * botão grande, as duas alternativas e "Outra categoria…", que abre a busca numa folha de tela cheia (o `app-dialog`,
+ * que o voltar do Android fecha). Sem as teclas à vista; a lista do mês fica recolhida embaixo do cartão.
  */
 @Component({
   selector: 'app-review-page',
-  imports: [CategoryPicker, EmptyState, Money, Tag, PrivacyToggle, Skeleton, Pagination],
+  imports: [CategoryPicker, Dialog, NgTemplateOutlet, EmptyState, Money, Tag, PrivacyToggle, Skeleton, Pagination],
   templateUrl: './review-page.html',
   styleUrl: './review-page.css',
-  host: { '(document:keydown)': 'onKey($event)' },
+  host: { '(document:keydown)': 'onKey($event)', '[class.phone]': 'phone()' },
 })
 export class ReviewPage {
   private readonly api = inject(ClassificationApi);
@@ -77,6 +87,10 @@ export class ReviewPage {
   private readonly overview = inject(OverviewStore);
   private readonly ruleDialog = inject(RuleDialogStore);
   protected readonly accounts = inject(AccountStore);
+  /** No celular, o cartão no toque (#627). */
+  protected readonly phone = inject(Viewport).phone;
+  /** A folha "Outra categoria" aberta no celular, e para quem; `null` = fechada. */
+  protected readonly picking = signal<Picking | null>(null);
 
   /** Parâmetro de rota `:period`; sem ele, o primeiro mês com pendentes. */
   readonly period = input<string>();
@@ -371,6 +385,7 @@ export class ReviewPage {
     if (this.busy() || id === this.selectedId()) {
       return;
     }
+    this.picking.set(null);
     this.resetOptions();
     this.selectedId.set(id);
   }
@@ -405,6 +420,17 @@ export class ReviewPage {
         origin: document.querySelector<HTMLElement>('.create-rule'),
         review: true,
       });
+    }
+  }
+
+  /** A escolha na folha "Outra categoria" do celular: na pendente grava, na revisada troca a categoria (Salvar grava). */
+  protected pickOther(accountId: number): void {
+    const from = this.picking();
+    this.picking.set(null);
+    if (from === 'reviewed') {
+      this.editAccount.set(accountId);
+    } else if (from === 'pending') {
+      this.choose(accountId);
     }
   }
 
@@ -513,7 +539,8 @@ export class ReviewPage {
   protected onKey(event: KeyboardEvent): void {
     const target = event.target as HTMLElement | null;
     const key = cardKey(event);
-    if (key === null || this.ruleDialog.request() !== null) {
+    // com a folha da categoria aberta, as teclas são dela (o Esc a fecha, não volta para o mês)
+    if (key === null || this.ruleDialog.request() !== null || this.picking() !== null) {
       return;
     }
 
@@ -598,6 +625,7 @@ export class ReviewPage {
   }
 
   private resetOptions(): void {
+    this.picking.set(null);
     this.target.set(null);
     this.guessTarget.set(null);
     this.extraordinary.set(false);

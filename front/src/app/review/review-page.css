@@ -503,7 +503,143 @@
 }
 
 @container page (max-width: 512px) {
-  .guess-alts {
+  :host(:not(.phone)) .guess-alts {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/*
+ * No celular (#627): o cartão no toque. O progresso desce para cima do cartão, o palpite e as alternativas viram alvos
+ * de 44 px ou mais, "Outra categoria…" abre a folha da busca, e a lista do mês fica recolhida embaixo.
+ */
+:host(.phone) .topbar-inner {
+  padding: 4px 16px;
+  gap: 8px;
+}
+
+:host(.phone) .back,
+:host(.phone) .link-btn,
+:host(.phone) .toggle,
+:host(.phone) .btn {
+  min-height: 44px;
+}
+
+:host(.phone) .top-title {
+  font-family: var(--serif);
+  font-size: var(--text-4xl);
+  font-weight: 400;
+}
+
+:host(.phone) .page {
+  padding: 12px 16px calc(96px + env(safe-area-inset-bottom));
+  gap: 14px;
+}
+
+.phone-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.phone-progress .bar {
+  display: block;
+  flex: 1;
+  width: auto;
+}
+
+.phone-progress .bar-fill {
+  display: block;
+  background: var(--ok);
+}
+
+:host(.phone) .current {
+  padding: 16px 16px 12px;
+  gap: 12px;
+}
+
+:host(.phone) .current-head {
+  flex-direction: column;
+  gap: 8px;
+}
+
+:host(.phone) .current-payee {
+  font-size: var(--text-4xl);
+}
+
+:host(.phone) .current-value {
+  align-self: flex-end;
+  font-size: var(--text-6xl);
+}
+
+:host(.phone) .guess {
+  min-height: 56px;
+  color: var(--accent);
+  font-size: var(--text-lg);
+}
+
+:host(.phone) .guess-alt {
+  min-height: 44px;
+}
+
+.other {
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px dashed var(--line-control);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink-soft);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.other:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+:host(.phone) .toggles {
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+:host(.phone) .suggestion {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+:host(.phone) .suggestion-text {
+  flex-basis: 100%;
+}
+
+:host(.phone) .join-actions .btn {
+  min-height: 44px;
+}
+
+.month-details {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.month-details summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.month-details .side {
+  margin-top: 6px;
+}
+
+:host(.phone) .row {
+  min-height: 48px;
+  align-items: center;
+  font-size: var(--text-md);
+}
+
+:host(.phone) .toast-area {
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  width: calc(100% - 32px);
 }

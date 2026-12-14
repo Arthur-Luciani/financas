@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { ACCOUNTS, CINEMA, FUTEBOL, LAZER, MERCADO, account, counter, fact, outcome, transaction } from '../api/testing';
 import { flushAccountRequests } from '../ledger/testing';
 import { Account, ReviewItem, ReviewMonth, ReviewedItem, RuleSuggestion } from '../api/types';
 import { RuleDialogStore } from '../shared/rule-dialog-store';
+import { fakeViewport } from '../shared/viewport.testing';
 import { ReviewPage } from './review-page';
 
 function item(id: number): ReviewItem {
@@ -42,6 +43,7 @@ describe('revisão (tela)', () => {
   let month: ReviewMonth;
   /** o que o back sugere para a transação da vez */
   let suggestions: RuleSuggestion[] = [];
+  let viewport = fakeViewport();
 
   /** Responde as leituras da tela (contas, fila, sugestões, visão geral). */
   function answerReads(): void {
@@ -106,8 +108,9 @@ describe('revisão (tela)', () => {
     accounts = ACCOUNTS;
     suggestions = [];
     month = { pending: [item(1), item(2)], reviewed: [REVIEWED] };
+    viewport = fakeViewport();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), viewport.provider],
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ReviewPage);
@@ -855,6 +858,166 @@ describe('revisão (tela)', () => {
       expect(el.querySelector<HTMLInputElement>('.current .name-input')!.value).toBe('Pendente 56');
       expect(block('A revisar')).toHaveLength(10);
       expect(block('A revisar').find((r) => r.getAttribute('aria-current') === 'true')).toBeDefined();
+    });
+  });
+  describe('no celular, o cartão no toque (#627)', () => {
+    // o voltar que o fechar da folha pede (history.back) chega depois: espera, para não cair no teste seguinte
+    afterEach(() => new Promise((done) => setTimeout(done, 20)));
+
+    async function onPhone(): Promise<void> {
+      viewport.phone.set(true);
+      await withGuesses();
+    }
+
+    function button(label: string): HTMLButtonElement {
+      const found = [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => text(b) === label);
+      if (!found) throw new Error(`botão "${label}" não encontrado`);
+      return found;
+    }
+
+    /** Classifica a 1 com a categoria e devolve a fila sem ela. */
+    async function answerClassified(accountId: number): Promise<void> {
+      const req = classified();
+      expect(req.request.body).toMatchObject({ accountId, scope: 'ONLY_THIS' });
+      req.flush({
+        transaction: transaction({ id: 1, pending: false }),
+        resolution: { name: 'Pessoa Exemplo' },
+        leftTheQueue: [],
+        changeSetId: 3,
+        outcome: outcome({ accountId }),
+      });
+      month = {
+        pending: [item(2)],
+        reviewed: [{ ...REVIEWED, transaction: transaction({ id: 1, pending: false }), how: 'ONLY_THIS' }],
+      };
+      await render();
+    }
+
+    it('um cartão por vez, com o progresso em cima e a lista do mês recolhida', async () => {
+      await onPhone();
+
+      expect(el.querySelectorAll('.current')).toHaveLength(1);
+      expect(text(el.querySelector('.phone-progress .progress-text'))).toBe('0 de 2 revisados');
+      expect(el.querySelector('.topbar .progress-text')).toBeNull();
+      const details = el.querySelector<HTMLDetailsElement>('details.month-details')!;
+      expect(details.open).toBe(false);
+      expect(text(details.querySelector('summary'))).toBe('A revisar · 2 · Revisadas · 0');
+    });
+
+    it('o palpite em destaque, as duas alternativas e "Outra categoria…", sem busca no cartão', async () => {
+      await onPhone();
+
+      expect(text(el.querySelector('.guess'))).toBe('Lazer › Futebol✓');
+      expect(text(el.querySelector('.guess-why'))).toBe('2 das 3 deste favorecido foram Lazer › Futebol.');
+      expect([...el.querySelectorAll('.guess-alt')].map(text)).toEqual(['Lazer › Cinema', 'Mercado']);
+      expect(text(el.querySelector('.current .other'))).toBe('Outra categoria…');
+      expect(el.querySelector('.current app-category-picker')).toBeNull();
+    });
+
+    it('as teclas não aparecem no celular', async () => {
+      await onPhone();
+
+      expect(el.querySelectorAll('kbd')).toHaveLength(0);
+      expect(text(el.querySelector('.skip'))).toBe('Pular');
+    });
+
+    it('tocar no palpite classifica, e a próxima entra sozinha com o progresso andando', async () => {
+      await onPhone();
+      el.querySelector<HTMLButtonElement>('.guess')!.click();
+      await answerClassified(FUTEBOL.id);
+
+      expect(el.querySelectorAll('.current')).toHaveLength(1);
+      expect(block('A revisar')).toHaveLength(1);
+      expect(block('A revisar')[0].getAttribute('aria-current')).toBe('true');
+      expect(text(el.querySelector('.phone-progress .progress-text'))).toBe('1 de 2 revisados');
+      expect(text(el.querySelector('.feedback .feedback-text strong'))).toBe('Pessoa Exemplo → Lazer › Futebol.');
+      expect(text(el.querySelector('.feedback button'))).toBe('Desfazer');
+    });
+
+    it('tocar numa alternativa grava a alternativa', async () => {
+      await onPhone();
+      el.querySelectorAll<HTMLButtonElement>('.guess-alt')[1].click();
+
+      expect(classified().request.body.accountId).toBe(MERCADO.id);
+    });
+
+    it('Desfazer volta o cartão desfeito', async () => {
+      await onPhone();
+      el.querySelector<HTMLButtonElement>('.guess')!.click();
+      await answerClassified(FUTEBOL.id);
+
+      button('Desfazer').click();
+      http.expectOne((r) => r.url === '/api/history/3/undo').flush({ changeSetId: 4 });
+      month = { pending: [item(1), item(2)], reviewed: [] };
+      await render();
+
+      expect(text(el.querySelector('.phone-progress .progress-text'))).toBe('0 de 2 revisados');
+      const open = el.querySelector('details.month-details .row[aria-current="true"]');
+      expect(open).not.toBeNull();
+      expect(el.querySelector('.feedback')).toBeNull();
+    });
+
+    it('sem palpite, só "Outra categoria…", que abre a busca numa folha e grava ao escolher', async () => {
+      viewport.phone.set(true);
+      await render();
+      expect(el.querySelector('.guess')).toBeNull();
+      expect(text(el.querySelector('.guesses .hint'))).toBe('Ainda não tenho palpite para este favorecido. Escolha na lista.');
+
+      button('Outra categoria…').click();
+      await render();
+      const sheet = el.querySelector('app-dialog app-category-picker.sheet');
+      expect(sheet).not.toBeNull();
+      expect(el.querySelector('app-dialog h2')?.textContent).toBe('Outra categoria');
+      [...sheet!.querySelectorAll<HTMLButtonElement>('.row')].find((r) => r.textContent?.includes('Mercado'))!.click();
+      await render();
+
+      expect(classified().request.body.accountId).toBe(MERCADO.id);
+      expect(el.querySelector('app-dialog')).toBeNull();
+    });
+
+    it('o Esc na folha da categoria fecha a folha, não volta para o mês', async () => {
+      viewport.phone.set(true);
+      await render();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+      button('Outra categoria…').click();
+      await render();
+
+      key('Escape', el.querySelector('app-dialog input')!);
+      await render();
+
+      expect(el.querySelector('app-dialog')).toBeNull();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('na revisada, "Trocar a categoria…" abre a folha e a escolha só vai para o Salvar', async () => {
+      viewport.phone.set(true);
+      await render();
+      el.querySelector<HTMLDetailsElement>('details.month-details')!.open = true;
+      await openReviewed();
+
+      button('Trocar a categoria…').click();
+      await render();
+      expect(el.querySelector('app-dialog h2')?.textContent).toBe('Trocar a categoria');
+      const field = el.querySelector<HTMLInputElement>('app-dialog app-category-picker.sheet input')!;
+      field.value = 'fut';
+      field.dispatchEvent(new Event('input'));
+      await new Promise((r) => setTimeout(r, 160));
+      await render();
+      const sheet = el.querySelector('app-dialog app-category-picker.sheet')!;
+      [...sheet.querySelectorAll<HTMLButtonElement>('.row')].find((r) => r.textContent?.includes('Futebol'))!.click();
+      await render();
+
+      expect(el.querySelector('app-dialog')).toBeNull();
+      http.expectNone((r) => r.method === 'POST' && r.url === '/api/review/30');
+      editPreview();
+      expect([...el.querySelectorAll('.edit-to-box > *')].map(text)).toEqual(['Lazer › Futebol', 'era Mercado']);
+    });
+
+    it('no computador, nada muda: a busca no cartão e as teclas', () => {
+      expect(el.querySelector('.current app-category-picker')).not.toBeNull();
+      expect(el.querySelector('details.month-details')).toBeNull();
+      expect(el.querySelector('.phone-progress')).toBeNull();
+      expect(el.querySelectorAll('kbd').length).toBeGreaterThan(0);
     });
   });
 });

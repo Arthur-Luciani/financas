@@ -1,5 +1,6 @@
 // A casca do celular (#627, docs/plan/celular.md, etapa 3): em 390px, sem barra lateral; o topo com o seletor de mês
-// e o olho, e as abas Mês, Revisar e Explorar embaixo. O voltar do Android fecha o painel antes de sair da tela.
+// e o olho, e as abas Mês, Revisar e Explorar embaixo. O voltar do Android fecha o painel antes de sair da tela. A
+// folha de correção (etapa 4) e a Revisar no toque (etapa 6) também ficam aqui.
 import assert from 'node:assert/strict';
 
 import AxeBuilder from '@axe-core/playwright';
@@ -219,3 +220,135 @@ jornada('a folha aberta não tem violação grave de acessibilidade', async ({ p
 });
 
 jornadasDosAtalhos(jornada, { largura: '390px', toque: true });
+
+// A Revisar no toque (#627, etapa 6): um cartão por vez, o palpite em destaque, "Outra categoria…" numa folha, o
+// progresso, o aviso com Desfazer e "Tudo revisado." no fim, sem tecla nenhuma. Nenhum mês da demonstração tem palpite
+// em todas as pendentes: zerar um mês toca no palpite quando há e, sem ele, em "Outra categoria…" e numa categoria.
+
+/** A resposta da classificação de uma pendente na revisão. */
+const classificou = (page) => page.waitForResponse((r) => r.request().method() === 'POST' && /\/api\/review\/\d+$/.test(r.url()));
+
+/** Desfaz pela API, da última para a primeira: a demonstração fica como estava para as outras jornadas. */
+async function desfazer(alteracoes) {
+  for (const id of [...alteracoes].reverse()) await api(`/history/${id}/undo`, { metodo: 'POST' });
+}
+
+/** Os alvos do cartão têm 44px de altura, e nada passa da largura. */
+async function conferirAlvos(page) {
+  for (const alvo of await page.locator('.current button:visible').all()) {
+    const caixa = await alvo.boundingBox();
+    assert.ok(caixa.height >= 44, `alvo pequeno: ${await alvo.innerText()} ${JSON.stringify(caixa)}`);
+  }
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nada passa da largura');
+}
+
+jornada('a Revisar zera um mês só no toque, com o progresso e "Tudo revisado.", e o número da aba Revisar acompanha', async ({ page }) => {
+  const meses = (await api('/overview')).toReview;
+  const { period: periodo, count } = [...meses].sort((a, b) => a.count - b.count)[0];
+  const antes = meses.reduce((soma, r) => soma + r.count, 0);
+  const mes = await api(`/review?month=${periodo}`);
+  const total = mes.pending.length + mes.reviewed.length;
+  const alteracoes = [];
+  try {
+    await abrir(page, `/revisar/${periodo}`);
+    const progresso = page.locator('.phone-progress .progress-text');
+    assert.equal(texto(await progresso.innerText()), `${mes.reviewed.length} de ${total} revisados`);
+    assert.equal(await page.locator('kbd:visible').count(), 0, 'nenhuma tecla à vista');
+    await conferirAlvos(page);
+
+    for (let feitas = 1; feitas <= mes.pending.length; feitas++) {
+      await page.locator('.current').waitFor();
+      const resposta = classificou(page);
+      if ((await page.locator('.current .guess').count()) > 0) {
+        await page.locator('.current .guess').tap();
+      } else {
+        await page.locator('.current .other').tap();
+        const folhaDaCategoria = page.locator('app-dialog', { has: page.locator('app-category-picker.sheet') });
+        // os grupos vêm fechados: abre o primeiro e toca na primeira subcategoria
+        await folhaDaCategoria.locator('.sheet-body .row').first().tap();
+        await folhaDaCategoria.locator('.sheet-body .row.sub').first().tap();
+      }
+      const r = await resposta;
+      assert.ok(r.ok());
+      alteracoes.push((await r.json()).changeSetId);
+      await page.waitForFunction(
+        (esperado) => document.querySelector('.phone-progress .progress-text')?.textContent?.replace(/\s+/g, ' ').trim() === esperado,
+        `${mes.reviewed.length + feitas} de ${total} revisados`,
+      );
+      await page.locator('.feedback').getByRole('button', { name: 'Desfazer' }).waitFor();
+    }
+
+    await page.getByText('Tudo revisado.', { exact: true }).waitFor();
+    assert.equal(texto(await progresso.innerText()), `${total} de ${total} revisados`);
+    assert.equal((await api(`/review?month=${periodo}`)).pending.length, 0, 'o mês zerou');
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+    const resultado = await new AxeBuilder({ page }).include('app-review-page').analyze();
+    const graves = resultado.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert.deepEqual(graves.map((v) => `${v.id}: ${v.help} → ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), []);
+
+    await page.locator('app-empty-state .btn').tap();
+    await page.waitForURL(new RegExp(`/mes/${periodo}`));
+    await page.waitForFunction(
+      ([seletor, esperado]) => (document.querySelector(seletor)?.textContent?.trim() ?? '0') === String(esperado),
+      ['app-tab-bar a.tab[href="/revisar"] .count', antes - count],
+    );
+  } finally {
+    await desfazer(alteracoes);
+  }
+});
+
+jornada('na Revisar, Pular leva à próxima, o palpite classifica e o Desfazer volta o cartão', async ({ page }) => {
+  const periodo = await mesComPalpite();
+  const fila = (await api(`/review?month=${periodo}`)).pending;
+  assert.ok(fila.length >= 2, 'o mês tem mais de uma pendente');
+  const alteracoes = [];
+  try {
+    await abrir(page, `/revisar/${periodo}`);
+    const aberta = () => page.locator('details.month-details .row[aria-current="true"] .row-desc').innerText();
+    const primeira = await aberta();
+    await page.locator('.current .skip').tap();
+    await page.waitForFunction((antes) => document.querySelector('details.month-details .row[aria-current="true"] .row-desc')?.textContent?.trim() !== antes, primeira);
+
+    // a pendente com palpite, pela lista do mês (recolhida embaixo do cartão)
+    const alvo = fila.find((i) => i.guesses.length > 0);
+    await page.locator('details.month-details summary').tap();
+    await page.locator('details.month-details .month-block').first().locator('.row', { hasText: alvo.name }).first().tap();
+    await page.locator('.current .guess').waitFor();
+    await conferirAlvos(page);
+    const resultado = await new AxeBuilder({ page }).include('app-review-page').analyze();
+    const graves = resultado.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert.deepEqual(graves.map((v) => `${v.id}: ${v.help} → ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), []);
+
+    const resposta = classificou(page);
+    await page.locator('.current .guess').tap();
+    const r = await resposta;
+    alteracoes.push((await r.json()).changeSetId);
+    const aviso = page.locator('.feedback');
+    await aviso.waitFor();
+    const desfeito = page.waitForResponse((x) => /\/api\/history\/\d+\/undo$/.test(x.url()));
+    await aviso.getByRole('button', { name: 'Desfazer' }).tap();
+    assert.ok((await desfeito).ok());
+    alteracoes.pop();
+    await page.waitForFunction((nome) => document.querySelector('details.month-details .row[aria-current="true"] .row-desc')?.textContent?.trim() === nome, alvo.name);
+    await page.locator('.current .guess').waitFor();
+  } finally {
+    await desfazer(alteracoes);
+  }
+});
+
+jornada('a folha da categoria da Revisar não tem violação grave de acessibilidade, e o voltar a fecha', async ({ page }) => {
+  const periodo = (await api('/overview')).toReview[0].period;
+  await abrir(page, `/revisar/${periodo}`);
+  await page.locator('.current .other').tap();
+  const folhaDaCategoria = page.locator('app-dialog', { has: page.locator('app-category-picker.sheet') });
+  await folhaDaCategoria.locator('.sheet-body .row').first().waitFor();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  const resultado = await new AxeBuilder({ page }).analyze();
+  const graves = resultado.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert.deepEqual(graves.map((v) => `${v.id}: ${v.help} → ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), []);
+
+  // o voltar fecha a folha da categoria sem sair da Revisar
+  await page.evaluate(() => history.back());
+  await folhaDaCategoria.waitFor({ state: 'detached' });
+  assert.match(new URL(page.url()).pathname, new RegExp(`/revisar/${periodo}`));
+});
