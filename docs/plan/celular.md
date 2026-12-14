@@ -857,12 +857,16 @@ aplicam (a etapa é só do front).
 **Pendências.**
 - O resumo do `details` repete o "A revisar · N" do título do bloco logo abaixo → descartada (o título nomeia o bloco
   e é o mesmo do computador; tirá-lo pediria outro template para a lista).
-- `/code-review`: tocar numa linha da lista recolhida trocava o cartão fora da vista → resolvida aqui (o cartão volta
-  à vista); a folha ficava aberta e as teclas mudas quando a janela passava de 760 px → resolvida aqui (a folha só vale
+- `/code-review`: tocar numa linha da lista recolhida trocava o cartão fora da vista → resolvida aqui (a tela volta
+  ao topo, com o progresso e o cartão); a folha ficava aberta e as teclas mudas quando a janela passava de 760 px → resolvida aqui (a folha só vale
   no celular e fecha); a escolha na folha valia para a transação da vez, mesmo que a fila tivesse mudado com ela
   aberta → resolvida aqui (só vale para a de quando a folha abriu); o resumo do `details` perdia o marcador ▸ →
   resolvida aqui; a jornada achava a pendente com palpite só pelo nome e supunha um grupo com subcategorias e uma
   pendente por toque → resolvida aqui.
+- Nos prints, a barra do topo da Revisar (fixa no topo) passava por baixo da faixa da demonstração ao rolar, também no
+  computador → resolvida aqui (`styles/content.css`: com a faixa, ela para embaixo dela, como o painel lateral).
+- `revisar.e2e.mjs`, citado em "Onde mexe", não mudou: as jornadas dele são de computador e continuam passando; as de
+  390 px ficam no `celular.e2e.mjs`, que já abre o navegador como celular → resolvida (aqui, no `celular.e2e.mjs`).
 
 ## 7. Explorar: busca e cartões vivos
 

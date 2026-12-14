@@ -401,9 +401,10 @@ export class ReviewPage {
     }
     this.resetOptions();
     this.selectedId.set(id);
-    // no celular, a lista fica embaixo do cartão: o cartão novo volta à vista
+    // no celular, a lista fica embaixo do cartão: a tela volta ao topo, com o progresso e o cartão novo (a barra do topo
+    // é fixa e cobriria o começo do cartão)
     if (this.phone()) {
-      this.host.nativeElement.querySelector('.main')?.scrollIntoView?.({ block: 'start' });
+      this.host.nativeElement.ownerDocument.scrollingElement?.scrollTo?.({ top: 0 });
     }
   }
 
