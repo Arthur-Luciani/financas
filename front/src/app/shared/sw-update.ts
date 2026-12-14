@@ -75,7 +75,6 @@ export class ShellUpdateStore {
     await this.sw?.activateUpdate().catch(() => false);
     this.reload();
   }
-
 }
 
 /**
