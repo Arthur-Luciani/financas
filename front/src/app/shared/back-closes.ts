@@ -1,4 +1,5 @@
 import { DOCUMENT, DestroyRef, Injectable, inject } from '@angular/core';
+import { Router } from '@angular/router';
 
 import { Viewport } from './viewport';
 
@@ -17,11 +18,16 @@ interface Layer {
  * Fechar pelo × chama o `release` que o `push` devolveu: tira a entrada, para o voltar seguinte não cair num passo
  * vazio.
  *
+ * A camada que fechou porque a tela mudou (uma aba, um link de dentro do painel) não pode voltar: desfaria a
+ * navegação. A entrada dela fica no histórico, órfã, e o voltar que cai nela passa direto para a de baixo, que tem a
+ * mesma URL.
+ *
  * Só no celular: no computador, `push` não faz nada e o voltar do navegador continua mudando de tela.
  */
 @Injectable({ providedIn: 'root' })
 export class BackCloses {
   private readonly viewport = inject(Viewport);
+  private readonly router = inject(Router, { optional: true });
   private readonly history: History | null = inject(DOCUMENT).defaultView?.history ?? null;
   private readonly layers: Layer[] = [];
   private nextId = 1;
@@ -53,8 +59,8 @@ export class BackCloses {
       const at = this.layers.indexOf(layer);
       if (at < 0) return; // já fechada pelo voltar
       this.layers.splice(at, 1);
-      // só desfaz a entrada que ainda é a de agora: se a tela mudou, voltar levaria à tela anterior
-      if (this.current() === layer.id) {
+      // só desfaz a entrada que ainda é a de agora e sem navegação a caminho: voltar levaria à tela anterior
+      if (this.current() === layer.id && !this.router?.currentNavigation()) {
         this.ownBacks++;
         history.back();
       }
@@ -67,8 +73,13 @@ export class BackCloses {
       this.ownBacks--;
       return;
     }
-    const here = this.current() ?? 0;
-    while (this.layers.length > 0 && this.layers[this.layers.length - 1].id > here) {
+    const here = this.current();
+    if (here !== null && !this.layers.some((l) => l.id === here)) {
+      // a entrada de uma camada que já fechou: a de baixo tem a mesma URL, e o voltar passa direto
+      this.history?.back();
+      return;
+    }
+    while (this.layers.length > 0 && this.layers[this.layers.length - 1].id > (here ?? 0)) {
       this.layers.pop()!.close();
     }
   }

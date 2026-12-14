@@ -26,6 +26,14 @@ import { TopBar } from './shared/ui/top-bar';
 
 /** As telas por mês (`/<tela>/<mês>`): no celular, o seletor de mês fica no topo. */
 const BY_MONTH = new Set(['mes', 'transacoes', 'recorrentes', 'tendencias']);
+/** As que, sem mês na URL, abrem no último mês com dado (`OverviewStore.lastMonth`). */
+const LAST_MONTH_BY_DEFAULT = new Set(['mes', 'transacoes']);
+
+/** Um id da query (`?favorecido=3`): como as Transações o leem, só inteiro positivo vale. */
+function idParam(value: string | null): boolean {
+  const id = Number(value);
+  return value !== null && Number.isInteger(id) && id > 0;
+}
 
 /**
  * Casca do app: barra lateral (as Visões e os Cadastros, o "A fazer", sincronizar, versão nova e a
@@ -92,18 +100,16 @@ export class App {
     })),
   );
 
-  /** O seletor de mês do topo: nas telas por mês, a base e o mês aberto (sem mês na URL, o último com dado). */
+  /**
+   * O seletor de mês do topo: nas telas por mês, a base e o mês aberto. Sem mês na URL, o Mês e as Transações abrem no
+   * último com dado; Tendências e Recorrentes escolhem o mês pela resposta delas, e aí o seletor fica na tela.
+   */
   protected readonly month = computed(() => {
     const [screen, period] = this.path().split('/').filter(Boolean);
-    if (!BY_MONTH.has(screen) || this.allDates()) {
+    if (!BY_MONTH.has(screen) || this.allDates() || (!period && !LAST_MONTH_BY_DEFAULT.has(screen))) {
       return { base: null, current: null, prefix: '' };
     }
-    const tendencias = screen === 'tendencias';
-    return {
-      base: '/' + screen,
-      current: period ?? (tendencias ? null : this.overview.lastMonth()),
-      prefix: tendencias ? 'até' : '',
-    };
+    return { base: '/' + screen, current: period ?? this.overview.lastMonth(), prefix: screen === 'tendencias' ? 'até' : '' };
   });
 
   constructor() {
@@ -127,7 +133,7 @@ export class App {
         }
         this.path.set(now);
         const query = this.router.parseUrl(this.router.url).queryParamMap;
-        this.allDates.set(now.startsWith('/transacoes') && (query.has('favorecido') || query.has('conta')));
+        this.allDates.set(now.startsWith('/transacoes') && (idParam(query.get('favorecido')) || idParam(query.get('conta'))));
         this.immersive.set(this.router.url.startsWith('/revisar'));
         if (this.router.parseUrl(this.router.url).queryParamMap.has('atualizacao')) {
           // a abertura pela bandeja não é de quem clicou: sem a transição, como o favorecido aberto pela URL

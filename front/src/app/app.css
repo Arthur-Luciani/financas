@@ -279,8 +279,8 @@
     max(16px, env(safe-area-inset-left));
 }
 
-/* o seletor de mês do topo é o da tela: o do cabeçalho dela não se repete */
-.phone-shell .content ::ng-deep app-page-header > app-month-switcher {
+/* com o seletor de mês no topo, o do cabeçalho da tela não se repete */
+.phone-shell.top-months .content ::ng-deep app-page-header > app-month-switcher {
   display: none;
 }
 

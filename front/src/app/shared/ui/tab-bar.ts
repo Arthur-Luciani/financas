@@ -38,7 +38,7 @@ export interface TabItem {
               }
             </svg>
             @if (t.count) {
-              <span class="count" [attr.aria-label]="t.count + ' pendentes'">{{ t.count }}</span>
+              <span class="count" [attr.aria-label]="t.count + (t.count === 1 ? ' pendente' : ' pendentes')">{{ t.count }}</span>
             } @else if (t.dot) {
               <span class="dot" role="img" [attr.aria-label]="t.dotLabel ?? 'novidade'"></span>
             }

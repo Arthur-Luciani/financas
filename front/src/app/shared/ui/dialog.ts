@@ -2,6 +2,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   afterNextRender,
   booleanAttribute,
   inject,
@@ -179,8 +180,19 @@ export class Dialog {
       // o conteúdo que já pôs o foco num campo fica com ele
       if (!this.box().nativeElement.contains(document.activeElement)) this.box().nativeElement.focus();
     });
-    // no celular, o voltar do Android é o ‹: quem abriu decide fechar; fechado por outro caminho, a entrada sai
-    const release = inject(BackCloses).push(() => this.closed.emit());
+    // no celular, o voltar do Android é o ‹: quem abriu decide fechar; fechado por outro caminho, a entrada sai.
+    // Se quem abriu não fechou (o diálogo de regra salvando), o diálogo continua e o voltar seguinte vale de novo.
+    const back = inject(BackCloses);
+    const injector = inject(Injector);
+    let release: () => void = () => undefined;
+    const arm = (): void => {
+      release = back.push(() => {
+        this.closed.emit();
+        // fechado, o diálogo some antes de renderizar de novo, e isto não roda
+        afterNextRender(arm, { injector });
+      });
+    };
+    arm();
     inject(DestroyRef).onDestroy(() => {
       release();
       if (this.restoreFocus() && before?.isConnected) before.focus();

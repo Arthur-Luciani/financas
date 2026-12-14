@@ -81,5 +81,5 @@ export const routes: Routes = [
   { path: 'componentes', loadComponent: () => import('./shared/ui/components-page').then((m) => m.ComponentsPage), title: 'Componentes' },
   { matcher: withPeriod('transacoes'), component: TransactionsPage, title: 'Transações' },
   { matcher: withPeriod('recorrentes'), component: RecurringPage, title: 'Recorrentes' },
-  { path: '**', redirectTo: 'inicio' },
+  { path: '**', redirectTo: toStart },
 ];

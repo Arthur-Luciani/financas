@@ -246,9 +246,20 @@ describe('casca do app no celular', () => {
     await open('/categorias');
     expect(el.querySelector('app-top-bar app-month-switcher')).toBeNull();
 
-    // Transações de um favorecido valem sem período
+    // Transações de um favorecido valem sem período; um id que não vale, não
     await open('/transacoes?favorecido=3');
     expect(el.querySelector('app-top-bar app-month-switcher')).toBeNull();
+    expect(el.querySelector('.phone-shell')!.classList).not.toContain('top-months');
+    await open('/transacoes?conta=abc');
+    expect(el.querySelector('app-top-bar app-month-switcher')).not.toBeNull();
+    expect(el.querySelector('.phone-shell')!.classList).toContain('top-months');
+
+    // sem mês na URL, Tendências e Recorrentes escolhem o mês pela resposta: o seletor fica na tela
+    await open('/tendencias');
+    expect(el.querySelector('app-top-bar app-month-switcher')).toBeNull();
+    await open('/tendencias/2026-09');
+    expect(el.querySelector('app-top-bar app-month-switcher a.on')?.getAttribute('href')).toBe('/tendencias/2026-09');
+    expect(el.querySelector('app-top-bar .prefix')?.textContent?.trim()).toBe('até');
   });
 
   it('o número do Revisar soma as pendências de todos os meses e some com zero', async () => {

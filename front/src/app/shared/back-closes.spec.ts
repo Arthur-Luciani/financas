@@ -76,4 +76,18 @@ describe('voltar fecha o de cima', () => {
     expect(history.length).toBe(length);
     expect(closed).toEqual([]);
   });
+
+  it('a camada que fechou porque a tela mudou não volta; o voltar que cai na entrada dela passa direto', async () => {
+    const closed: string[] = [];
+    const release = back.push(() => closed.push('painel'));
+    // a tela mudou: o roteador pôs a entrada dele por cima
+    history.pushState({ navigationId: 2 }, '');
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(history.state).toEqual({ navigationId: 2 });
+
+    await pressBack(); // cai na entrada órfã, que volta mais uma
+    await vi.waitFor(() => expect(history.state ?? {}).not.toHaveProperty('cofreCamada'));
+    expect(closed).toEqual([]);
+  });
 });

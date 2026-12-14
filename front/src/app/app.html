@@ -10,7 +10,7 @@
 } @else if (immersive()) {
 <router-outlet />
 } @else if (phone()) {
-<div class="phone-shell" [class.with-demo]="mode.demo()">
+<div class="phone-shell" [class.with-demo]="mode.demo()" [class.top-months]="month().base !== null">
   <app-top-bar class="phone-top" [base]="month().base" [current]="month().current" [prefix]="month().prefix" />
   <main class="content">
     <div class="content-inner">
