@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.21.0](https://github.com/Arthur-Luciani/financas/compare/v1.20.0...v1.21.0) (2026-12-14)
+
+
+### Features
+
+* **bandeja:** liga o Ollama no endereço configurado em Sistema ([#622](https://github.com/Arthur-Luciani/financas/issues/622)) ([ec966eb](https://github.com/Arthur-Luciani/financas/commit/ec966ebcc8fa7f6ebe0780006ef9b85601294b47)), closes [#620](https://github.com/Arthur-Luciani/financas/issues/620)
+
 ## [1.20.0](https://github.com/Arthur-Luciani/financas/compare/v1.19.0...v1.20.0) (2026-12-11)
 
 
