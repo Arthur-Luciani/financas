@@ -132,4 +132,39 @@ describe('casca do app', () => {
     expect(el.querySelector('.lock-demo')).toBeNull();
     expect(document.title).toBe('Cofre');
   });
+
+  describe('sem resposta do Cofre na primeira carga', () => {
+    function failOverview(): void {
+      const http = TestBed.inject(HttpTestingController);
+      http.match((r) => r.url.startsWith('/api/overview')).forEach((r) => r.flush(null, { status: 0, statusText: 'Unknown Error' }));
+    }
+
+    it('mostra "Não consegui falar com o Cofre", e "Tentar de novo" recarrega a primeira carga', async () => {
+      await TestBed.inject(Router).navigateByUrl('/mes');
+      failOverview();
+      fixture.detectChanges();
+
+      expect(el.querySelector('.unreachable')!.textContent).toContain('Não consegui falar com o Cofre');
+      expect(el.querySelector('aside.sidebar')).toBeNull();
+
+      const http = TestBed.inject(HttpTestingController);
+      const retry = [...el.querySelectorAll('.unreachable button')].find((b) =>
+        b.textContent!.includes('Tentar de novo'),
+      ) as HTMLButtonElement;
+      retry.click();
+      const again = http.match((r) => r.url.startsWith('/api/overview'));
+      expect(again.length).toBe(1);
+    });
+
+    it('um 502 do tailscale serve (o jar parado) também', async () => {
+      await TestBed.inject(Router).navigateByUrl('/mes');
+      const http = TestBed.inject(HttpTestingController);
+      http
+        .match((r) => r.url.startsWith('/api/overview'))
+        .forEach((r) => r.flush('Bad Gateway', { status: 502, statusText: 'Bad Gateway' }));
+      fixture.detectChanges();
+
+      expect(el.querySelector('.unreachable')).not.toBeNull();
+    });
+  });
 });

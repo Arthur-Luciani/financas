@@ -1,6 +1,13 @@
 @if (mode.demo()) {
 <div class="demo-banner" role="status">Demonstração: dados fictícios</div>
-} @if (immersive()) {
+} @if (overview.unreachable()) {
+<main class="unreachable">
+  <app-empty-state size="large" title="Não consegui falar com o Cofre">
+    Confira se o PC está ligado e o Tailscale do celular conectado.
+    <button emptyActions class="btn btn-accent" (click)="overview.refresh()">Tentar de novo</button>
+  </app-empty-state>
+</main>
+} @else if (immersive()) {
 <router-outlet />
 } @else {
 <div class="shell">
@@ -72,3 +79,4 @@
 <app-rule-dialog />
 <app-update-panel />
 <app-toast />
+<app-shell-update-notice />

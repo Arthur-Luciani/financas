@@ -13,7 +13,9 @@ import dev.financas.boot.support.FlowTest;
 /**
  * O Cofre serve a SPA: as rotas do Angular (F5, link direto) caem no {@code index.html}, sempre
  * sem cache, e a API continua respondendo 404 no formato dela. O {@code index.html} dos testes está
- * em {@code src/test/resources/static}, para o teste não depender do build do front.
+ * em {@code src/test/resources/static}, para o teste não depender do build do front, junto com os
+ * arquivos do app instalável (ADR-0023, item 1): o service worker e o manifest sem cache, a API sem
+ * guardar nada.
  */
 class SpaFlowTest extends FlowTest {
 
@@ -28,6 +30,48 @@ class SpaFlowTest extends FlowTest {
 		assertThat(MediaType.parseMediaType(page.contentType()).isCompatibleWith(MediaType.TEXT_HTML)).isTrue();
 		assertThat(page.body()).contains("<app-root>");
 		assertThat(page.cacheControl()).isEqualTo("no-cache");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "/ngsw-worker.js", "/ngsw.json", "/safety-worker.js", "/manifest.webmanifest" })
+	void installableShellFilesAreNeverCached(String path) {
+		Page page = get(path);
+
+		assertThat(page.status()).isEqualTo(200);
+		assertThat(page.cacheControl()).isEqualTo("no-cache");
+	}
+
+	@Test
+	void manifestHasItsOwnMediaType() {
+		Page page = get("/manifest.webmanifest");
+
+		assertThat(page.contentType()).isNotNull();
+		assertThat(MediaType.parseMediaType(page.contentType()).isCompatibleWith(MediaType.parseMediaType("application/manifest+json")))
+			.isTrue();
+	}
+
+	@Test
+	void hashedFilesKeepTheBrowserCache() {
+		Page page = get("/main-TESTE123.js");
+
+		assertThat(page.status()).isEqualTo(200);
+		assertThat(page.cacheControl()).isNull();
+	}
+
+	@Test
+	void apiIsNeverStored() {
+		Page page = get("/api/health");
+
+		assertThat(page.status()).isEqualTo(200);
+		assertThat(page.cacheControl()).isEqualTo("no-store");
+	}
+
+	@Test
+	void apiErrorsAreNeverStoredEither() {
+		Page page = get("/api/nada");
+
+		assertThat(page.status()).isEqualTo(404);
+		assertThat(page.cacheControl()).isEqualTo("no-store");
 	}
 
 	@Test

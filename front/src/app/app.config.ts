@@ -1,6 +1,7 @@
-import { ApplicationConfig, Injectable, inject, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, Injectable, inject, isDevMode, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { provideHttpClient } from '@angular/common/http';
+import { provideServiceWorker } from '@angular/service-worker';
 import {
   ActivatedRouteSnapshot,
   RouterStateSnapshot,
@@ -49,5 +50,8 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(),
     provideRouter(routes, withComponentInputBinding(), withViewTransitions({ onViewTransitionCreated: skipOnSameScreen })),
     { provide: TitleStrategy, useClass: CofreTitleStrategy },
+    // o app instalável (ADR-0023, item 1): o service worker guarda só a casca, nunca a API; fora do build
+    // de produção, não existe
+    provideServiceWorker('ngsw-worker.js', { enabled: !isDevMode(), registrationStrategy: 'registerWhenStable:30000' }),
   ],
 };

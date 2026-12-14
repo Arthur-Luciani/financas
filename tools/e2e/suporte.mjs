@@ -91,7 +91,8 @@ export function jornadas() {
 
   return function jornada(nome, corpo) {
     test(nome, async () => {
-      const contexto = await navegador.newContext({ viewport: VIEWPORT_PC, locale: 'pt-BR' });
+      // o service worker do app instalável não vale nas jornadas (ADR-0023, item 1): cada uma fala direto com o jar
+      const contexto = await navegador.newContext({ viewport: VIEWPORT_PC, locale: 'pt-BR', serviceWorkers: 'block' });
       // só a demonstração: nada de rede de fora (data: e blob: seguem, são da própria página)
       await contexto.route((url) => /^https?:$/.test(url.protocol) && url.origin !== BASE, (rota) => rota.abort());
       const page = await contexto.newPage();
