@@ -22,6 +22,19 @@
   }
 }
 
+/* a folha do celular (#627) sobe de baixo e desce ao sair */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+
 @keyframes slide-out-right {
   to {
     transform: translateX(100%);

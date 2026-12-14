@@ -18,6 +18,7 @@ import {
   Preview,
   Resolution,
   ReviewEdit,
+  ReviewGuess,
   ReviewEditPreview,
   ReviewEditResult,
   ReviewMonth,
@@ -181,6 +182,11 @@ export class ClassificationApi {
 
   ruleHistory(id: number): Observable<ChangeSet[]> {
     return this.http.get<ChangeSet[]>(`/api/rules/${id}/history`);
+  }
+
+  /** Os palpites de categoria de uma transação qualquer (até 3, só com base; a mesma heurística da revisão). */
+  guesses(transactionId: number): Observable<ReviewGuess[]> {
+    return this.http.get<ReviewGuess[]>(`/api/transactions/${transactionId}/guesses`);
   }
 
   ruleSuggestions(transactionId: number): Observable<RuleSuggestion[]> {

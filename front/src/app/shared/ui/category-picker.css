@@ -358,3 +358,46 @@ kbd {
   color: var(--ink-muted);
   font-weight: 600;
 }
+
+/* numa folha própria (a "Outra categoria…" do celular): a busca no topo, a lista rola e ocupa o resto, alvos de 44px */
+:host(.sheet) {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.sheet-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.sheet-body .search {
+  height: 48px;
+}
+
+/* 16px: o iOS não dá zoom no campo */
+.sheet-body .search input,
+.sheet-body .foot input {
+  font-size: var(--text-xl);
+}
+
+.sheet-body .options {
+  padding: 4px 6px;
+}
+
+.sheet-body .row,
+.sheet-body .row.sub,
+.sheet-body .foot input,
+.sheet-body .foot button {
+  height: auto;
+  min-height: 44px;
+}
+
+.sheet-body .row {
+  font-size: var(--text-lg);
+}

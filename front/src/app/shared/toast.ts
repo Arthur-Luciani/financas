@@ -66,9 +66,12 @@ export class ToastStore {
       font-size: var(--text-md);
       box-shadow: var(--shadow-dark);
       display: flex;
-      gap: 10px;
+      /* estreito (o celular), o detalhe e o botão descem em vez de espremer o texto em colunas */
+      flex-wrap: wrap;
+      gap: 4px 10px;
       align-items: baseline;
       max-width: 90vw;
+      width: max-content;
     }
     strong {
       font-weight: 600;
