@@ -7,7 +7,7 @@ import { mkdirSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { join } from 'node:path';
 
-import { VIEWPORT_PC } from '../comprovar-pr.mjs';
+import { VIEWPORT_CELULAR, VIEWPORT_PC } from '../comprovar-pr.mjs';
 
 export const BASE = new URL(process.env.E2E_BASE ?? 'http://127.0.0.1:7321').origin;
 const SAIDA = process.env.E2E_SAIDA;
@@ -78,9 +78,10 @@ export async function mesFechado() {
 
 /**
  * O navegador do arquivo: `jornada(nome, async ({ page }) => {})` abre uma página nova (pt-BR, 1440×900, sem rede
- * de fora) e, se a jornada falhar, guarda um print em E2E_SAIDA antes de relançar o erro.
+ * de fora) e, se a jornada falhar, guarda um print em E2E_SAIDA antes de relançar o erro. Com `{ celular: true }`, a
+ * página é a de um celular (390×844, toque), como os prints do comprovar-pr.
  */
-export function jornadas() {
+export function jornadas({ celular = false } = {}) {
   let playwright;
   let navegador;
   before(async () => {
@@ -92,7 +93,13 @@ export function jornadas() {
   return function jornada(nome, corpo) {
     test(nome, async () => {
       // o service worker do app instalável não vale nas jornadas (ADR-0023, item 1): cada uma fala direto com o jar
-      const contexto = await navegador.newContext({ viewport: VIEWPORT_PC, locale: 'pt-BR', serviceWorkers: 'block' });
+      const contexto = await navegador.newContext({
+        viewport: celular ? VIEWPORT_CELULAR : VIEWPORT_PC,
+        isMobile: celular,
+        hasTouch: celular,
+        locale: 'pt-BR',
+        serviceWorkers: 'block',
+      });
       // só a demonstração: nada de rede de fora (data: e blob: seguem, são da própria página)
       await contexto.route((url) => /^https?:$/.test(url.protocol) && url.origin !== BASE, (rota) => rota.abort());
       const page = await contexto.newPage();

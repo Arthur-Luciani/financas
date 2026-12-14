@@ -7,6 +7,10 @@ import { RecurringPage } from './recurring/recurring-page';
 import type { SystemSection } from './system/system-page';
 import { MonthPage } from './transaction/month-page';
 import { TransactionsPage } from './transaction/transactions-page';
+import { Viewport } from './shared/viewport';
+
+/** A página inicial: no celular, o Mês (#627, a aba de abrir); no computador, o Início. */
+const toStart: RedirectFunction = () => (inject(Viewport).phone() ? '/mes' : '/inicio');
 
 /** A Conta virou o Início (ADR-0027, item 3): `/conta` e `/conta/:accountId` levam a ele, com a conta. */
 const toHome: RedirectFunction = ({ params }) => {
@@ -44,8 +48,8 @@ function withPeriod(path: string): UrlMatcher {
 }
 
 export const routes: Routes = [
-  // a página inicial é o Início: o ciclo da última sincronização, e dali para onde foi
-  { path: '', pathMatch: 'full', redirectTo: 'inicio' },
+  // a página inicial é o Início (o ciclo da última sincronização, e dali para onde foi); no celular, o Mês
+  { path: '', pathMatch: 'full', redirectTo: toStart },
   // sem :period, o Mês abre no último mês com dado
   { matcher: withPeriod('mes'), component: MonthPage, title: 'Mês' },
   // sem :period, a janela termina no último mês fechado com dado (R5); carregada sob demanda
@@ -71,6 +75,8 @@ export const routes: Routes = [
   { path: 'celular', redirectTo: toSystem('celular') },
   { path: 'sobre', redirectTo: toSystem('versao') },
   { path: 'atividade', redirectTo: toSystem('historico') },
+  // o Explorar do celular (#627); existe também no computador, para um link do celular aberto no PC não cair no Início
+  { path: 'explorar', loadComponent: () => import('./explore/explore-page').then((m) => m.ExplorePage), title: 'Explorar' },
   // catálogo de componentes (referência, fora do menu)
   { path: 'componentes', loadComponent: () => import('./shared/ui/components-page').then((m) => m.ComponentsPage), title: 'Componentes' },
   { matcher: withPeriod('transacoes'), component: TransactionsPage, title: 'Transações' },

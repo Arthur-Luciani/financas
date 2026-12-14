@@ -11,6 +11,8 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { BackCloses } from '../back-closes';
+
 let nextId = 0;
 
 /**
@@ -20,7 +22,8 @@ let nextId = 0;
  * #393), o foco ao abrir, o Tab preso dentro e o Esc e o clique no véu, que avisam quem abriu (`closed`).
  *
  * Quem usa decide o conteúdo, o que salvar (Ctrl+Enter, se houver) e se o foco volta sozinho ao fechar
- * (`restoreFocus`; o diálogo de regra devolve ao painel, pelo store).
+ * (`restoreFocus`; o diálogo de regra devolve ao painel, pelo store). No celular, o voltar do Android também avisa
+ * (`closed`), como o ‹ (`BackCloses`).
  */
 @Component({
   selector: 'app-dialog',
@@ -176,7 +179,10 @@ export class Dialog {
       // o conteúdo que já pôs o foco num campo fica com ele
       if (!this.box().nativeElement.contains(document.activeElement)) this.box().nativeElement.focus();
     });
+    // no celular, o voltar do Android é o ‹: quem abriu decide fechar; fechado por outro caminho, a entrada sai
+    const release = inject(BackCloses).push(() => this.closed.emit());
     inject(DestroyRef).onDestroy(() => {
+      release();
       if (this.restoreFocus() && before?.isConnected) before.focus();
     });
   }

@@ -135,3 +135,16 @@ code {
 .menu-row:hover {
   background: var(--hover);
 }
+
+/* a casca do celular, na largura de um celular */
+.phone-demo {
+  width: 390px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--bg);
+}

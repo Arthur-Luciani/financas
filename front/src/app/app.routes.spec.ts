@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { Title } from '@angular/platform-browser';
 
 import { routes } from './app.routes';
+import { fakeViewport } from './shared/viewport.testing';
 
 /**
  * Nenhum destino se perde (ADR-0027, itens 2 e 3): as telas que saíram do menu levam à seção delas no
@@ -13,9 +14,13 @@ import { routes } from './app.routes';
  */
 describe('rotas', () => {
   let harness: RouterTestingHarness;
+  let viewport: ReturnType<typeof fakeViewport>;
 
   beforeEach(async () => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter(routes)] });
+    viewport = fakeViewport();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter(routes), viewport.provider],
+    });
     harness = await RouterTestingHarness.create();
   });
 
@@ -80,5 +85,23 @@ describe('rotas', () => {
 
     expect(TestBed.inject(Router).url).toBe('/sistema');
     expect(TestBed.inject(Title).getTitle()).toBe('Sistema');
+  });
+
+  it('no celular, a página inicial é o Mês (#627); o resto não muda', async () => {
+    viewport.phone.set(true);
+    await harness.navigateByUrl('/');
+
+    expect(TestBed.inject(Router).url).toBe('/mes');
+    expect(TestBed.inject(Title).getTitle()).toBe('Mês');
+
+    await harness.navigateByUrl('/conta');
+    expect(TestBed.inject(Router).url).toBe('/inicio');
+  });
+
+  it('/explorar abre o Explorar, também no computador', async () => {
+    await harness.navigateByUrl('/explorar');
+
+    expect(TestBed.inject(Router).url).toBe('/explorar');
+    expect(TestBed.inject(Title).getTitle()).toBe('Explorar');
   });
 });

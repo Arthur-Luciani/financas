@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Subscription, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
@@ -35,6 +35,8 @@ import { outcomeNotice } from '../shared/learned';
 import { formatPayload } from './source-record';
 import { neighbor, panelKey, positionOf, typingIn } from '../shared/list-panel';
 import { PanelPosition } from '../shared/ui/panel-position';
+import { Viewport } from '../shared/viewport';
+import { BackCloses } from '../shared/back-closes';
 
 /** Os resultados em que a pessoa pode buscar o pedido (o "achou" já deu o nome). */
 const SEARCHABLE: readonly OrderResult['status'][] = ['NOTHING', 'AMBIGUOUS', 'NOT_SEARCHED', 'WAITING'];
@@ -165,7 +167,7 @@ export class TransactionDrawer {
   );
   /** o diálogo de divisão está aberto */
   protected readonly splitting = signal(false);
-  protected readonly phone = signal(false);
+  protected readonly phone = inject(Viewport).phone;
 
   /** Por que não se classifica aqui (juntada, abertura); null se se classifica. */
   protected readonly fixed = computed(() => this.with((s) => rules.fixedReason(s), null));
@@ -215,14 +217,25 @@ export class TransactionDrawer {
   }
 
   constructor() {
-    if (typeof window.matchMedia === 'function') {
-      const query = window.matchMedia('(max-width: 760px)');
-      this.phone.set(query.matches);
-      const onChange = (e: MediaQueryListEvent): void => this.phone.set(e.matches);
-      query.addEventListener('change', onChange);
-      inject(DestroyRef).onDestroy(() => query.removeEventListener('change', onChange));
-    }
     this.drawer.hasUnsaved = () => this.dirty();
+    // no celular, o voltar do Android fecha o painel, como o × (#627); fechado pelo ×, a entrada do voltar sai
+    const back = inject(BackCloses);
+    let release: (() => void) | null = null;
+    effect(() => {
+      const open = this.open();
+      untracked(() => {
+        if (open && release === null) {
+          release = back.push(() => {
+            release = null;
+            this.close();
+          });
+        } else if (!open && release !== null) {
+          const done = release;
+          release = null;
+          done();
+        }
+      });
+    });
     // cada transação aberta carrega a transação, a resolução e a regra seguida, e começa um
     // rascunho novo; o histórico e os registros de origem vêm junto (o número da aba)
     effect((onCleanup) => {
