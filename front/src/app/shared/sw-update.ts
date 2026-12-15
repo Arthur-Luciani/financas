@@ -14,6 +14,9 @@ export const RELOAD_PAGE = new InjectionToken<() => void>('recarregar a página'
 /** De quanto em quanto tempo a casca pergunta se há versão nova (e também ao voltar para o app). */
 export const CHECK_EVERY_MS = 60 * 60 * 1000;
 
+/** Quanto se espera a casca nova antes de recarregar assim mesmo (o PC pode ter acabado de voltar). */
+export const SHELL_WAIT_MS = 10_000;
+
 /** Quanto o aviso da casca quebrada fica na tela antes de recarregar. */
 export const BROKEN_RELOAD_MS = 3000;
 
@@ -72,7 +75,24 @@ export class ShellUpdateStore {
 
   /** "Recarregar": ativa a casca nova e recarrega a página. */
   async apply(): Promise<void> {
-    await this.sw?.activateUpdate().catch(() => false);
+    await this.reloadOnNewShell();
+  }
+
+  /**
+   * Recarrega já na casca nova: pergunta se há casca nova (`checkForUpdate`), ativa (`activateUpdate`) e só
+   * então recarrega; sem isso a página volta na casca guardada, a velha. Sem service worker é um recarregar
+   * simples, e uma falha ou demora (`SHELL_WAIT_MS`) não impede de recarregar.
+   */
+  async reloadOnNewShell(): Promise<void> {
+    const sw = this.sw;
+    if (sw?.isEnabled) {
+      const swap = sw
+        .checkForUpdate()
+        .catch(() => false)
+        .then(() => sw.activateUpdate())
+        .catch(() => false);
+      await Promise.race([swap, new Promise((resolve) => setTimeout(resolve, SHELL_WAIT_MS))]);
+    }
     this.reload();
   }
 }
