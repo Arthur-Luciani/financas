@@ -12,7 +12,16 @@
   </app-no-bank-data>
   } @else if (!month() || loading()) {
   <app-skeleton kind="month" [rows]="5" />
-  } @else { @if (pending(); as p) {
+  } @else { @if (pending(); as p) { @if (phone()) {
+  <div class="pend-line">
+    <span class="pend-count">{{ p.count }}</span>
+    <span class="pend-text">
+      <strong>para revisar em {{ monthName(month()!) }}</strong>
+      <span>{{ brl(p.outflow) }} sem categoria</span>
+    </span>
+    <a class="btn btn-accent" [routerLink]="['/revisar', month()]">Revisar →</a>
+  </div>
+  } @else {
   <div class="tasks">
     <div class="task-card task-review">
       <div class="task-count">{{ p.count }}</div>
@@ -28,7 +37,7 @@
       <a class="btn btn-accent" [routerLink]="['/revisar', month()]">Revisar agora →</a>
     </div>
   </div>
-  } @if (summary(); as s) { @if (s.coverage === 'NONE' && isEmpty()) {
+  } } @if (summary(); as s) { @if (s.coverage === 'NONE' && isEmpty()) {
   <app-empty-state [title]="'Sem dados de ' + monthName(month()!)">
     O banco não mandou lançamentos conferidos de {{ monthName(month()!) }}. Sem eles não dá para ver para onde foi.
   </app-empty-state>
@@ -48,38 +57,56 @@
     <a class="link-btn note-link" [routerLink]="['/transacoes', month()]" [queryParams]="{ provisorios: 1 }">Ver os pendentes →</a>
   </p>
   } @if (phone()) {
-  <div class="card phone-hero">
-    <div class="hero-pair">
-      <div class="hero-spend">
-        <div class="label">Gasto do dia a dia</div>
-        <div class="big">{{ brl(s.spent.dayToDay) }}</div>
-      </div>
-      <div class="hero-left">
-        <div class="label">Sobrou no dia a dia</div>
-        <app-money class="mid" [value]="leftDayToDay()" signed currency />
-      </div>
+  <div class="card phone-summary">
+    <div class="label">Gasto do dia a dia</div>
+    <app-money class="summary-spend" size="mid" [value]="s.spent.dayToDay" currency />
+    <div class="summary-left">
+      <span>Sobrou no mês</span>
+      <app-money class="summary-left-value" [value]="s.left" signed currency />
     </div>
     @if (segments().length > 0) {
-    <ng-container [ngTemplateOutlet]="stack" />
+    <ng-container [ngTemplateOutlet]="stackBar" />
     }
-  </div>
-  <div class="card ledger phone-ledger">
-    <div class="ledger-row">
-      <span>Fora da rotina</span>
-      <app-money [value]="extraordinaryTotal()" currency />
+    <button
+      type="button"
+      class="ledger-toggle"
+      aria-controls="month-ledger"
+      [attr.aria-expanded]="ledgerOpen()"
+      (click)="ledgerOpen.set(!ledgerOpen())"
+    >
+      <span>Livro-caixa do mês</span>
+      <span class="chev" aria-hidden="true">{{ ledgerOpen() ? '▾' : '▸' }}</span>
+    </button>
+    @if (ledgerOpen()) {
+    <div class="ledger phone-ledger" id="month-ledger" animate.enter="anim-expand">
+      <div class="ledger-row">
+        <span>Fora da rotina</span>
+        <app-money [value]="extraordinaryTotal()" currency />
+      </div>
+      <div class="ledger-row total">
+        <span>Total do mês</span>
+        <app-money class="ledger-value" [value]="s.spent.total" currency />
+      </div>
+      <div class="ledger-row split">
+        <span>Entradas</span>
+        <app-money class="ledger-value" [value]="s.income" currency />
+      </div>
+      @for (r of incomeRows(); track r.key) {
+      <div class="ledger-row sub">
+        <span>{{ r.label }}</span>
+        <app-money [value]="r.value" />
+      </div>
+      }
+      <div class="ledger-row split">
+        <span>Sobrou no dia a dia</span>
+        <app-money [value]="leftDayToDay()" signed currency />
+      </div>
+      <div class="ledger-row total">
+        <span>Sobrou com o fora da rotina</span>
+        <app-money class="ledger-value" [value]="s.left" signed currency />
+      </div>
     </div>
-    <div class="ledger-row">
-      <span>Total do mês</span>
-      <app-money class="ledger-value" [value]="s.spent.total" currency />
-    </div>
-    <div class="ledger-row">
-      <span>Entradas</span>
-      <app-money class="ledger-value" [value]="s.income" currency />
-    </div>
-    <div class="ledger-row total">
-      <span>Sobrou com o fora da rotina</span>
-      <app-money class="ledger-value" [value]="s.left" signed currency />
-    </div>
+    }
   </div>
   } @else {
   <div class="totals">
@@ -126,22 +153,8 @@
       </div>
     </div>
   </div>
-  } @if (highlights().length > 0) {
-  <section class="highlights">
-    <div class="section-head">
-      <div class="section-title">Fora do normal no dia a dia</div>
-      <a class="link-btn" [routerLink]="['/tendencias', month()]">Ver tendências →</a>
-    </div>
-    <div class="card list highlight-list">
-      @for (h of highlights(); track h.accountId) {
-      <div class="highlight list-cols">
-        <span class="highlight-name">{{ h.name }}</span>
-        <app-money class="highlight-value" [value]="h.comparison.last ?? 0" currency />
-        <span class="highlight-text" [class.up]="h.up" [class.down]="!h.up">{{ h.text }}</span>
-      </div>
-      }
-    </div>
-  </section>
+  } @if (!phone()) {
+  <ng-container [ngTemplateOutlet]="highlightsBlock" />
   }
 
   <section class="categories">
@@ -160,17 +173,35 @@
       @for (b of bars(); track b.group.accountId) {
       <div class="bar-row" [class.open]="openGroup() === b.group.accountId">
         <button
-          class="bar-btn list-cols"
+          class="bar-btn"
+          [class.list-cols]="!phone()"
+          [class.phone-bar]="phone()"
+          [style.--cat]="b.line"
           [attr.aria-expanded]="openGroup() === b.group.accountId"
           (click)="toggleGroup(b.group.accountId)"
           (keydown)="onTreeKey($event)"
         >
+          @if (phone()) {
+          <span class="cat-square" aria-hidden="true" [style.background]="b.color"></span>
+          <span class="cat-main">
+            <span class="cat-head">
+              <span class="bar-name ellipsis" [class.uncategorized]="b.group.accountId === null">{{ b.name }}</span>
+              <span class="share-chip">{{ b.share }}%</span>
+            </span>
+            <span class="track outlined">
+              <span class="fill" [style.width.%]="b.width" [style.background]="b.color"></span>
+            </span>
+          </span>
+          } @else {
           <span class="bar-name" [class.uncategorized]="b.group.accountId === null">{{ b.name }}</span>
           <span class="track">
             <span class="fill" [style.width.%]="b.width" [style.background]="b.color"></span>
           </span>
+          }
           <span class="bar-value">{{ brl(b.value) }}</span>
+          @if (!phone()) {
           <span class="bar-share hide-narrow">{{ b.share }}%</span>
+          }
           <span class="chev">{{ openGroup() === b.group.accountId ? '▾' : '▸' }}</span>
         </button>
 
@@ -217,9 +248,13 @@
       </div>
       }
     </div>
-    <div class="hint">Clique numa transação para corrigir a categoria. Transferências e estornos ficam fora do gasto.</div>
+    <div class="hint">
+      {{ phone() ? 'Toque' : 'Clique' }} numa transação para corrigir a categoria. Transferências e estornos ficam fora do gasto.
+    </div>
   </section>
-  } } }
+  @if (phone()) {
+  <ng-container [ngTemplateOutlet]="highlightsBlock" />
+  } } } }
 </div>
 
 <ng-template #txRow let-l let-nested="nested" let-ids="ids">
@@ -251,6 +286,14 @@
   </button>
 </ng-template>
 
+<ng-template #stackBar>
+  <div class="stack" aria-hidden="true">
+    @for (sg of segments(); track sg.key) {
+    <div class="segment" [style.flex-grow]="sg.value" [style.background]="sg.color"></div>
+    }
+  </div>
+</ng-template>
+
 <ng-template #stack>
   <div class="spend-bottom">
     <div class="stack">
@@ -267,4 +310,24 @@
       }
     </div>
   </div>
+</ng-template>
+
+<ng-template #highlightsBlock>
+  @if (highlights().length > 0) {
+  <section class="highlights">
+    <div class="section-head">
+      <div class="section-title">Fora do normal no dia a dia</div>
+      <a class="link-btn" [routerLink]="['/tendencias', month()]">Ver tendências →</a>
+    </div>
+    <div class="card list highlight-list">
+      @for (h of highlights(); track h.accountId) {
+      <div class="highlight list-cols">
+        <span class="highlight-name">{{ h.name }}</span>
+        <app-money class="highlight-value" [value]="h.comparison.last ?? 0" currency />
+        <span class="highlight-text" [class.up]="h.up" [class.down]="!h.up">{{ h.text }}</span>
+      </div>
+      }
+    </div>
+  </section>
+  }
 </ng-template>

@@ -1,5 +1,5 @@
 <div class="page">
-  <app-page-header title="Início">
+  <app-page-header title="Contas">
     <p pageLead class="lead">Quanto você tem e como a conta anda.</p>
   </app-page-header>
 
@@ -19,7 +19,7 @@
     @if (accounts().length > 1) {
     <nav class="account-tabs" aria-label="Contas">
       @for (x of accounts(); track x.accountId) {
-      <a class="account-tab" [class.active]="x.accountId === a.accountId" [routerLink]="['/inicio', x.accountId]">
+      <a class="account-tab" [class.active]="x.accountId === a.accountId" [routerLink]="['/contas', x.accountId]">
         <span class="tab-name">{{ x.name }}</span>
         <app-money [value]="x.balance" [signed]="x.balance < 0" currency />
       </a>

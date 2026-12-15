@@ -6,8 +6,9 @@ import { AccountStore } from '../ledger/account-store';
 import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
 import { HistoryApi } from '../api/history-api';
+import { InsightsApi } from '../api/insights-api';
 import { LedgerApi } from '../api/ledger-api';
-import { JoinSuggestion, ReviewEditPreview, ReviewGuess, ReviewItem, ReviewedItem, RuleSuggestion, Transaction } from '../api/types';
+import { JoinSuggestion, Month, ReviewEditPreview, ReviewGuess, ReviewItem, ReviewedItem, RuleSuggestion, Transaction } from '../api/types';
 import { hasOwnName, ownNameOf } from '../ledger/names';
 import { amountOf, channelLabel, channelOf, counterAccountId, facts } from '../ledger/transactions';
 import { OverviewStore } from '../shared/overview-store';
@@ -26,6 +27,7 @@ import { Pagination } from '../shared/ui/pagination';
 import { RuleDialogStore } from '../shared/rule-dialog-store';
 import { Dialog } from '../shared/ui/dialog';
 import { Viewport } from '../shared/viewport';
+import { categoryColors, colorOf } from '../shared/category-colors';
 import { editChanged, editLines, editTitle } from './edit';
 import { guessReason } from '../shared/guess';
 import { joinQuestion, suggestionsIn } from './join';
@@ -89,6 +91,7 @@ export class ReviewPage {
   private readonly api = inject(ClassificationApi);
   private readonly ledger = inject(LedgerApi);
   private readonly historyApi = inject(HistoryApi);
+  private readonly insights = inject(InsightsApi);
   private readonly router = inject(Router);
   private readonly overview = inject(OverviewStore);
   private readonly ruleDialog = inject(RuleDialogStore);
@@ -119,6 +122,9 @@ export class ReviewPage {
     return this.queue().find((i) => i.transaction.id === id) ?? this.queue()[0] ?? null;
   });
   protected readonly month = computed(() => this.period() ?? null);
+  /** O resumo do mês, só no celular: dele sai a cor de cada categoria, a mesma do Mês (#646). */
+  private readonly monthSummary = signal<Month | null>(null);
+  private readonly colors = computed(() => categoryColors(this.monthSummary()));
   protected readonly monthLabel = computed(() => {
     const m = this.month();
     return m ? monthName(m) : '';
@@ -312,6 +318,19 @@ export class ReviewPage {
     if (!this.overview.loaded()) {
       this.overview.refresh();
     }
+    // no celular, o quadrado dos palpites tem a cor da categoria no Mês (#646): o resumo do mês, uma vez por mês
+    effect((onCleanup) => {
+      const month = this.month();
+      if (!this.phone() || !month) {
+        return;
+      }
+      const sub = this.insights.month(month).subscribe({
+        next: (m) => this.monthSummary.set(m),
+        // sem o resumo, os quadrados ficam com a última cor
+        error: () => undefined,
+      });
+      onCleanup(() => sub.unsubscribe());
+    });
     // (re)carrega a fila quando o mês muda. Sem :period, fixa o primeiro mês pendente na URL uma
     // vez (senão, ao terminar o mês, a tela pularia sozinha para o próximo). Só lê a visão geral
     // quando não há mês: com mês, o refresh a cada decisão não pode disparar este efeito (zeraria
@@ -332,6 +351,11 @@ export class ReviewPage {
 
   protected channel(item: { transaction: Transaction }): string {
     return channelLabel(channelOf(item.transaction));
+  }
+
+  /** A cor de uma categoria no Mês deste mês (o quadrado do palpite no celular, #646). */
+  protected colorOfCategory(accountId: number): string {
+    return colorOf(this.colors(), accountId, this.accounts.get(accountId)?.parentId);
   }
 
   /** O motivo de um palpite da atual, em uma frase. */

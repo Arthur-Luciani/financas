@@ -25,7 +25,7 @@ export const STORY: readonly { title: string; text: string }[] = [
 ];
 
 /**
- * O Início (ADR-0029; era a tela Conta, ADR-0011, item 4): só a conta. O patrimônio (ativos − passivos) e,
+ * As Contas (#646; eram o Início, ADR-0029, e antes a tela Conta, ADR-0011, item 4): só a conta. O patrimônio (ativos − passivos) e,
  * para a conta escolhida, o saldo calculado pelos lançamentos (efetivado e com pendentes), a conferência com o
  * banco (a última âncora), o estado da conexão, a curva dia a dia e o livro mês a mês. Sem conta, conta a
  * história uma vez e leva à conexão com o banco.
@@ -42,7 +42,7 @@ export class AccountPage {
   protected readonly phone = inject(Viewport).phone;
   private readonly overview = inject(OverviewStore);
 
-  /** da rota `/inicio/:accountId`; sem ela, a primeira conta */
+  /** da rota `/contas/:accountId`; sem ela, a primeira conta */
   readonly accountId = input<string>();
 
   protected readonly story = STORY;

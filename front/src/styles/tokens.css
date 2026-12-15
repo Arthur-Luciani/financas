@@ -14,6 +14,9 @@
   --field: #fff;
   --hover: rgba(36, 28, 25, 0.035);
   --pending-row: #fdfaf1;
+  /* o papel médio do celular (#646): cartões, campos, chips e a folha sem o branco; o item aberto, um tom abaixo */
+  --paper-mid: #f8f3e8;
+  --paper-mid-open: #ece5d6;
 
   /* tinta */
   --ink: #241c19;
@@ -131,4 +134,15 @@
   --dur: 200ms;
   --dur-slow: 320ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/*
+ * No celular (#646), o papel médio no lugar do branco: o --surface e o --field (cartões, campos, chips, a folha de
+ * correção) passam ao --paper-mid, e o --surface-sunk (o item aberto) ao --paper-mid-open. O `data-phone` é o da casca
+ * (Viewport.phone); o computador não muda.
+ */
+:root[data-phone] {
+  --surface: var(--paper-mid);
+  --field: var(--paper-mid);
+  --surface-sunk: var(--paper-mid-open);
 }

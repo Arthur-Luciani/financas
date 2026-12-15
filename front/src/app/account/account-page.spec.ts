@@ -48,14 +48,14 @@ const NO_DEBTS: Receivables = { total: 0, debtors: [] };
 
 const EMPTY: NetWorth = { date: '2026-10-10', assets: 0, liabilities: 0, total: 0, accounts: [] };
 
-/** O Início (ADR-0029): só a conta; sem conta, a história uma vez. */
-describe('Início', () => {
+/** As Contas (#646; eram o Início, ADR-0029): só a conta; sem conta, a história uma vez. */
+describe('Contas', () => {
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([{ path: 'inicio', component: AccountPage }])],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([{ path: 'contas', component: AccountPage }])],
     });
     http = TestBed.inject(HttpTestingController);
     harness = await RouterTestingHarness.create();
@@ -68,7 +68,7 @@ describe('Início', () => {
     receivables: Receivables = NO_DEBTS,
     activity: AccountActivity = { ...ACTIVITY, months: [] },
   ): Promise<HTMLElement> {
-    await harness.navigateByUrl('/inicio');
+    await harness.navigateByUrl('/contas');
     http.expectOne('/api/net-worth').flush(netWorth);
     http.expectOne('/api/receivables').flush(receivables);
     harness.detectChanges();
@@ -82,7 +82,7 @@ describe('Início', () => {
   it('abre direto na conta, sem o ciclo nem os capítulos numerados', async () => {
     const el = await open(NET_WORTH);
 
-    expect(el.querySelector('h1')!.textContent).toContain('Início');
+    expect(el.querySelector('h1')!.textContent).toContain('Contas');
     expect(el.querySelector('.lead')!.textContent).toBe('Quanto você tem e como a conta anda.');
     expect(el.textContent).toContain('Você tem hoje');
     expect(el.querySelector('app-cycle-block')).toBeNull();

@@ -9,7 +9,7 @@ export interface NavItem {
  * Explorar ({@link PHONE_TABS}).
  */
 export const VIEWS: readonly NavItem[] = [
-  { path: '/inicio', label: 'Início' },
+  { path: '/contas', label: 'Contas' },
   { path: '/mes', label: 'Mês' },
   { path: '/transacoes', label: 'Transações' },
   { path: '/recorrentes', label: 'Recorrentes' },
@@ -29,7 +29,7 @@ export interface PhoneTab extends NavItem {
 
 /**
  * As abas do celular (#627; ADR-0027, emenda): Mês, Revisar (com o número de pendências) e Explorar (com um ponto
- * quando há versão nova). O Início não é aba: no celular, o app abre no Mês, e o Início é um cartão do Explorar.
+ * quando há versão nova). As Contas não são aba: no celular, o app abre no Mês, e as Contas são um cartão do Explorar.
  */
 export const PHONE_TABS: readonly PhoneTab[] = [
   { path: '/mes', label: 'Mês', icon: 'month' },

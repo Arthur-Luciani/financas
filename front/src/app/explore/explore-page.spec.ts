@@ -129,8 +129,8 @@ describe('Explorar', () => {
     expect(text('Recorrentes')).toContain('Faltam R$ 150,00');
     expect(text('Recorrentes')).toContain('de R$ 300,00 este mês');
     expect(card('Tendências').querySelector('polyline')!.getAttribute('points')!.split(' ')).toHaveLength(3);
-    expect(text('Início')).toContain('R$ 38.240,50');
-    expect(text('Início')).toContain('Você tem hoje');
+    expect(text('Contas')).toContain('R$ 38.240,50');
+    expect(text('Contas')).toContain('Você tem hoje');
     expect(text('Categorias')).toContain('7 categorias');
     expect(text('Categorias')).toContain('em 2 grupos');
     expect(text('O que o Cofre aprendeu')).toContain('+2 regras esta semana');
@@ -140,7 +140,7 @@ describe('Explorar', () => {
     expect(href('Transações')).toBe('/transacoes/2026-09');
     expect(href('Recorrentes')).toBe('/recorrentes/2026-09');
     expect(href('Tendências')).toBe('/tendencias');
-    expect(href('Início')).toBe('/inicio');
+    expect(href('Contas')).toBe('/contas');
     expect(href('Categorias')).toBe('/categorias');
     expect(href('O que o Cofre aprendeu')).toBe('/aprendido');
     expect(el.querySelector('a[href="/sistema"]')).not.toBeNull();
@@ -159,8 +159,8 @@ describe('Explorar', () => {
     answers['/api/net-worth'] = FAIL;
     answers['/api/rules'] = FAIL;
     await open();
-    expect(text('Início')).toBe('Início');
-    expect(card('Início').querySelector('a')!.getAttribute('href')).toBe('/inicio');
+    expect(text('Contas')).toBe('Contas');
+    expect(card('Contas').querySelector('a')!.getAttribute('href')).toBe('/contas');
     expect(text('O que o Cofre aprendeu')).toBe('O que o Cofre aprendeu');
     expect(text('Transações')).toContain('R$ 4.446,80');
     expect(text('Categorias')).toContain('7 categorias');
@@ -169,7 +169,7 @@ describe('Explorar', () => {
   it('enquanto a resposta não chega, o cartão mostra o esqueleto dele', async () => {
     delete answers['/api/net-worth'];
     await open();
-    expect(card('Início').querySelector('app-skeleton')).not.toBeNull();
+    expect(card('Contas').querySelector('app-skeleton')).not.toBeNull();
     expect(card('Transações').querySelector('app-skeleton')).toBeNull();
   });
 
@@ -180,7 +180,7 @@ describe('Explorar', () => {
     expect(text('Transações')).not.toContain('4.446,80');
     expect(text('Transações')).toContain('••••');
     expect(text('Recorrentes')).not.toContain('150,00');
-    expect(text('Início')).not.toContain('38.240,50');
+    expect(text('Contas')).not.toContain('38.240,50');
     expect(text('Categorias')).toContain('7 categorias');
     expect(text('O que o Cofre aprendeu')).toContain('+2 regras esta semana');
     expect(text('O que o Cofre aprendeu')).toContain('Juntar? 3');
@@ -266,10 +266,10 @@ describe('Explorar', () => {
     expect(el.querySelectorAll('button.tx')).toHaveLength(5);
   });
 
-  it('o Início mostra o sinal quando o que você tem é negativo', async () => {
+  it('as Contas mostram o sinal quando o que você tem é negativo', async () => {
     answers['/api/net-worth'] = { total: -1500 };
     await open();
-    expect(card('Início').querySelector('.value')!.textContent!.trim()).toBe('−R$ 1.500,00');
+    expect(card('Contas').querySelector('.value')!.textContent!.trim()).toBe('−R$ 1.500,00');
   });
 
   it('a visão geral nova (sincronização, desfazer) pede os cartões de novo', async () => {
@@ -280,7 +280,7 @@ describe('Explorar', () => {
     answers['/api/month/2026-09'] = { spent: { total: 99, dayToDay: 90 } };
     TestBed.inject(OverviewStore).refresh();
     await render();
-    expect(text('Início')).toContain('R$ 10,00');
+    expect(text('Contas')).toContain('R$ 10,00');
     expect(text('Transações')).toContain('R$ 99,00');
   });
 

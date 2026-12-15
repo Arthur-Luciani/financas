@@ -24,12 +24,12 @@ export class InsightsApi {
     return this.http.get<SearchResult>('/api/transactions/search', { params });
   }
 
-  /** O patrimônio e as contas (o Início). */
+  /** O patrimônio e as contas (as Contas). */
   netWorth(): Observable<NetWorth> {
     return this.http.get<NetWorth>('/api/net-worth');
   }
 
-  /** Quem deve quanto: o saldo de cada conta a receber (o bloco "A receber" do Início). */
+  /** Quem deve quanto: o saldo de cada conta a receber (o bloco "A receber" das Contas). */
   receivables(): Observable<Receivables> {
     return this.http.get<Receivables>('/api/receivables');
   }

@@ -2,7 +2,7 @@ import { Correction, Learned, Outcome, Rule } from '../api/types';
 import { conditionParts } from './rule-text';
 
 /**
- * O que o Cofre aprendeu, em frases (ADR-0027, capítulo 4): o "O que eu aprendi nesta semana" do Início e
+ * O que o Cofre aprendeu, em frases (ADR-0027, capítulo 4): o "O que eu aprendi nesta semana" das Contas e
  * o aviso depois de salvar dizem a mesma coisa do mesmo jeito.
  */
 

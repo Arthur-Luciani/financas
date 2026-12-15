@@ -9,13 +9,16 @@ import { MonthPage } from './transaction/month-page';
 import { TransactionsPage } from './transaction/transactions-page';
 import { Viewport } from './shared/viewport';
 
-/** A página inicial: no celular, o Mês (#627, a aba de abrir); no computador, o Início. */
-const toStart: RedirectFunction = () => (inject(Viewport).phone() ? '/mes' : '/inicio');
+/** A página inicial: no celular, o Mês (#627, a aba de abrir); no computador, as Contas. */
+const toStart: RedirectFunction = () => (inject(Viewport).phone() ? '/mes' : '/contas');
 
-/** A Conta virou o Início (ADR-0027, item 3): `/conta` e `/conta/:accountId` levam a ele, com a conta. */
-const toHome: RedirectFunction = ({ params }) => {
+/**
+ * A Conta virou o Início (ADR-0027, item 3), e o Início virou Contas (#646): `/conta`, `/inicio` e os dois com
+ * `:accountId` levam às Contas, com a conta.
+ */
+const toAccounts: RedirectFunction = ({ params }) => {
   const accountId = params['accountId'] as string | undefined;
-  return inject(Router).createUrlTree(accountId ? ['/inicio', accountId] : ['/inicio']);
+  return inject(Router).createUrlTree(accountId ? ['/contas', accountId] : ['/contas']);
 };
 
 /**
@@ -48,7 +51,7 @@ function withPeriod(path: string): UrlMatcher {
 }
 
 export const routes: Routes = [
-  // a página inicial é o Início (o ciclo da última sincronização, e dali para onde foi); no celular, o Mês
+  // a página inicial são as Contas (o patrimônio e o saldo de cada conta); no celular, o Mês
   { path: '', pathMatch: 'full', redirectTo: toStart },
   // sem :period, o Mês abre no último mês com dado
   { matcher: withPeriod('mes'), component: MonthPage, title: 'Mês' },
@@ -58,10 +61,12 @@ export const routes: Routes = [
   { path: 'revisar', loadComponent: () => import('./review/review-page').then((m) => m.ReviewPage), title: 'Revisar' },
   { path: 'revisar/:period', loadComponent: () => import('./review/review-page').then((m) => m.ReviewPage), title: 'Revisar' },
   // sem :accountId, a primeira conta acompanhada
-  { path: 'inicio', component: AccountPage, title: 'Início' },
-  { path: 'inicio/:accountId', component: AccountPage, title: 'Início' },
-  { path: 'conta', pathMatch: 'full', redirectTo: toHome },
-  { path: 'conta/:accountId', redirectTo: toHome },
+  { path: 'contas', component: AccountPage, title: 'Contas' },
+  { path: 'contas/:accountId', component: AccountPage, title: 'Contas' },
+  { path: 'inicio', pathMatch: 'full', redirectTo: toAccounts },
+  { path: 'inicio/:accountId', redirectTo: toAccounts },
+  { path: 'conta', pathMatch: 'full', redirectTo: toAccounts },
+  { path: 'conta/:accountId', redirectTo: toAccounts },
   { path: 'categorias', component: CategoriesPage, title: 'Categorias' },
   // carregadas sob demanda: fora do caminho do dia a dia
   { path: 'aprendido', loadComponent: () => import('./learned/learned-page').then((m) => m.LearnedPage), title: 'O que o Cofre aprendeu' },
@@ -75,7 +80,7 @@ export const routes: Routes = [
   { path: 'celular', redirectTo: toSystem('celular') },
   { path: 'sobre', redirectTo: toSystem('versao') },
   { path: 'atividade', redirectTo: toSystem('historico') },
-  // o Explorar do celular (#627); existe também no computador, para um link do celular aberto no PC não cair no Início
+  // o Explorar do celular (#627); existe também no computador, para um link do celular aberto no PC não cair nas Contas
   { path: 'explorar', loadComponent: () => import('./explore/explore-page').then((m) => m.ExplorePage), title: 'Explorar' },
   // catálogo de componentes (referência, fora do menu)
   { path: 'componentes', loadComponent: () => import('./shared/ui/components-page').then((m) => m.ComponentsPage), title: 'Componentes' },

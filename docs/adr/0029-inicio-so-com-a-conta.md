@@ -7,7 +7,8 @@ status: aceito
 ## Status
 Aceito (2026-10-20). Substitui em parte o [ADR-0027](0027-navegacao-historia-e-vocabulario.md): o item 3
 (o Início abre com o ciclo). Os outros itens e o item 1 (a história do Cofre) continuam valendo para as
-demais telas. Não muda o domínio. Origem: #142.
+demais telas. Não muda o domínio. Origem: #142. Em 2026-12-15 (#646), a tela passou a se chamar **Contas**
+(`/contas`; `/inicio` redireciona); a decisão daqui não muda.
 
 ## Contexto
 O Início abria com o ciclo da última sincronização (chegou, classifiquei, você confere, aprendi). Na

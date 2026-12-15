@@ -19,7 +19,7 @@ const RECURRING = { period: '2026-10', months: [], items: [], dismissed: [], com
 /** O Cofre sem nenhum dado: toda tela leva à conexão pelo mesmo estado vazio, com o mesmo botão. */
 describe('estado vazio de quem não tem dado do banco', () => {
   const screens: [string, Type<unknown>][] = [
-    ['Início', AccountPage],
+    ['Contas', AccountPage],
     ['Mês', MonthPage],
     ['Tendências', TrendsPage],
     ['Recorrentes', RecurringPage],
@@ -53,7 +53,7 @@ describe('estado vazio de quem não tem dado do banco', () => {
       expect(button.classList).toContain('btn-accent');
       expect(button.getAttribute('href')).toBe('/sistema#conexao');
       expect(el.querySelector('app-no-bank-data .title')!.textContent!.trim()).toBe(
-        name === 'Início' ? 'O Cofre trabalha para você' : 'Ainda sem dados do banco',
+        name === 'Contas' ? 'O Cofre trabalha para você' : 'Ainda sem dados do banco',
       );
     });
   }

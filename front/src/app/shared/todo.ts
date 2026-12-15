@@ -42,7 +42,7 @@ export function todoItems(overview: Overview, connections: Connection[], current
       ? 'A última conferência de saldo é antiga: veja a conexão.'
       : 'A conta tem lançamentos, mas nenhum saldo conferido com o banco.',
     count: 0,
-    route: ['/inicio', s.accountId],
+    route: ['/contas', s.accountId],
   }));
   const divergences: TodoItem[] = overview.divergences.map((d) => ({
     kind: 'divergence',
@@ -52,7 +52,7 @@ export function todoItems(overview: Overview, connections: Connection[], current
       `Em ${formatDayMonth(d.date)} o banco diz ${formatSignedBrl(d.balance)} e o Cofre calcula ${formatSignedBrl(d.computed)}` +
       ` (diferença de ${formatSignedBrl(d.difference)}).`,
     count: 0,
-    route: ['/inicio', d.accountId],
+    route: ['/contas', d.accountId],
   }));
   const problems: TodoItem[] = connections.filter(hasProblem).map((c) => ({
     kind: 'connection',

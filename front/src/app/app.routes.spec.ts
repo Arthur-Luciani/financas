@@ -10,7 +10,7 @@ import { fakeViewport } from './shared/viewport.testing';
 
 /**
  * Nenhum destino se perde (ADR-0027, itens 2 e 3): as telas que saíram do menu levam à seção delas no
- * Sistema, e a Conta, ao Início. A bandeja do Cofre instalado abre `/celular`.
+ * Sistema, e a Conta e o Início, às Contas (#646). A bandeja do Cofre instalado abre `/celular`.
  */
 describe('rotas', () => {
   let harness: RouterTestingHarness;
@@ -39,15 +39,17 @@ describe('rotas', () => {
   });
 
   it.each([
-    ['/', '/inicio'],
-    ['/conta', '/inicio'],
-    ['/conta/5', '/inicio/5'],
-    ['/nao-existe', '/inicio'],
+    ['/', '/contas'],
+    ['/conta', '/contas'],
+    ['/conta/5', '/contas/5'],
+    ['/inicio', '/contas'],
+    ['/inicio/5', '/contas/5'],
+    ['/nao-existe', '/contas'],
   ])('%s leva a %s', async (from, to) => {
     await harness.navigateByUrl(from);
 
     expect(TestBed.inject(Router).url).toBe(to);
-    expect(TestBed.inject(Title).getTitle()).toBe('Início');
+    expect(TestBed.inject(Title).getTitle()).toBe('Contas');
   });
 
   it.each([
@@ -77,7 +79,7 @@ describe('rotas', () => {
   it('/mes/2026-08/outra-coisa não é o Mês', async () => {
     await harness.navigateByUrl('/mes/2026-08/outra-coisa');
 
-    expect(TestBed.inject(Router).url).toBe('/inicio');
+    expect(TestBed.inject(Router).url).toBe('/contas');
   });
 
   it('/sistema abre a página Sistema', async () => {
@@ -95,7 +97,7 @@ describe('rotas', () => {
     expect(TestBed.inject(Title).getTitle()).toBe('Mês');
 
     await harness.navigateByUrl('/conta');
-    expect(TestBed.inject(Router).url).toBe('/inicio');
+    expect(TestBed.inject(Router).url).toBe('/contas');
   });
 
   it('/explorar abre o Explorar, também no computador', async () => {
