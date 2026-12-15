@@ -138,6 +138,13 @@
           <span class="partial" title="Só parte do mês está conferida com o banco">½</span>
           }
         </span>
+        @if (phone()) {
+        <span class="phone-line">
+          <span>Inicial <app-money [value]="m.opening" [signed]="m.opening < 0" /></span>
+          <span>Entradas <app-money class="in" [value]="m.income" inflowSign tone="inflow" /></span>
+          <span>Saídas −<app-money [value]="m.outflow" /></span>
+        </span>
+        }
       </div>
       } @else {
       <div class="list-row ledger-row missing">

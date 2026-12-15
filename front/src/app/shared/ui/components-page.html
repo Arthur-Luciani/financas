@@ -338,11 +338,12 @@
     <div class="section-title">Celular · app-top-bar e app-tab-bar</div>
     <p class="hint">
       A casca do celular (abaixo de 760px): o topo com o seletor de mês compacto e o olho, e as abas embaixo, com o número de pendências e o
-      ponto de versão nova. Alvos de 44px.
+      ponto de versão nova. Alvos de 44px. Nas telas que não são aba, o topo tem o ‹ (<code>back</code>), que volta ao Explorar.
     </p>
     <div class="phone-demo">
       <app-top-bar base="/mes" />
       <app-top-bar />
+      <app-top-bar [back]="true" />
       <app-tab-bar [items]="demoTabs" />
     </div>
   </section>

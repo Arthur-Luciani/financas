@@ -1087,3 +1087,69 @@ Não mexe: o back, o computador (cada mudança fica abaixo de 760 px).
 - `node tools/verificar.mjs` verde.
 
 ### Handoff
+
+**Feito.**
+- `styles/phone.css` (novo): tudo o que vale em toda tela no celular, sob o `data-phone` que a casca põe no `<html>`
+  (um `effect` do `Viewport.phone`, o mesmo sinal): os `<kbd>` (e o `.kbd` do seletor de categoria) somem; campos com
+  16 px (`--text-xl`) e 44 px de altura; `.btn`, `.link-btn`, `.icon-btn`, `.list-row`, os botões do `Chips` e do
+  `Segmented`, a posição no cabeçalho do painel (↑ ↓) e os itens de menu com 44 px; os chips numa linha só, que rola
+  dentro dela. O CSS de uma tela pergunta por
+  `:host-context([data-phone])` (Recorrentes, Início, Categorias, `RuleList`, `Tip`).
+- O que a lista estreita esconde (`.hide-narrow`, `.hide-medium`) volta no celular numa linha embaixo (`.phone-line`,
+  desenhada só com `phone()`, para o DOM do computador não mudar): a categoria nas Transações; o saldo inicial, as
+  entradas e as saídas no mês a mês do Início; a categoria e o número de transações em O que o Cofre aprendeu; a
+  causa e as contagens no Histórico do Sistema; a média e o "quem mais pesa" nas Tendências; os meses (pontinhos com a
+  inicial) nos Recorrentes.
+- Tendências: no celular, os meses um embaixo do outro (`.phone-months`, a barra deitada, o gasto, as entradas e o que
+  sobrou; o mês aberto em destaque), no lugar das colunas que rolavam de lado dentro do cartão.
+- Categorias: sem hover, as ações ficam sempre à vista, numa linha embaixo do nome; a dica dos atalhos 1–9 (teclado)
+  não aparece no celular.
+- `TopBar`: o ‹ (`back`, `backed`) nas telas que não são aba; o nome do Cofre virou alvo de 44 px. A casca volta à
+  última aba aberta (com a query), ou ao Explorar quando a tela abriu direto.
+- `SidePanel` com `heading` (o favorecido e as Regras gerais em O que o Cofre aprendeu, a atualização): no celular,
+  tela cheia, o ‹ à esquerda do título no lugar do × e o voltar do Android fecha (`BackCloses`).
+- `balance-chart`: `pointerdown`/`pointermove` no lugar do `mousemove` (o dedo que toca ou arrasta de lado mostra o
+  dia; `touch-action: pan-y`), o dia sob o ponteiro numa função pura (`pointAt`), o balão dentro do gráfico na tela
+  estreita; o mouse (ou a caneta) que sai apaga, o dedo que solta deixa à vista.
+- `Tip`: abre e fecha no toque (o dedo e a caneta), o toque fora fecha, alvo de 44 px num `::before`; o hover só com
+  `@media (hover: hover)`. O clique do mouse e a tecla seguem como antes.
+- Specs: `balance-chart.spec.ts` (o `pointAt`, o toque mostra o saldo do dia e fica, o mouse que sai apaga) e
+  `tip.spec.ts` (o toque abre, fecha e tira o foco; o toque fora fecha; o clique do mouse não prende).
+- Jornadas (`tools/e2e/celular.e2e.mjs`, 390 px com toque): uma por tela que o Explorar abre (Transações, Recorrentes,
+  Tendências, Início, Categorias, O que o Cofre aprendeu e Sistema): sem rolagem de lado, nenhum alvo abaixo de 44 px
+  no conteúdo e no topo, nenhum `<kbd>`, nenhum campo abaixo de 16 px, o axe sem achado grave e o ‹ que volta ao
+  Explorar. Mais: Todas as regras (aberta direto, o ‹ leva ao Explorar) e o favorecido aberto em tela cheia (axe no
+  painel, alvos de 44 px nele, o voltar o fecha), e o toque no gráfico do Início mostra o saldo do dia.
+- `front/CLAUDE.md`, "O que já existe": o `styles/phone.css` e a `.phone-line`, o ‹ do `TopBar` e o `SidePanel` no
+  `BackCloses`. O catálogo mostra o topo com o ‹.
+
+**Verificado.** `cd front; npm test` (758), `npm run lint`, `npm run format:check`, `node tools/verificar.mjs` e
+`node tools/e2e/rodar.mjs` (85 jornadas, com as 26 do `celular.e2e.mjs`), verdes; as jornadas de desktop não mudaram.
+As invariantes do back não se aplicam (a etapa é só do front).
+
+**Decisões.**
+- Uma marca no `<html>` e um CSS global para o que vale em toda tela (o mesmo caminho do `data-standalone` da etapa
+  1), em vez de um `phone` em cada componente; o corte continua sendo o do `Viewport`.
+- O ‹ volta à última aba, não pelo histórico: trocar o mês ou o filtro na tela empilha entradas, e o ‹ pararia em cada
+  uma. O voltar do Android continua andando pelo histórico.
+- Nas listas, o nome comprido continua com reticências (como no computador); o nome inteiro está no painel.
+- "As tabelas viram listas": o Cofre já não tinha `<table>`; a única grade de colunas que rolava de lado (os meses das
+  Tendências) virou lista.
+
+**Pegadinhas.**
+- A `.phone-line` repetiria a coluna quando a lista é larga (o celular deitado): ela some acima de 520 px de lista
+  (`@container list`, em `styles/phone.css`). Entre 521 e 720 px, o número de transações de O que o Cofre aprendeu
+  (`.hide-medium`) não aparece, como no computador com a lista nessa largura.
+- No toque, o "?" fica com o foco, e o foco também mostra a dica: fechar pelo toque tira o foco.
+- O `SidePanel` empilha o voltar ao abrir; trocar entre "Regras gerais" e um favorecido recria o painel (dois ramos do
+  `@if`), e a entrada do voltar troca junto.
+
+**Pendências.**
+- `/code-review`: a dica não fechava no segundo toque (o foco e o hover grudado) → resolvida aqui; a linha de baixo
+  repetia as colunas com o celular deitado → resolvida aqui; o ‹ voltava mês a mês em vez de ir ao Explorar →
+  resolvida aqui (volta à última aba); a caneta deixava o balão do gráfico preso → resolvida aqui; o "?" anunciado
+  como botão sem responder ao teclado → resolvida aqui (sem o papel de botão; o teclado segue pelo foco); o JSDoc do
+  seletor do topo fora do lugar → resolvida aqui.
+- Prints de cada tela em 390 px: no PR desta etapa (`comprovar-pr`) → resolvida aqui.
+- Nos prints, as setas ↑ ↓ do cabeçalho do painel do favorecido ficavam abaixo de 44 px → resolvida aqui (e a
+  jornada do painel confere os alvos dele).

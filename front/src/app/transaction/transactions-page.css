@@ -47,3 +47,8 @@ app-column-head {
 .pill {
   justify-self: start;
 }
+
+/* no celular, a categoria desce para baixo do nome (styles/phone.css) */
+.row .phone-line {
+  grid-column: 2 / -1;
+}

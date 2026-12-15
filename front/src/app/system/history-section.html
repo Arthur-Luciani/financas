@@ -26,6 +26,11 @@
       <button class="btn btn-ghost btn-small undo" (click)="undo(b)">{{ undoLabel(b) }}</button>
       } @else {
       <span class="undone">do banco</span>
+      } @if (phone()) {
+      <span class="phone-line">
+        <app-tag [tone]="causeTone(b)">{{ causeLabel(b) }}</app-tag>
+        <span>{{ counts(b) }}</span>
+      </span>
       }
     </div>
     }

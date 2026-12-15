@@ -36,6 +36,7 @@ import { Skeleton } from '../shared/ui/skeleton';
 import { Tag, TagTone } from '../shared/ui/tag';
 import { TransactionDrawerStore } from '../shared/transaction-drawer-store';
 import { afterEachStep, revealActive } from '../shared/list-panel';
+import { Viewport } from '../shared/viewport';
 
 type Filter = 'all' | 'pending' | 'extraordinary' | Exclude<Nature, 'PENDING'>;
 
@@ -101,6 +102,8 @@ const SEARCH_DELAY_MS = 250;
 })
 export class TransactionsPage {
   private readonly api = inject(InsightsApi);
+  /** no celular, o que a lista estreita esconde volta na linha de baixo (.phone-line) */
+  protected readonly phone = inject(Viewport).phone;
   protected readonly overview = inject(OverviewStore);
   protected readonly accounts = inject(AccountStore);
   private readonly accountOptions = inject(AccountOptions);

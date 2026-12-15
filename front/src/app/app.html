@@ -11,7 +11,14 @@
 <router-outlet />
 } @else if (phone()) {
 <div class="phone-shell" [class.with-demo]="mode.demo()" [class.top-months]="month().base !== null">
-  <app-top-bar class="phone-top" [base]="month().base" [current]="month().current" [prefix]="month().prefix" />
+  <app-top-bar
+    class="phone-top"
+    [base]="month().base"
+    [current]="month().current"
+    [prefix]="month().prefix"
+    [back]="backable()"
+    (backed)="back()"
+  />
   <main class="content">
     <div class="content-inner">
       <router-outlet />

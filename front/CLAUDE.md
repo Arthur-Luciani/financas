@@ -40,10 +40,11 @@ de escrever uma interação ou um componente:
 | abrir o diálogo de regra; uma lista de regras | `RuleDialogStore` (`shared/rule-dialog-store.ts`; o componente `RuleDialog` fica na casca); `RuleList` (`shared/ui/rule-list.ts`) e o formulário de regra (`shared/rule-form.ts`) |
 | esconder os valores | `PrivacyToggle` e `valuesHidden` (`shared/privacy.ts`) |
 | saber se é o celular (abaixo de 760px) | `Viewport.phone` (`shared/viewport.ts`): o sinal único; ninguém mais lê o `matchMedia` da largura. Nos testes, `fakeViewport` (`shared/viewport.testing.ts`) |
-| o voltar do Android fechar o que abriu por cima | `BackCloses.push` (`shared/back-closes.ts`): devolve o `release`, para quando fecha pelo ×; o `app-dialog` e o painel da transação já usam. Só no celular |
+| o que muda em toda tela no celular (alvos de 44px, campos de 16px, sem `<kbd>`, os chips numa linha que rola) | `styles/phone.css`, sob o `data-phone` que a casca põe no `<html>`; o CSS de uma tela pergunta por `:host-context([data-phone])`. O que a lista estreita esconde volta embaixo, em `.phone-line` desenhada só com `phone()` |
+| o voltar do Android fechar o que abriu por cima | `BackCloses.push` (`shared/back-closes.ts`): devolve o `release`, para quando fecha pelo ×; o `app-dialog`, o painel da transação e o `app-side-panel` com `heading` (que no celular ocupa a tela, com o ‹ no lugar do ×) já usam. Só no celular |
 | um cartão do Explorar (nome da tela, informação viva, esqueleto, link) | `ExploreCard` (`shared/ui/explore-card.ts`) |
 | "Sincronizar agora" (a casca, o Sistema e o Explorar) | `SyncService` (`shared/sync.ts`) |
-| a casca do celular | `TopBar` (o seletor de mês compacto e o olho) e `TabBar` (`shared/ui/`); as abas, `PHONE_TABS` (`shared/navigation.ts`, com as Visões e os Cadastros) |
+| a casca do celular | `TopBar` (o seletor de mês compacto, o olho e, fora das abas, o ‹) e `TabBar` (`shared/ui/`); as abas, `PHONE_TABS` (`shared/navigation.ts`, com as Visões e os Cadastros) |
 | formatar dinheiro, data, período, CNPJ | `shared/format.ts` |
 | texto do aviso de uma decisão (correção, revisão, regra) | `outcomeNotice` (`shared/learned.ts`), com o `outcome` que o back devolve: nunca com o que a tela pediu |
 | mostrar um aviso | `UndoService.offer` (`shared/undo.ts`): com a alteração, oferece Desfazer; com `changeSetId` nulo, é o aviso simples. Quem precisa saber de um desfazer ouve `undone` |

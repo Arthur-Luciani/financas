@@ -12,6 +12,8 @@ const PAD_TOP = 18;
 const PAD_BOTTOM = 28;
 /** espaco a direita para os valores do eixo */
 const PAD_RIGHT = 92;
+/** a largura do balão do dia */
+const TIP_WIDTH = 210;
 const MONTHS_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 interface Point {
@@ -24,8 +26,8 @@ interface Point {
 /**
  * Curva do saldo da conta: um degrau por dia (o saldo muda no dia do movimento), area
  * clara embaixo, os meses no eixo, os meses sem dados como faixa hachurada (a linha
- * nao atravessa o buraco) e pontos nas entradas e nos extraordinarios. Passando o mouse,
- * mostra o saldo do dia e o que aconteceu nele. Desenhada na largura real (sem esticar o
+ * nao atravessa o buraco) e pontos nas entradas e nos extraordinarios. Passando o mouse, ou
+ * tocando e arrastando o dedo (no celular), mostra o saldo do dia e o que aconteceu nele. Desenhada na largura real (sem esticar o
  * texto) e redesenhada quando a largura muda.
  */
 @Component({
@@ -34,8 +36,9 @@ interface Point {
     <svg
       [attr.width]="width()"
       [attr.height]="height"
-      (mousemove)="hover($event)"
-      (mouseleave)="active.set(null)"
+      (pointerdown)="hover($event)"
+      (pointermove)="hover($event)"
+      (pointerleave)="leave($event)"
       role="img"
       [attr.aria-label]="label()"
     >
@@ -100,6 +103,8 @@ interface Point {
     svg {
       display: block;
       overflow: visible;
+      /* o dedo que arrasta de lado anda pelos dias; de pé, a página rola */
+      touch-action: pan-y;
       font-family: var(--sans);
     }
     .grid {
@@ -320,31 +325,43 @@ export class BalanceChart implements OnDestroy {
     return { points, segments, gaps, yTicks, monthTicks, marks };
   });
 
-  protected hover(e: MouseEvent): void {
-    const points = this.geometry().points;
-    if (points.length === 0) {
-      return;
-    }
+  /** O mouse que passa, o dedo que toca ou arrasta: o dia sob ele. */
+  protected hover(e: PointerEvent): void {
     const rect = (e.currentTarget as SVGElement).getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    // o ponto valido e o ultimo dia com saldo ate o cursor (o saldo vale ate o proximo movimento)
-    let best = points[0];
-    for (const p of points) {
-      if (p.x <= mx) {
-        best = p;
-      }
+    this.active.set(pointAt(this.geometry().points, e.clientX - rect.left));
+  }
+
+  /** O mouse (ou a caneta) que sai apaga o dia; o dedo que solta deixa o último tocado à vista. */
+  protected leave(e: PointerEvent): void {
+    if (e.pointerType !== 'touch') {
+      this.active.set(null);
     }
-    this.active.set(best);
   }
 
   protected tipLeft(x: number): number {
     const w = this.width();
-    return x + 14 + 210 > w - PAD_RIGHT ? x - 14 - 210 : x + 14;
+    const left = x + 14 + TIP_WIDTH > w - PAD_RIGHT ? x - 14 - TIP_WIDTH : x + 14;
+    // na tela estreita, nem de um lado nem do outro cabe: fica dentro do gráfico
+    return Math.max(0, Math.min(left, w - TIP_WIDTH));
   }
 
   protected highlightsOn(date: string): AccountHighlight[] {
     return this.highlights().filter((h) => h.date === date);
   }
+}
+
+/**
+ * O dia mostrado na posição `x` do gráfico: o último com saldo até ali (o saldo vale até o próximo movimento); antes do
+ * primeiro, o primeiro. Nulo sem pontos.
+ */
+export function pointAt<T extends { x: number }>(points: readonly T[], x: number): T | null {
+  let best: T | null = points[0] ?? null;
+  for (const p of points) {
+    if (p.x <= x) {
+      best = p;
+    }
+  }
+  return best;
 }
 
 function time(date: string): number {

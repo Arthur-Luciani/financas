@@ -323,3 +323,15 @@ li:first-child > .debtor {
   padding-top: 8px;
   font-weight: 600;
 }
+
+/* no celular (#627, etapa 8): os links do mês a mês e da conexão com alvo de 44px */
+:host-context([data-phone]) a.month,
+:host-context([data-phone]) .conn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+:host-context([data-phone]) .ledger-row {
+  padding: 2px 0 8px;
+}

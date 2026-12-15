@@ -324,3 +324,12 @@ html {
 html:has([aria-modal='true']) {
   overflow: hidden;
 }
+
+/*
+ * O que a lista estreita esconde (.hide-narrow, .hide-medium) volta no celular numa linha embaixo (#627, etapa 8):
+ * o celular mostra o mesmo que o computador, empilhado. A tela só desenha a linha com o Viewport.phone (o computador
+ * fica com o DOM de sempre), e styles/phone.css a arruma; fora do celular, por garantia, ela não aparece.
+ */
+.phone-line {
+  display: none;
+}

@@ -1,4 +1,4 @@
-import { Component, DOCUMENT, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DOCUMENT, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
@@ -28,6 +28,9 @@ import { TopBar } from './shared/ui/top-bar';
 const BY_MONTH = new Set(['mes', 'transacoes', 'recorrentes', 'tendencias']);
 /** As que, sem mês na URL, abrem no último mês com dado (`OverviewStore.lastMonth`). */
 const LAST_MONTH_BY_DEFAULT = new Set(['mes', 'transacoes']);
+
+/** As telas que são aba no celular: as outras mostram o ‹ no topo. */
+const TAB_SCREENS = new Set(PHONE_TABS.map((t) => t.path.slice(1)));
 
 /** Um id da query (`?favorecido=3`): como as Transações o leem, só inteiro positivo vale. */
 function idParam(value: string | null): boolean {
@@ -100,6 +103,11 @@ export class App {
     })),
   );
 
+  /** Fora das abas (as telas que o Explorar abre), o topo tem o ‹. */
+  protected readonly backable = computed(() => !TAB_SCREENS.has(this.path().split('/').filter(Boolean)[0] ?? ''));
+  /** a última aba aberta (com a query): o ‹ volta a ela, por mais que a tela de fora tenha mudado de mês ou de filtro */
+  private lastTab = '/explorar';
+
   /**
    * O seletor de mês do topo: nas telas por mês, a base e o mês aberto. Sem mês na URL, o Mês e as Transações abrem no
    * último com dado; Tendências e Recorrentes escolhem o mês pela resposta delas, e aí o seletor fica na tela.
@@ -116,7 +124,10 @@ export class App {
     this.overview.refresh();
     this.update.start();
     this.shellUpdate.start();
-    inject(DestroyRef).onDestroy(watchStandalone(inject(DOCUMENT)));
+    const doc = inject(DOCUMENT);
+    inject(DestroyRef).onDestroy(watchStandalone(doc));
+    // o CSS do celular (styles/phone.css) vale sob a marca, lida do mesmo sinal da casca
+    effect(() => doc.documentElement.toggleAttribute('data-phone', this.phone()));
     this.mode.load();
     let path = '';
     this.router.events
@@ -132,6 +143,9 @@ export class App {
           this.panels.close();
         }
         this.path.set(now);
+        if (TAB_SCREENS.has(now.split('/').filter(Boolean)[0] ?? '')) {
+          this.lastTab = this.router.url;
+        }
         const query = this.router.parseUrl(this.router.url).queryParamMap;
         this.allDates.set(now.startsWith('/transacoes') && (idParam(query.get('favorecido')) || idParam(query.get('conta'))));
         this.immersive.set(this.router.url.startsWith('/revisar'));
@@ -142,6 +156,14 @@ export class App {
           void this.router.navigate([], { queryParams: { atualizacao: null }, queryParamsHandling: 'merge', replaceUrl: true });
         }
       });
+  }
+
+  /**
+   * O ‹ do topo: volta à aba de onde a tela abriu (o Explorar, ou o Mês pelos atalhos dele); aberta direto, leva ao
+   * Explorar. Pela aba, e não pelo histórico: trocar o mês ou o filtro na tela empilha entradas que o ‹ não desfaria.
+   */
+  protected back(): void {
+    void this.router.navigateByUrl(this.lastTab);
   }
 
   protected openTask(task: TodoItem): void {

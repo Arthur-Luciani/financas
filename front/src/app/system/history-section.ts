@@ -10,6 +10,7 @@ import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { canUndo, causeLabel, causeTone } from '../shared/history';
 import { UndoService } from '../shared/undo';
+import { Viewport } from '../shared/viewport';
 
 /**
  * A seção Histórico do Sistema (ADR-0016; a antiga tela Atividade): o que o app, o banco e você mudaram, alteração a alteração, do mais novo para
@@ -25,6 +26,8 @@ import { UndoService } from '../shared/undo';
 })
 export class HistorySection {
   private readonly api = inject(HistoryApi);
+  /** no celular, o que a lista estreita esconde volta na linha de baixo (.phone-line) */
+  protected readonly phone = inject(Viewport).phone;
   private readonly undoService = inject(UndoService);
 
   protected readonly changeSets = signal<ChangeSet[]>([]);

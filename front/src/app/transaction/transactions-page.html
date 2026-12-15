@@ -87,6 +87,9 @@
       </span>
       <app-tag class="pill hide-narrow" [tone]="r.pillTone">{{ r.pill }}</app-tag>
       <app-money class="cell-value" [value]="r.amount" inflowSign [tone]="r.muted ? 'muted' : 'inflow'" />
+      @if (phone()) {
+      <span class="phone-line"><app-tag class="pill" [tone]="r.pillTone">{{ r.pill }}</app-tag></span>
+      }
     </button>
     } }
   </div>

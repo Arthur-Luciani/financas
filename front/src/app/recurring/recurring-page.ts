@@ -11,6 +11,7 @@ import { formatBrl, formatDayMonth, monthName } from '../shared/format';
 import { afterEachStep, revealActive } from '../shared/list-panel';
 import { MonthSwitcher } from '../shared/month-switcher';
 import { UndoService } from '../shared/undo';
+import { Viewport } from '../shared/viewport';
 import { TransactionDrawerStore } from '../shared/transaction-drawer-store';
 import { PageHeader } from '../shared/ui/page-header';
 import { EmptyState } from '../shared/ui/empty-state';
@@ -39,6 +40,7 @@ export class RecurringPage {
   protected readonly overview = inject(OverviewStore);
   protected readonly drawer = inject(TransactionDrawerStore);
   protected readonly accounts = inject(AccountStore);
+  protected readonly phone = inject(Viewport).phone;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly router = inject(Router);
 
@@ -104,6 +106,16 @@ export class RecurringPage {
 
   protected present(item: RecurringItem, period: string): boolean {
     return item.months.includes(period);
+  }
+
+  /** Os meses em que apareceu, para o leitor de tela ("outubro, novembro"); no celular os pontinhos vão embaixo. */
+  protected presenceText(item: RecurringItem, months: readonly string[]): string {
+    return (
+      months
+        .filter((m) => this.present(item, m))
+        .map(monthName)
+        .join(', ') || 'nenhum'
+    );
   }
 
   /** O nome da última ocorrência, quando ela tem outro nome que o do grupo. */

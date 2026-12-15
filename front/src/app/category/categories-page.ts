@@ -15,6 +15,7 @@ import { PageHeader } from '../shared/ui/page-header';
 import { SegmentOption, Segmented } from '../shared/ui/segmented';
 import { Tag } from '../shared/ui/tag';
 import { Tip } from '../shared/ui/tip';
+import { Viewport } from '../shared/viewport';
 
 type Kind = 'EXPENSE' | 'INCOME';
 
@@ -39,6 +40,7 @@ interface TreeItem {
 })
 export class CategoriesPage {
   protected readonly store = inject(AccountStore);
+  protected readonly phone = inject(Viewport).phone;
   private readonly api = inject(LedgerApi);
   private readonly undo = inject(UndoService);
 
