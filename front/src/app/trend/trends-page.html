@@ -17,6 +17,44 @@
     <app-segmented [options]="spendViews" [value]="view()" (valueChange)="view.set($event)" />
   </div>
 
+  @if (phone()) {
+  <!-- no celular, os meses um embaixo do outro (#627, etapa 8): o mesmo que as colunas, sem rolar de lado -->
+  <div class="card phone-months">
+    @for (c of columns(); track c.month.period) {
+    <a class="phone-month" [routerLink]="['/mes', c.month.period]" [class.gap]="!c.hasData" [class.last]="c.last">
+      <span class="pm-head">
+        <span class="pm-name">{{ monthName(c.month.period) }}</span>
+        @if (c.month.pendingCount > 0) {
+        <app-tag tone="pending">{{ c.month.pendingCount }} sem categoria</app-tag>
+        } @else if (c.month.inProgress) {
+        <app-tag tone="outline">em andamento</app-tag>
+        } @else if (c.month.coverage === 'PARTIAL') {
+        <app-tag tone="outline">parcial</app-tag>
+        }
+        <span class="pm-spent">
+          @if (c.hasData) {
+          <app-money [value]="c.spent" />
+          } @else {
+          <span class="no-statement">sem dados</span>
+          }
+        </span>
+      </span>
+      <span class="pm-track">
+        @if (c.hasData) {
+        <span class="pm-fill" [style.width.%]="c.height"></span>
+        }
+      </span>
+      @if (c.hasData) {
+      <span class="pm-figures">
+        <span>Entradas <app-money [value]="c.income" /></span>
+        <span class="pm-left">Sobrou <app-money [value]="c.left" signed /></span>
+      </span>
+      }
+    </a>
+    }
+    <div class="pm-legend">{{ view() === 'daily' ? 'Gasto do dia a dia' : 'Gasto com o fora da rotina' }} de cada mês</div>
+  </div>
+  } @else {
   <div class="card months-scroll">
     <div class="months" [style.--cols]="columns().length">
       <div class="row-head"></div>
@@ -80,8 +118,7 @@
       }
     </div>
   </div>
-
-  @if (coveredCount() < 2) {
+  } @if (coveredCount() < 2) {
   <div class="alert alert-warn">A comparação começa no segundo mês coberto. Por enquanto, os valores de {{ toName() }}.</div>
   }
 
@@ -110,6 +147,7 @@
           <ng-container *ngTemplateOutlet="spark; context: { $implicit: r.row }" />
           <ng-container *ngTemplateOutlet="figures; context: { $implicit: r.row }" />
           <span class="chev">{{ open() === r.category.accountId ? '▾' : '▸' }}</span>
+          <ng-container *ngTemplateOutlet="average; context: { $implicit: r.row }" />
         </button>
 
         @if (open() === r.category.accountId) {
@@ -120,6 +158,7 @@
             <ng-container *ngTemplateOutlet="spark; context: { $implicit: p }" />
             <ng-container *ngTemplateOutlet="figures; context: { $implicit: p }" />
             <span></span>
+            <ng-container *ngTemplateOutlet="average; context: { $implicit: p }" />
           </div>
           } @if (payees(r.category); as list) { @if (list.length > 0) {
           <div class="payees">
@@ -130,6 +169,12 @@
               <span class="muted hide-medium">{{ presence(p.payee.months) }}</span>
               <span class="num muted hide-narrow"> <app-money [value]="p.perMonth" /> /mês </span>
               <app-money class="num" [value]="p.total" />
+              @if (phone()) {
+              <span class="phone-line">
+                <span>{{ presence(p.payee.months) }}</span>
+                <span><app-money [value]="p.perMonth" /> /mês</span>
+              </span>
+              }
             </div>
             }
           </div>
@@ -169,4 +214,11 @@
       {{ row.tag }}
     </span>
   </span>
+</ng-template>
+
+<!-- no celular, a média (a coluna que a lista estreita esconde) desce para a linha de baixo -->
+<ng-template #average let-row>
+  @if (row.comparison.average !== null) { @if (phone()) {
+  <span class="phone-line">Média <app-money [value]="row.comparison.average" /></span>
+  } }
 </ng-template>

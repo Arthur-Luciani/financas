@@ -13,6 +13,7 @@ import { PageHeader } from '../shared/ui/page-header';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { BalanceChart } from './balance-chart';
+import { Viewport } from '../shared/viewport';
 
 /** A história do Cofre em cinco capítulos (ADR-0027, item 1), contada uma vez, no primeiro uso. */
 export const STORY: readonly { title: string; text: string }[] = [
@@ -37,6 +38,8 @@ export const STORY: readonly { title: string; text: string }[] = [
 })
 export class AccountPage {
   private readonly api = inject(InsightsApi);
+  /** no celular, o que a lista estreita esconde volta na linha de baixo (.phone-line) */
+  protected readonly phone = inject(Viewport).phone;
   private readonly overview = inject(OverviewStore);
 
   /** da rota `/inicio/:accountId`; sem ela, a primeira conta */

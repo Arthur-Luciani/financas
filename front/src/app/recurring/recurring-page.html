@@ -87,11 +87,18 @@
         }
       </span>
       <button class="link-btn muted danger ignore" (click)="ignore(i)">Não é recorrente</button>
+      @if (phone()) {
+      <span class="phone-line presence" role="img" [attr.aria-label]="'Meses: ' + presenceText(i, d.months)">
+        @for (m of d.months; track m) {
+        <span class="presence-month" aria-hidden="true"><span class="dot" [class.on]="present(i, m)"></span>{{ initial(m) }}</span>
+        }
+      </span>
+      }
     </div>
     }
   </div>
 
-  <div class="hint">Clique num recorrente para abrir a última transação dele.</div>
+  <div class="hint">{{ phone() ? 'Toque' : 'Clique' }} num recorrente para abrir a última transação dele.</div>
   } } @if (d.dismissed.length > 0) {
   <section class="ignored">
     <button class="link-btn muted ignored-toggle" (click)="showIgnored.set(!showIgnored())">

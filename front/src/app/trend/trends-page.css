@@ -348,3 +348,87 @@ button.line:hover {
     padding-right: 8px;
   }
 }
+
+/* no celular (#627, etapa 8): os meses um embaixo do outro, a barra deitada; o mês aberto em destaque */
+.phone-months {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 12px;
+}
+
+.phone-month {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 4px;
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.pm-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pm-name {
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.phone-month.last .pm-name {
+  color: var(--accent);
+}
+
+.pm-spent {
+  margin-left: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pm-track {
+  display: block;
+  height: 8px;
+  border-radius: var(--radius);
+  background: var(--track);
+  overflow: hidden;
+}
+
+.phone-month.gap .pm-track {
+  background: repeating-linear-gradient(135deg, var(--track) 0 4px, transparent 4px 8px);
+}
+
+.pm-fill {
+  display: block;
+  height: 100%;
+  background: var(--chart-6);
+  border-radius: var(--radius);
+  transition: width var(--dur-slow) var(--ease);
+}
+
+.phone-month.last .pm-fill {
+  background: var(--accent);
+}
+
+.pm-figures {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.pm-left {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.pm-legend {
+  padding: 8px 4px 2px;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}

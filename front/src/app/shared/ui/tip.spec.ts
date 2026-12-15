@@ -1,4 +1,7 @@
-import { tipShift } from './tip';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { Tip, tipShift } from './tip';
 
 /** O balão da dica "?" fica inteiro na tela, no celular (360 e 412 px). */
 describe('tipShift', () => {
@@ -26,3 +29,49 @@ describe('tipShift', () => {
     expect(200 - 3 + shift + 236).toBe(260 - 12);
   });
 });
+
+describe('Tip no toque', () => {
+  function render(): HTMLElement {
+    const fixture = TestBed.createComponent(TipHost);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function tap(target: Element, pointerType: string): void {
+    const down = new MouseEvent('pointerdown', { bubbles: true });
+    Object.defineProperty(down, 'pointerType', { value: pointerType });
+    target.dispatchEvent(down);
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    TestBed.tick();
+  }
+
+  it('tocar no "?" abre a dica, tocar de novo fecha, e tocar fora também', () => {
+    const host = render();
+    const tip = host.querySelector('app-tip')!;
+    const mark = host.querySelector('.mark')!;
+
+    tap(mark, 'touch');
+    expect(tip.classList).toContain('open');
+    expect(mark.getAttribute('aria-expanded')).toBe('true');
+
+    tap(mark, 'touch');
+    expect(tip.classList).not.toContain('open');
+
+    tap(mark, 'touch');
+    tap(host.querySelector('.outside')!, 'touch');
+    expect(tip.classList).not.toContain('open');
+  });
+
+  it('o clique do mouse não prende a dica (no computador, ela vem do hover)', () => {
+    const host = render();
+    tap(host.querySelector('.mark')!, 'mouse');
+    expect(host.querySelector('app-tip')!.classList).not.toContain('open');
+  });
+});
+
+@Component({
+  imports: [Tip],
+  template: `<p class="outside">fora</p>
+    <app-tip>O que é isto.</app-tip>`,
+})
+class TipHost {}

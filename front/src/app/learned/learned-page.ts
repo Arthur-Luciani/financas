@@ -41,6 +41,7 @@ import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { MAX_TITLE_LENGTH } from '../shared/rule-text';
 import { LearnedFilter, PayeeTag, destinationIds, ownCnpj, payeeTags, periodText } from './learned';
+import { Viewport } from '../shared/viewport';
 
 const SERVER_FILTER = { all: 'ALL', withRule: 'WITH_RULE', noRule: 'NO_RULE', merge: 'MERGE' } as const;
 
@@ -101,6 +102,8 @@ const IDENTIFIER_LABELS: Record<PayeeIdentifier['kind'], string> = {
 })
 export class LearnedPage {
   private readonly api = inject(ClassificationApi);
+  /** no celular, o que a lista estreita esconde volta na linha de baixo (.phone-line) */
+  protected readonly phone = inject(Viewport).phone;
   private readonly undoService = inject(UndoService);
   private readonly overview = inject(OverviewStore);
   private readonly route = inject(ActivatedRoute);

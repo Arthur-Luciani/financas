@@ -1,4 +1,7 @@
-import { Component, ElementRef, afterNextRender, booleanAttribute, inject, input, output } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, booleanAttribute, inject, input, output } from '@angular/core';
+
+import { BackCloses } from '../back-closes';
+import { Viewport } from '../viewport';
 
 /**
  * O painel lateral (ADR-0027, item 2): o detalhe de um item de lista abre aqui, à direita, e a lista
@@ -13,6 +16,9 @@ import { Component, ElementRef, afterNextRender, booleanAttribute, inject, input
  * Com `heading`, o corpo rola sozinho e o `[panelFoot]` (os botões) fica parado no pé; o `[panelNav]` (a posição na
  * lista, `app-panel-position`) fica no cabeçalho, antes do ×. Sem `heading`, quem usa monta o painel inteiro (o da
  * transação, com a posição no topo dele).
+ *
+ * No celular (#627, etapa 8), o painel com `heading` ocupa a tela, o × vira o ‹ (à esquerda do título) e o voltar do
+ * Android o fecha (`BackCloses`), como o ‹.
  */
 @Component({
   selector: 'app-side-panel',
@@ -23,18 +29,26 @@ import { Component, ElementRef, afterNextRender, booleanAttribute, inject, input
     '[attr.aria-modal]': 'modal() ? "true" : null',
     '[attr.aria-label]': 'label()',
     '[class.modal]': 'modal()',
+    '[class.phone]': 'phone()',
     'animate.enter': 'anim-slide-in',
     'animate.leave': 'anim-slide-out',
   },
   template: `
     @if (heading(); as h) {
       <header class="side-panel-head">
+        @if (phone()) {
+          <button class="side-panel-back" type="button" aria-label="Voltar" (click)="closed.emit()">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+          </button>
+        }
         <div class="side-panel-title">
           <h2>{{ h }}</h2>
           <ng-content select="[panelBadge]" />
         </div>
         <ng-content select="[panelNav]" />
-        <button class="side-panel-close" type="button" aria-label="Fechar" (click)="closed.emit()">×</button>
+        @if (!phone()) {
+          <button class="side-panel-close" type="button" aria-label="Fechar" (click)="closed.emit()">×</button>
+        }
       </header>
     }
     <!-- sem cabeçalho, o corpo some da caixa e o conteúdo é o painel inteiro -->
@@ -96,6 +110,41 @@ import { Component, ElementRef, afterNextRender, booleanAttribute, inject, input
     .side-panel-close:hover {
       color: var(--ink);
     }
+    :host(.phone) {
+      width: 100%;
+      box-shadow: none;
+    }
+    :host(.phone) .side-panel-head {
+      align-items: center;
+      gap: 4px;
+      padding: calc(6px + env(safe-area-inset-top, 0px)) 16px 8px 6px;
+    }
+    :host(.phone) .side-panel-title h2 {
+      font-size: var(--text-2xl);
+    }
+    :host(.phone) .side-panel-body {
+      padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+    }
+    .side-panel-back {
+      flex: none;
+      min-width: 44px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      border-radius: var(--radius);
+      background: transparent;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .side-panel-back svg {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
     .side-panel-body {
       flex: 1;
       min-height: 0;
@@ -123,12 +172,20 @@ export class SidePanel {
   readonly closed = output<void>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly phone = inject(Viewport).phone;
 
   constructor() {
+    // no celular, o voltar do Android fecha o painel com cabeçalho (o da transação cuida do dele)
+    const back = inject(BackCloses);
+    let release: () => void = () => undefined;
     afterNextRender(() => {
       if (this.focusOnOpen()) {
         this.host.nativeElement.focus();
       }
+      if (this.heading() !== null) {
+        release = back.push(() => this.closed.emit());
+      }
     });
+    inject(DestroyRef).onDestroy(() => release());
   }
 }

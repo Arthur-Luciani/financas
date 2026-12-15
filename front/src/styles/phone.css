@@ -1,0 +1,91 @@
+/*
+ * O Cofre no celular (#627, etapa 8): o <html> com data-phone, marcado pela casca a partir do Viewport.phone (o mesmo
+ * corte de 760px, um sinal só). Vale para todas as telas e não muda nada no computador: alvos de toque de 44px, campos
+ * de 16px, o --text-xl (o Safari do iPhone dá zoom no campo menor) e nenhum atalho de teclado à vista.
+ */
+[data-phone] kbd,
+[data-phone] .kbd {
+  display: none;
+}
+
+[data-phone] input:not([type='checkbox'], [type='radio']),
+[data-phone] select,
+[data-phone] textarea,
+[data-phone] .input,
+[data-phone] .select,
+[data-phone] .textarea,
+[data-phone] .input.small,
+[data-phone] .select.small {
+  font-size: var(--text-xl);
+}
+
+[data-phone] input:not([type='checkbox'], [type='radio']),
+[data-phone] select,
+[data-phone] .input,
+[data-phone] .select {
+  min-height: 44px;
+}
+
+/* a caixinha não cresce: quem cresce é a linha dela (o .toggle) */
+[data-phone] .toggle,
+[data-phone] .checkbox {
+  min-height: 44px;
+}
+
+[data-phone] .btn,
+[data-phone] .link-btn,
+[data-phone] .icon-btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+[data-phone] .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-phone] .link-btn,
+[data-phone] .icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* as linhas das listas (Transações, O que o Cofre aprendeu) */
+[data-phone] .list-row {
+  min-height: 44px;
+}
+
+/* os filtros (Chips e Segmented): alvos de 44px; os chips numa linha só, que rola dentro dela */
+[data-phone] app-chips button,
+[data-phone] app-segmented button {
+  min-height: 44px;
+}
+
+[data-phone] app-segmented.seg-solid {
+  height: 44px;
+}
+
+[data-phone] app-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+[data-phone] app-chips button {
+  flex: none;
+}
+
+/* a linha de baixo da lista, com o que a coluna estreita esconde (styles/content.css, .phone-line) */
+[data-phone] .phone-line {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: -6px;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  min-width: 0;
+}

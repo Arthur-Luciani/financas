@@ -120,3 +120,8 @@ app-column-head.with-pos {
     white-space: normal;
   }
 }
+
+/* no celular (#627, etapa 8): a regra que abre com alvo de 44px */
+:host-context([data-phone]) .what {
+  min-height: 44px;
+}

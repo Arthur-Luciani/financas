@@ -456,3 +456,103 @@ jornada('a folha da categoria da Revisar não tem violação grave de acessibili
   await folhaDaCategoria.waitFor({ state: 'detached' });
   assert.match(new URL(page.url()).pathname, new RegExp(`/revisar/${periodo}`));
 });
+
+// As outras telas cabem no celular (#627, etapa 8): cada tela que o Explorar abre, em 390px, sem rolagem de lado,
+// com alvos de 44px, o axe sem achado grave e o ‹ do topo que volta ao Explorar.
+
+/** Os alvos de toque à vista no conteúdo e no topo menores que 44px (o "?" da dica tem o alvo num ::before). */
+async function alvosPequenos(page) {
+  return page.evaluate(() => {
+    const pequenos = [];
+    for (const alvo of document.querySelectorAll('main a, main button, main input, main select, main summary, app-top-bar a, app-top-bar button')) {
+      const caixa = alvo.getBoundingClientRect();
+      if (caixa.width === 0 || caixa.height === 0 || alvo.closest('[hidden], .phone-line')) continue;
+      if (getComputedStyle(alvo).visibility === 'hidden') continue;
+      if (alvo.type === 'checkbox' || alvo.type === 'radio') continue;
+      if (caixa.height < 44 || caixa.width < 44) {
+        pequenos.push(`${alvo.tagName.toLowerCase()} "${(alvo.innerText || alvo.getAttribute('aria-label') || '').trim().slice(0, 30)}" ${Math.round(caixa.width)}×${Math.round(caixa.height)}`);
+      }
+    }
+    return [...new Set(pequenos)];
+  });
+}
+
+const TELAS_DO_EXPLORAR = [
+  ['Transações', (p) => p.locator('app-explore-card').filter({ has: p.locator('.label', { hasText: 'Transações' }) }).locator('a'), /^\/transacoes/],
+  ['Recorrentes', (p) => p.locator('app-explore-card').filter({ has: p.locator('.label', { hasText: 'Recorrentes' }) }).locator('a'), /^\/recorrentes/],
+  ['Tendências', (p) => p.locator('app-explore-card').filter({ has: p.locator('.label', { hasText: 'Tendências' }) }).locator('a'), /^\/tendencias/],
+  ['Início', (p) => p.locator('app-explore-card').filter({ has: p.locator('.label', { hasText: 'Início' }) }).locator('a'), /^\/inicio/],
+  ['Categorias', (p) => p.locator('app-explore-card').filter({ has: p.locator('.label', { hasText: 'Categorias' }) }).locator('a'), /^\/categorias/],
+  ['O que o Cofre aprendeu', (p) => p.locator('app-explore-card').filter({ has: p.locator('.label', { hasText: 'O que o Cofre aprendeu' }) }).locator('a'), /^\/aprendido$/],
+  ['Sistema', (p) => p.locator('a[href="/sistema"]'), /^\/sistema/],
+];
+
+for (const [nome, link, caminho] of TELAS_DO_EXPLORAR) {
+  jornada(`no celular, ${nome} abre do Explorar sem rolar de lado, com alvos de 44px, e o ‹ volta ao Explorar`, async ({ page }) => {
+    await abrir(page, '/explorar');
+    await cartoesProntos(page);
+    await link(page).tap();
+    await page.waitForURL((url) => caminho.test(url.pathname));
+    await page.waitForLoadState('networkidle');
+    await page.locator('app-skeleton').first().waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {});
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth),
+      `${nome}: a página rola de lado`,
+    );
+    assert.deepEqual(await alvosPequenos(page), [], `${nome}: alvos menores que 44px`);
+    assert.equal(await page.locator('main kbd:visible').count(), 0, `${nome}: atalho de teclado à vista`);
+    const campos = await page.evaluate(() =>
+      [...document.querySelectorAll('main input:not([type=checkbox]):not([type=radio]), main select, main textarea')]
+        .filter((c) => c.getBoundingClientRect().width > 0 && parseFloat(getComputedStyle(c).fontSize) < 16).length,
+    );
+    assert.equal(campos, 0, `${nome}: campo com letra menor que 16px`);
+
+    const resultado = await new AxeBuilder({ page }).analyze();
+    const graves = resultado.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    assert.deepEqual(graves.map((v) => `${v.id}: ${v.help} → ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), [], nome);
+
+    const voltar = page.locator('app-top-bar button[aria-label="Voltar"]');
+    const caixa = await voltar.boundingBox();
+    assert.ok(caixa.height >= 44 && caixa.width >= 44, 'o ‹ com alvo de 44px');
+    await voltar.tap();
+    await page.waitForURL('**/explorar');
+  });
+}
+
+jornada('no celular, Todas as regras e um favorecido aberto cabem na tela; o voltar fecha o painel', async ({ page }) => {
+  await abrir(page, '/aprendido/regras');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth), 'Todas as regras rola de lado');
+  assert.deepEqual(await alvosPequenos(page), [], 'Todas as regras: alvos menores que 44px');
+
+  // aberta direto, sem nada antes, o ‹ leva ao Explorar
+  await page.locator('app-top-bar button[aria-label="Voltar"]').tap();
+  await page.waitForURL('**/explorar');
+
+  await abrir(page, '/aprendido');
+  await page.locator('button.list-row').nth(1).tap();
+  const painel = page.locator('app-side-panel');
+  await painel.waitFor();
+  const caixa = await painel.boundingBox();
+  assert.equal(Math.round(caixa.width), 390, 'o painel ocupa a largura');
+  assert.ok(await painel.locator('button[aria-label="Voltar"]').isVisible(), 'o ‹ no painel');
+  const resultado = await new AxeBuilder({ page }).include('app-side-panel').analyze();
+  const graves = resultado.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert.deepEqual(graves.map((v) => `${v.id}: ${v.help}`), []);
+  await page.evaluate(() => history.back());
+  await painel.waitFor({ state: 'detached' });
+  assert.match(new URL(page.url()).pathname, /^\/aprendido$/);
+});
+
+jornada('no celular, tocar no gráfico do Início mostra o saldo do dia', async ({ page }) => {
+  await abrir(page, '/inicio');
+  const grafico = page.locator('app-balance-chart svg');
+  await grafico.waitFor();
+  await grafico.scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollBy(0, 150)); // longe do topo parado
+  const caixa = await grafico.boundingBox();
+  await page.touchscreen.tap(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
+  await page.locator('app-balance-chart .tip-balance').waitFor();
+  assert.match(texto(await page.locator('app-balance-chart .tip-balance').innerText()), /R\$/);
+});
