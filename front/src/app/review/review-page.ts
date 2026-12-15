@@ -321,6 +321,8 @@ export class ReviewPage {
     // no celular, o quadrado dos palpites tem a cor da categoria no Mês (#646): o resumo do mês, uma vez por mês
     effect((onCleanup) => {
       const month = this.month();
+      // o mês que mudou não fica com as cores do anterior, nem se o resumo novo falhar
+      this.monthSummary.set(null);
       if (!this.phone() || !month) {
         return;
       }

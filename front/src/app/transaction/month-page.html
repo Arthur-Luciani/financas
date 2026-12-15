@@ -62,7 +62,7 @@
     <app-money class="summary-spend" size="mid" [value]="s.spent.dayToDay" currency />
     <div class="summary-left">
       <span>Sobrou no mês</span>
-      <app-money class="summary-left-value" [value]="s.left" signed currency />
+      <app-money class="summary-left-value" [value]="s.left" signed currency tone="inflow" />
     </div>
     @if (segments().length > 0) {
     <ng-container [ngTemplateOutlet]="stackBar" />

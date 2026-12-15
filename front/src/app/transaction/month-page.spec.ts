@@ -424,6 +424,17 @@ describe('tela Mês, os atalhos', () => {
     expect(el.querySelector('.phone-ledger')).toBeNull();
   });
 
+  it('no celular, o que sobrou fica verde quando sobrou', async () => {
+    await open({ income: 200, left: 108 }, {}, true);
+    expect(el.querySelector('.summary-left-value')!.classList).toContain('money-inflow');
+  });
+
+  it('no celular, o que faltou fica na tinta, com o sinal', async () => {
+    await open({ income: 0, left: -92 }, {}, true);
+    expect(el.querySelector('.summary-left-value')!.textContent).toContain('−R$ 92,00');
+    expect(el.querySelector('.summary-left-value')!.classList).not.toContain('money-inflow');
+  });
+
   it('no celular, o livro-caixa abre e fecha no toque, com as entradas por categoria', async () => {
     await open({ income: 200, left: 108 }, {}, true);
     const toggle = el.querySelector<HTMLButtonElement>('.ledger-toggle')!;

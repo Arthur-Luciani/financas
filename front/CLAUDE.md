@@ -51,7 +51,8 @@ de escrever uma interação ou um componente:
 | a condição de uma regra em prosa, `normalize`, o limite do título | `shared/rule-text.ts` |
 | o nome do favorecido e o nome informado pelo banco | `payeeName`, `reportedName` (`shared/payee.ts`); nome próprio, `ledger/names.ts` |
 | contas, categorias, natureza, meio | `AccountStore` (`ledger/account-store.ts`), `ledger/accounts.ts`, `ledger/transactions.ts` |
-| tamanho de letra, canto, cor | os tokens de `src/styles/tokens.css` (o verificador cobra) |
+| a cor de uma categoria no mês (a faixa e as barras do Mês, o quadrado do Mês e da Revisar no celular) | `categoryColors` e `colorOf` (`shared/category-colors.ts`): a ordem do gasto do dia a dia dá o `--chart-N` |
+| tamanho de letra, canto, cor | os tokens de `src/styles/tokens.css` (o verificador cobra); no celular, o `--surface`, o `--field` e o `--surface-sunk` viram o papel médio (`--paper-mid`, `--paper-mid-open`, #646) sozinhos |
 
 Teclado: o Esc e o Ctrl+Enter de um formulário (o diálogo e o editor de regra) vêm do `editKey`, e as teclas do cartão da Revisar, do `cardKey` (`shared/keys.ts`); `Dialog`, `Popover` e as listas suspensas com busca (`comboKey`) já tratam as teclas deles; a lista com painel lateral usa o `panelKey`
 (`shared/list-panel.ts`), que decide quando ↑, ↓ e Esc valem (fora de campo de texto, sem modificador, sem lista
