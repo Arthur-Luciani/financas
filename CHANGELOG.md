@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.0](https://github.com/Arthur-Luciani/financas/compare/v1.21.0...v1.22.0) (2026-12-15)
+
+
+### Features
+
+* Cofre no celular: abas Mês, Revisar e Explorar, folha de correção e app instalável ([#627](https://github.com/Arthur-Luciani/financas/issues/627)) ([#641](https://github.com/Arthur-Luciani/financas/issues/641)) ([78843e9](https://github.com/Arthur-Luciani/financas/commit/78843e981be65dd85da6021376b11a51d231a5d5))
+
 ## [1.21.0](https://github.com/Arthur-Luciani/financas/compare/v1.20.0...v1.21.0) (2026-12-14)
 
 
