@@ -2,8 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { SwUpdate, VersionEvent } from '@angular/service-worker';
 import { Subject } from 'rxjs';
 
-import { BROKEN_RELOAD_MS, CHECK_EVERY_MS, RELOAD_PAGE, ShellUpdateNotice, ShellUpdateStore } from './sw-update';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+
+import { BROKEN_RELOAD_MS, CHECK_EVERY_MS, RELOAD_PAGE, SHELL_WAIT_MS, ShellUpdateNotice, ShellUpdateStore } from './sw-update';
 import { ToastStore } from './toast';
+import { UpdateStore } from './update-store';
 
 /** Um service worker falso: o teste manda os eventos. */
 function fakeSw() {
@@ -33,6 +38,9 @@ describe('a casca nova (service worker)', () => {
       providers: [
         { provide: SwUpdate, useValue: sw },
         { provide: RELOAD_PAGE, useValue: reload },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
       ],
     });
     const fixture = TestBed.createComponent(ShellUpdateNotice);
@@ -76,6 +84,33 @@ describe('a casca nova (service worker)', () => {
     expect(sw.activateUpdate).toHaveBeenCalledBefore(reload);
   });
 
+  it('o recarregar do UpdateStore (depois do instalador) pergunta pela casca nova, ativa e só então recarrega (#629)', async () => {
+    setup();
+    TestBed.inject(UpdateStore).reload();
+
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    expect(sw.checkForUpdate).toHaveBeenCalledBefore(sw.activateUpdate);
+    expect(sw.activateUpdate).toHaveBeenCalledBefore(reload);
+  });
+
+  it('se a pergunta pela casca falha, ainda ativa e recarrega', async () => {
+    const { store } = setup();
+    sw.checkForUpdate.mockRejectedValue(new Error('sem rede'));
+    await store.reloadOnNewShell();
+    expect(sw.activateUpdate).toHaveBeenCalled();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('se a casca demora demais, recarrega assim mesmo', async () => {
+    vi.useFakeTimers();
+    const { store } = setup();
+    sw.checkForUpdate.mockReturnValue(new Promise<boolean>(() => undefined));
+    const done = store.reloadOnNewShell();
+    await vi.advanceTimersByTimeAsync(SHELL_WAIT_MS);
+    await done;
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
   it('pergunta de hora em hora e ao voltar para o app', () => {
     vi.useFakeTimers();
     setup();
@@ -105,5 +140,12 @@ describe('a casca nova (service worker)', () => {
     const store = TestBed.inject(ShellUpdateStore);
     expect(() => store.start()).not.toThrow();
     expect(store.ready()).toBe(false);
+  });
+
+  it('sem service worker, o recarregar é simples', async () => {
+    const reload = vi.fn();
+    TestBed.configureTestingModule({ providers: [{ provide: RELOAD_PAGE, useValue: reload }] });
+    await TestBed.inject(ShellUpdateStore).reloadOnNewShell();
+    expect(reload).toHaveBeenCalledOnce();
   });
 });
