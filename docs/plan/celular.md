@@ -1092,7 +1092,8 @@ Não mexe: o back, o computador (cada mudança fica abaixo de 760 px).
 - `styles/phone.css` (novo): tudo o que vale em toda tela no celular, sob o `data-phone` que a casca põe no `<html>`
   (um `effect` do `Viewport.phone`, o mesmo sinal): os `<kbd>` (e o `.kbd` do seletor de categoria) somem; campos com
   16 px (`--text-xl`) e 44 px de altura; `.btn`, `.link-btn`, `.icon-btn`, `.list-row`, os botões do `Chips` e do
-  `Segmented` com 44 px; os chips numa linha só, que rola dentro dela. O CSS de uma tela pergunta por
+  `Segmented`, a posição no cabeçalho do painel (↑ ↓) e os itens de menu com 44 px; os chips numa linha só, que rola
+  dentro dela. O CSS de uma tela pergunta por
   `:host-context([data-phone])` (Recorrentes, Início, Categorias, `RuleList`, `Tip`).
 - O que a lista estreita esconde (`.hide-narrow`, `.hide-medium`) volta no celular numa linha embaixo (`.phone-line`,
   desenhada só com `phone()`, para o DOM do computador não mudar): a categoria nas Transações; o saldo inicial, as
@@ -1118,7 +1119,7 @@ Não mexe: o back, o computador (cada mudança fica abaixo de 760 px).
   Tendências, Início, Categorias, O que o Cofre aprendeu e Sistema): sem rolagem de lado, nenhum alvo abaixo de 44 px
   no conteúdo e no topo, nenhum `<kbd>`, nenhum campo abaixo de 16 px, o axe sem achado grave e o ‹ que volta ao
   Explorar. Mais: Todas as regras (aberta direto, o ‹ leva ao Explorar) e o favorecido aberto em tela cheia (axe no
-  painel, o voltar o fecha), e o toque no gráfico do Início mostra o saldo do dia.
+  painel, alvos de 44 px nele, o voltar o fecha), e o toque no gráfico do Início mostra o saldo do dia.
 - `front/CLAUDE.md`, "O que já existe": o `styles/phone.css` e a `.phone-line`, o ‹ do `TopBar` e o `SidePanel` no
   `BackCloses`. O catálogo mostra o topo com o ‹.
 
@@ -1150,3 +1151,5 @@ As invariantes do back não se aplicam (a etapa é só do front).
   como botão sem responder ao teclado → resolvida aqui (sem o papel de botão; o teclado segue pelo foco); o JSDoc do
   seletor do topo fora do lugar → resolvida aqui.
 - Prints de cada tela em 390 px: no PR desta etapa (`comprovar-pr`) → resolvida aqui.
+- Nos prints, as setas ↑ ↓ do cabeçalho do painel do favorecido ficavam abaixo de 44 px → resolvida aqui (e a
+  jornada do painel confere os alvos dele).

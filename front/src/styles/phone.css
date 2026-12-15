@@ -99,3 +99,10 @@
     display: none;
   }
 }
+
+/* a posição na lista ("2 de 41", ↑ ↓) no cabeçalho do painel, e os itens de menu */
+[data-phone] app-panel-position .step,
+[data-phone] .menu-item {
+  min-width: 44px;
+  min-height: 44px;
+}

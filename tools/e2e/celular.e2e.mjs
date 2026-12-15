@@ -537,6 +537,12 @@ jornada('no celular, Todas as regras e um favorecido aberto cabem na tela; o vol
   const caixa = await painel.boundingBox();
   assert.equal(Math.round(caixa.width), 390, 'o painel ocupa a largura');
   assert.ok(await painel.locator('button[aria-label="Voltar"]').isVisible(), 'o ‹ no painel');
+  const pequenos = await painel.evaluate((p) =>
+    [...p.querySelectorAll('button, a, input')]
+      .filter((b) => { const c = b.getBoundingClientRect(); return c.width > 0 && (c.width < 44 || c.height < 44); })
+      .map((b) => (b.innerText || b.getAttribute('aria-label') || '').trim()),
+  );
+  assert.deepEqual(pequenos, [], 'alvos do painel menores que 44px');
   const resultado = await new AxeBuilder({ page }).include('app-side-panel').analyze();
   const graves = resultado.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   assert.deepEqual(graves.map((v) => `${v.id}: ${v.help}`), []);
