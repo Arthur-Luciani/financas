@@ -55,7 +55,8 @@ export class ToastStore {
     .toast {
       position: fixed;
       left: 50%;
-      bottom: 28px;
+      /* no celular, acima das abas (a casca dá o --tabs-space) e da margem segura de baixo */
+      bottom: calc(28px + var(--tabs-space, 0px) + env(safe-area-inset-bottom, 0px));
       translate: -50% 0;
       z-index: var(--z-toast);
       background: var(--ink);
@@ -65,9 +66,12 @@ export class ToastStore {
       font-size: var(--text-md);
       box-shadow: var(--shadow-dark);
       display: flex;
-      gap: 10px;
+      /* estreito (o celular), o detalhe e o botão descem em vez de espremer o texto em colunas */
+      flex-wrap: wrap;
+      gap: 4px 10px;
       align-items: baseline;
       max-width: 90vw;
+      width: max-content;
     }
     strong {
       font-weight: 600;

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { account } from '../api/testing';
 import { Overview, Recurring, RecurringItem } from '../api/types';
@@ -106,5 +106,72 @@ describe('tela Recorrentes', () => {
     await render();
     expect(rows().map((r) => r.classList.contains('active'))).toEqual([false, false, true]);
     drawer.close();
+  });
+});
+
+/** `?categoria=<id>`: o atalho da categoria aberta no Mês (#627, etapa 5). */
+describe('tela Recorrentes por categoria', () => {
+  const LAZER = account({ id: 9, name: 'Lazer' });
+  const FUTEBOL = account({ id: 3, name: 'Futebol', parentId: 9 });
+  let http: HttpTestingController;
+  let el: HTMLElement;
+  let fixture: ReturnType<typeof TestBed.createComponent<RecurringPage>>;
+
+  async function render(): Promise<void> {
+    for (let i = 0; i < 4; i++) {
+      fixture.detectChanges();
+      for (const req of http.match(() => true)) {
+        const url = req.request.url;
+        if (url === '/api/overview') req.flush(OVERVIEW);
+        else if (url === '/api/accounts') req.flush([LAZER, FUTEBOL]);
+        else if (url === '/api/connections') req.flush([]);
+        else if (url === '/api/recurring') req.flush(RECURRING);
+      }
+      await fixture.whenStable();
+    }
+    fixture.detectChanges();
+  }
+
+  async function open(categoria?: string): Promise<void> {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(RecurringPage);
+    fixture.componentRef.setInput('period', '2026-09');
+    if (categoria !== undefined) fixture.componentRef.setInput('categoria', categoria);
+    el = fixture.nativeElement;
+    TestBed.inject(OverviewStore).refresh();
+    await render();
+  }
+
+  const names = (): string[] => [...el.querySelectorAll('.who .name')].map((n) => n.textContent!.replace(/\s+/g, ' ').trim());
+
+  it('sem parâmetro, todos e nenhum chip', async () => {
+    await open();
+    expect(names()).toEqual(['Mensalidade', 'Pendente', 'Aula']);
+    expect(el.querySelector('app-filter-chip')).toBeNull();
+  });
+
+  it('com a categoria, só os dela, com o chip', async () => {
+    await open('3');
+    expect(names()).toEqual(['Mensalidade']);
+    expect(el.querySelector('app-filter-chip')!.textContent).toContain('Lazer › Futebol');
+  });
+
+  it('a categoria de topo inclui as subcategorias', async () => {
+    await open('9');
+    expect(names()).toEqual(['Mensalidade']);
+  });
+
+  it('sem recorrente na categoria, diz isso', async () => {
+    await open('77');
+    expect(names()).toEqual([]);
+    expect(el.textContent).toContain('Nenhum recorrente em');
+  });
+
+  it('o × tira o filtro e fica no mês', async () => {
+    await open('3');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    el.querySelector<HTMLButtonElement>('app-filter-chip .chip-clear')!.click();
+    expect(navigate).toHaveBeenCalledWith([], { queryParams: { categoria: null }, queryParamsHandling: 'merge' });
   });
 });

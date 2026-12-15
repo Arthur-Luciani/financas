@@ -9,7 +9,8 @@
 
   @if (editing() !== 'new' && error(); as err) {
   <div class="alert alert-error">{{ err }}</div>
-  } @if (kind() === 'EXPENSE') {
+  } @if (kind() === 'EXPENSE' && !phone()) {
+  <!-- os atalhos são do teclado: no celular, a dica não vale -->
   <p class="hint">A ordem das despesas define os atalhos 1–9 da sidebar.</p>
   }
 

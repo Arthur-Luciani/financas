@@ -9,6 +9,7 @@ import { ToastStore } from '../shared/toast';
 import { RuleDialog, correctionOf, seedOf } from './rule-dialog';
 import { RuleDialogStore } from '../shared/rule-dialog-store';
 import { emptyForm } from '../shared/rule-form';
+import { fakeViewport } from '../shared/viewport.testing';
 
 const RESOLUTION: Resolution = {
   transactionId: 1,
@@ -206,6 +207,7 @@ describe('diálogo de regra (tela)', () => {
   let http: HttpTestingController;
   let el: HTMLElement;
   let fixture: ReturnType<typeof TestBed.createComponent<RuleDialog>>;
+  let viewport: ReturnType<typeof fakeViewport>;
   let store: RuleDialogStore;
   let rulesAnswer: unknown[] = [];
   let resolutionAnswer: Resolution = RESOLUTION;
@@ -253,7 +255,8 @@ describe('diálogo de regra (tela)', () => {
     rulesAnswer = [];
     resolutionAnswer = RESOLUTION;
     rulePreview = PREVIEW;
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    viewport = fakeViewport();
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), viewport.provider] });
     http = TestBed.inject(HttpTestingController);
     store = TestBed.inject(RuleDialogStore);
     fixture = TestBed.createComponent(RuleDialog);
@@ -262,8 +265,7 @@ describe('diálogo de regra (tela)', () => {
   });
 
   it('no celular o diálogo ocupa a tela, com o ‹ e o card em alvos de toque', async () => {
-    const query = Object.assign(new EventTarget(), { matches: true });
-    window.matchMedia = (() => query) as unknown as typeof window.matchMedia;
+    viewport.phone.set(true);
     fixture.destroy();
     fixture = TestBed.createComponent(RuleDialog);
     el = fixture.nativeElement;
@@ -274,7 +276,6 @@ describe('diálogo de regra (tela)', () => {
     expect(el.querySelector('.back')).not.toBeNull();
     expect(el.querySelector('.close')).toBeNull();
     expect(el.querySelector('app-rule-editor .editor')?.classList).toContain('touch');
-    delete (window as { matchMedia?: unknown }).matchMedia;
   });
 
   it('fechado, não mostra nada', () => {

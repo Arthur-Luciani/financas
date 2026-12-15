@@ -4,6 +4,8 @@ import { Observable, of } from 'rxjs';
 import { ChipOption, Chips } from './chips';
 import { Column, ColumnHead } from './column-head';
 import { EmptyState } from './empty-state';
+import { ExploreCard } from './explore-card';
+import { FilterChip } from './filter-chip';
 import { NoBankData } from './no-bank-data';
 import { Money } from './money';
 import { PageHeader } from './page-header';
@@ -22,6 +24,8 @@ import { UnsavedChoice } from './unsaved-choice';
 import { CategoryPicker } from './category-picker';
 import { PayeePicker } from './payee-picker';
 import { RuleList } from './rule-list';
+import { TabBar, TabItem } from './tab-bar';
+import { TopBar } from './top-bar';
 import { RuleEntry } from '../../api/types';
 import { AccountStore } from '../../ledger/account-store';
 import { AccountChange } from '../../api/ledger-api';
@@ -73,6 +77,8 @@ class CatalogAccounts extends AccountStore {
     SearchField,
     Tip,
     EmptyState,
+    ExploreCard,
+    FilterChip,
     NoBankData,
     PrivacyToggle,
     Skeleton,
@@ -84,6 +90,8 @@ class CatalogAccounts extends AccountStore {
     PayeePicker,
     RuleList,
     UnsavedChoice,
+    TabBar,
+    TopBar,
   ],
   providers: [{ provide: AccountStore, useClass: CatalogAccounts }],
   templateUrl: './components-page.html',
@@ -109,6 +117,12 @@ export class ComponentsPage {
     ['--extra-bg', 'Fora da rotina'],
     ['--error-bg', 'Erro'],
     ['--note-bg', 'Anotação'],
+  ];
+
+  protected readonly demoTabs: TabItem[] = [
+    { path: '/mes', label: 'Mês', icon: 'month' },
+    { path: '/revisar', label: 'Revisar', icon: 'review', count: 12 },
+    { path: '/explorar', label: 'Explorar', icon: 'explore', dot: true, dotLabel: 'versão nova disponível' },
   ];
 
   protected readonly demoColumns: Column[] = [

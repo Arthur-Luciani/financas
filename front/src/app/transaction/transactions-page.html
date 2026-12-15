@@ -8,20 +8,20 @@
   <div class="search">
     <app-search-field class="query" placeholder="Buscar nome, descrição, anotação ou valor" [(value)]="query" />
     @if (contaId() === null) {
-    <select class="select category-filter" aria-label="Filtrar por categoria" [value]="categoryFilter()" (change)="onCategory($event)">
-      <option value="">Todas as categorias</option>
+    <select class="select category-filter" aria-label="Filtrar por categoria" (change)="onCategory($event)">
+      <option value="" [selected]="!categoryFilter()">Todas as categorias</option>
       <optgroup label="Despesas">
         @for (n of categoryOptions().expenses; track n.account.id) {
-        <option [value]="n.account.id">{{ n.account.name }}</option>
+        <option [value]="n.account.id" [selected]="isCategory(n.account.id)">{{ n.account.name }}</option>
         @for (c of n.children; track c.id) {
-        <option [value]="c.id">&nbsp;&nbsp;&nbsp;{{ n.account.name }} › {{ c.name }}</option>
+        <option [value]="c.id" [selected]="isCategory(c.id)">&nbsp;&nbsp;&nbsp;{{ n.account.name }} › {{ c.name }}</option>
         } }
       </optgroup>
       <optgroup label="Receitas">
         @for (n of categoryOptions().incomes; track n.account.id) {
-        <option [value]="n.account.id">{{ n.account.name }}</option>
+        <option [value]="n.account.id" [selected]="isCategory(n.account.id)">{{ n.account.name }}</option>
         @for (c of n.children; track c.id) {
-        <option [value]="c.id">&nbsp;&nbsp;&nbsp;{{ n.account.name }} › {{ c.name }}</option>
+        <option [value]="c.id" [selected]="isCategory(c.id)">&nbsp;&nbsp;&nbsp;{{ n.account.name }} › {{ c.name }}</option>
         } }
       </optgroup>
     </select>
@@ -29,21 +29,17 @@
   </div>
 
   @if (payeeId() !== null) {
-  <div class="payee-filter">
-    <span class="payee-chip">
-      Favorecido: <b>{{ payeeLabel() }}</b>
-      <button class="payee-clear" aria-label="Tirar o filtro de favorecido" (click)="clearPayee()">×</button>
-    </span>
-    <span class="muted">todas as datas</span>
-  </div>
+  <app-filter-chip clearLabel="Tirar o filtro de favorecido" hint="todas as datas" (cleared)="clearPayee()">
+    Favorecido: <b>{{ payeeLabel() }}</b>
+  </app-filter-chip>
   } @if (contaId() !== null) {
-  <div class="payee-filter">
-    <span class="payee-chip">
-      A receber: <b>{{ contaLabel() }}</b>
-      <button class="payee-clear" aria-label="Tirar o filtro de conta" (click)="clearPayee()">×</button>
-    </span>
-    <span class="muted">todas as datas</span>
-  </div>
+  <app-filter-chip clearLabel="Tirar o filtro de conta" hint="todas as datas" (cleared)="clearPayee()">
+    A receber: <b>{{ contaLabel() }}</b>
+  </app-filter-chip>
+  } @if (provisionalOnly()) {
+  <app-filter-chip clearLabel="Tirar o filtro de pendentes no banco" hint="o valor e a data podem mudar" (cleared)="clearProvisional()">
+    Pendentes no banco
+  </app-filter-chip>
   } @if (noData()) {
   <app-no-bank-data>
     Os lançamentos chegam pela conexão com o banco. Quando chegarem, eu listo cada transação aqui, com busca e filtros.
@@ -91,6 +87,9 @@
       </span>
       <app-tag class="pill hide-narrow" [tone]="r.pillTone">{{ r.pill }}</app-tag>
       <app-money class="cell-value" [value]="r.amount" inflowSign [tone]="r.muted ? 'muted' : 'inflow'" />
+      @if (phone()) {
+      <span class="phone-line"><app-tag class="pill" [tone]="r.pillTone">{{ r.pill }}</app-tag></span>
+      }
     </button>
     } }
   </div>

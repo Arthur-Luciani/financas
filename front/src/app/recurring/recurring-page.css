@@ -201,3 +201,20 @@
     grid-column: 2 / -1;
   }
 }
+
+/* no celular (#627, etapa 8): o favorecido com alvo de 44px e os pontinhos dos meses na linha de baixo */
+:host-context([data-phone]) .who {
+  min-height: 44px;
+}
+
+.presence {
+  gap: 10px;
+}
+
+.presence-month {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}

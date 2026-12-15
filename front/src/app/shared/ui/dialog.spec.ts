@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { Dialog } from './dialog';
+import { fakeViewport } from '../viewport.testing';
 
 @Component({
   imports: [Dialog],
@@ -96,5 +97,48 @@ describe('Dialog', () => {
     expect(document.activeElement).toBe(before);
     before.remove();
     fixture.nativeElement.remove();
+  });
+
+  describe('o voltar do Android (#627)', () => {
+    const popped = (): Promise<void> =>
+      new Promise((resolve) => window.addEventListener('popstate', () => setTimeout(resolve), { once: true }));
+
+    beforeEach(async () => {
+      TestBed.configureTestingModule({ providers: [fakeViewport(true).provider] });
+      // o histórico do jsdom é um só para o worker (#633): o voltar de um teste anterior assenta antes, e a entrada de
+      // baixo deste teste é uma comum, sem a marca de camada que outro teste tenha deixado
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      history.pushState(null, '');
+    });
+
+    it('o voltar avisa quem abriu, como o ‹; fechado, a entrada sai', async () => {
+      const { fixture } = await render();
+      expect(history.state).toHaveProperty('cofreCamada');
+
+      history.back();
+      await popped();
+      expect(fixture.componentInstance.closes).toBe(1);
+
+      fixture.componentInstance.shown.set(false);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await vi.waitFor(() => expect(history.state ?? {}).not.toHaveProperty('cofreCamada'));
+      fixture.nativeElement.remove();
+    });
+
+    it('se quem abriu não fecha, o diálogo continua e o voltar seguinte vale de novo', async () => {
+      const { fixture } = await render();
+
+      history.back();
+      await popped();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(history.state).toHaveProperty('cofreCamada');
+
+      history.back();
+      await popped();
+      expect(fixture.componentInstance.closes).toBe(2);
+      fixture.nativeElement.remove();
+    });
   });
 });

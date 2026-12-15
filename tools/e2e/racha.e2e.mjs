@@ -111,7 +111,7 @@ jornada('dividir uma saída: as partes aparecem no painel e o devedor entra em "
   assert.ok(!texto(await page.locator('.worth').textContent()).includes('A receber'), 'fora do "Você tem hoje"');
   await linha.click();
   await page.waitForURL(new RegExp(`/transacoes\\?conta=${dele.accountId}$`));
-  await page.locator('.payee-chip', { hasText: 'Racha E2E' }).waitFor();
+  await page.locator('app-filter-chip', { hasText: 'Racha E2E' }).waitFor();
   await page.locator('.list-row').first().waitFor();
   assert.ok((await page.locator('.list-row').count()) >= 2, 'o racha e o Pix aparecem, de qualquer mês');
 });

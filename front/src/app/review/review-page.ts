@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -23,14 +24,25 @@ import { cardKey } from '../shared/keys';
 import { PAGE_SIZE, clampPage, pageCount, pageSlice } from '../shared/pagination';
 import { Pagination } from '../shared/ui/pagination';
 import { RuleDialogStore } from '../shared/rule-dialog-store';
+import { Dialog } from '../shared/ui/dialog';
+import { Viewport } from '../shared/viewport';
 import { editChanged, editLines, editTitle } from './edit';
-import { guessReason } from './guess';
+import { guessReason } from '../shared/guess';
 import { joinQuestion, suggestionsIn } from './join';
 import { howText, nextPending } from './month-list';
 
 interface Feedback {
   title: string;
   detail: string;
+}
+
+/**
+ * De onde a folha "Outra categoria" foi aberta no celular: a pendente (escolher grava) ou a revisada (troca a
+ * categoria), e a transação aberta naquela hora.
+ */
+interface Picking {
+  kind: 'pending' | 'reviewed';
+  transactionId: number;
 }
 
 /** Uma decisão feita nesta revisão, para o "Desfazer" (Z). */
@@ -61,13 +73,17 @@ interface Done {
  *
  * Atalhos: ↵ = o palpite, 1 e 2 = as alternativas, / = buscar, E = fora da rotina,
  * L = lembrar (só na revisada aberta: só esta / sempre para), T = o nome (o foco no título), R = criar regra (o diálogo), S = pular, Z = desfazer, Esc = voltar para o mês.
+ *
+ * No celular (`Viewport.phone`, #627), a mesma fila no toque: o cartão da vez com o progresso em cima, o palpite em
+ * botão grande, as duas alternativas e "Outra categoria…", que abre a busca numa folha de tela cheia (o `app-dialog`,
+ * que o voltar do Android fecha). Sem as teclas à vista; a lista do mês fica recolhida embaixo do cartão.
  */
 @Component({
   selector: 'app-review-page',
-  imports: [CategoryPicker, EmptyState, Money, Tag, PrivacyToggle, Skeleton, Pagination],
+  imports: [CategoryPicker, Dialog, NgTemplateOutlet, EmptyState, Money, Tag, PrivacyToggle, Skeleton, Pagination],
   templateUrl: './review-page.html',
   styleUrl: './review-page.css',
-  host: { '(document:keydown)': 'onKey($event)' },
+  host: { '(document:keydown)': 'onKey($event)', '[class.phone]': 'phone()' },
 })
 export class ReviewPage {
   private readonly api = inject(ClassificationApi);
@@ -77,6 +93,12 @@ export class ReviewPage {
   private readonly overview = inject(OverviewStore);
   private readonly ruleDialog = inject(RuleDialogStore);
   protected readonly accounts = inject(AccountStore);
+  /** No celular, o cartão no toque (#627). */
+  protected readonly phone = inject(Viewport).phone;
+  /** A folha "Outra categoria" aberta no celular, e para quem; `null` = fechada. Só vale no celular. */
+  private readonly pickingFor = signal<Picking | null>(null);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly picking = computed(() => (this.phone() ? this.pickingFor() : null));
 
   /** Parâmetro de rota `:period`; sem ele, o primeiro mês com pendentes. */
   readonly period = input<string>();
@@ -235,6 +257,12 @@ export class ReviewPage {
   protected readonly joinQuestion = joinQuestion;
 
   constructor() {
+    // a janela que passa de 760 px fecha a folha: no computador, a busca é a do cartão
+    effect(() => {
+      if (!this.phone()) {
+        untracked(() => this.pickingFor.set(null));
+      }
+    });
     // abrir outra pendente (escolher, pular, decidir) volta a lista para a página dela
     const openId = computed(() => this.current()?.transaction.id ?? null);
     effect(() => {
@@ -373,6 +401,11 @@ export class ReviewPage {
     }
     this.resetOptions();
     this.selectedId.set(id);
+    // no celular, a lista fica embaixo do cartão: a tela volta ao topo, com o progresso e o cartão novo (a barra do topo
+    // é fixa e cobriria o começo do cartão)
+    if (this.phone()) {
+      this.host.nativeElement.ownerDocument.scrollingElement?.scrollTo?.({ top: 0 });
+    }
   }
 
   /** Pular, ou sair de uma revisada: a próxima pendente depois da aberta, sem decidir. */
@@ -406,6 +439,28 @@ export class ReviewPage {
         review: true,
       });
     }
+  }
+
+  /** A escolha na folha "Outra categoria" do celular: na pendente grava, na revisada troca a categoria (Salvar grava). */
+  protected pickOther(accountId: number): void {
+    const from = this.picking();
+    this.pickingFor.set(null);
+    // a fila pode ter voltado do back com a folha aberta: só vale para a transação de quando ela abriu
+    if (from?.kind === 'reviewed' && from.transactionId === this.shownReviewed()?.transaction.id) {
+      this.editAccount.set(accountId);
+    } else if (from?.kind === 'pending' && from.transactionId === this.current()?.transaction.id) {
+      this.choose(accountId);
+    }
+  }
+
+  /** Abre a folha "Outra categoria" para a transação aberta. */
+  protected pickFor(kind: Picking['kind'], transactionId: number): void {
+    this.pickingFor.set({ kind, transactionId });
+  }
+
+  /** Fecha a folha "Outra categoria" sem escolher. */
+  protected closePicking(): void {
+    this.pickingFor.set(null);
   }
 
   protected focusTitle(): void {
@@ -513,7 +568,8 @@ export class ReviewPage {
   protected onKey(event: KeyboardEvent): void {
     const target = event.target as HTMLElement | null;
     const key = cardKey(event);
-    if (key === null || this.ruleDialog.request() !== null) {
+    // com a folha da categoria aberta, as teclas são dela (o Esc a fecha, não volta para o mês)
+    if (key === null || this.ruleDialog.request() !== null || this.picking() !== null) {
       return;
     }
 
@@ -598,6 +654,7 @@ export class ReviewPage {
   }
 
   private resetOptions(): void {
+    this.pickingFor.set(null);
     this.target.set(null);
     this.guessTarget.set(null);
     this.extraordinary.set(false);

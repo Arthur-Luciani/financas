@@ -231,6 +231,30 @@ class DemoFlowTest extends DemoFlowBase {
 	}
 
 	@Test
+	@Order(6)
+	void theSearchOfTheOnesStillPendingAtTheBankFindsWhatTheMonthCounts() {
+		String october = "/api/transactions/search?from=2026-10-01&to=2026-10-31";
+		JsonNode month = get("/api/month/{period}", "2026-10");
+		List<Long> provisionalLines = lines(month).stream()
+			.filter(line -> line.get("provisional").asBoolean())
+			.map(line -> line.get("transactionId").asLong())
+			.distinct()
+			.sorted()
+			.toList();
+
+		JsonNode found = get(october + "&provisional=true");
+
+		assertThat(found.get("total").asInt()).isEqualTo(month.get("provisionalCount").asInt()).isPositive();
+		assertThat(list(found.get("transactions")).stream()
+			.map(row -> row.get("transaction").get("id").asLong())
+			.sorted()
+			.toList()).containsAll(provisionalLines);
+		assertThat(get(october + "&provisional=false").get("total").asInt())
+			.isEqualTo(get(october).get("total").asInt())
+			.isGreaterThan(found.get("total").asInt());
+	}
+
+	@Test
 	@Order(7)
 	void syncNowBringsTodaysAndSettlesThePendingOnesKeepingTheirClassification() {
 		JsonNode before = get("/api/month/{period}", "2026-10");

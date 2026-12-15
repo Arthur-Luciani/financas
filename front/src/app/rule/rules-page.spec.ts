@@ -11,7 +11,7 @@ import { isIdle } from '../shared/rule-form';
 import { RulesPage } from './rules-page';
 
 /** A página do servidor: os itens, o total e as contagens dos filtros. */
-function page(items: RuleEntry[], total = items.length, counts = { all: total, off: 0, idle: 0 }): RulePage {
+function page(items: RuleEntry[], total = items.length, counts = { all: total, off: 0, idle: 0, recent: 0 }): RulePage {
   return { items, total, counts };
 }
 
@@ -196,7 +196,9 @@ describe('tela Regras', () => {
       if (req.request.method === 'GET' && url === '/api/rules') {
         // o servidor filtra: o "Sem uso" devolve só a terceira
         const idle = req.request.params.get('filter') === 'IDLE';
-        req.flush(idle ? page([ENTRIES[2]], 1, { all: 3, off: 1, idle: 1 }) : page(ENTRIES, 3, { all: 3, off: 1, idle: 1 }));
+        req.flush(
+          idle ? page([ENTRIES[2]], 1, { all: 3, off: 1, idle: 1, recent: 0 }) : page(ENTRIES, 3, { all: 3, off: 1, idle: 1, recent: 0 }),
+        );
       } else if (req.request.method === 'GET' && url === '/api/payees') req.flush(payeePage());
       else if (req.request.method === 'GET' && url === '/api/accounts') req.flush(ACCOUNTS);
       else if (req.request.method === 'POST' && url === '/api/rules/preview') req.flush(preview);

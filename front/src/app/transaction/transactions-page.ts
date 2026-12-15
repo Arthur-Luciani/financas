@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, linkedSignal, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { AccountOptions } from '../ledger/account-options';
@@ -25,6 +25,7 @@ import { PAGE_SIZE, clampPage, pageCount, pageSlice, resetPageOnChange, urlPage 
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { Column, ColumnHead } from '../shared/ui/column-head';
 import { EmptyState } from '../shared/ui/empty-state';
+import { FilterChip } from '../shared/ui/filter-chip';
 import { NoBankData } from '../shared/ui/no-bank-data';
 import { Money } from '../shared/ui/money';
 import { PageHeader } from '../shared/ui/page-header';
@@ -35,6 +36,7 @@ import { Skeleton } from '../shared/ui/skeleton';
 import { Tag, TagTone } from '../shared/ui/tag';
 import { TransactionDrawerStore } from '../shared/transaction-drawer-store';
 import { afterEachStep, revealActive } from '../shared/list-panel';
+import { Viewport } from '../shared/viewport';
 
 type Filter = 'all' | 'pending' | 'extraordinary' | Exclude<Nature, 'PENDING'>;
 
@@ -81,12 +83,27 @@ const SEARCH_DELAY_MS = 250;
  */
 @Component({
   selector: 'app-transactions-page',
-  imports: [MonthSwitcher, ColumnHead, PageHeader, Pagination, SearchField, Chips, EmptyState, NoBankData, Tag, Money, Skeleton],
+  imports: [
+    MonthSwitcher,
+    ColumnHead,
+    PageHeader,
+    Pagination,
+    SearchField,
+    Chips,
+    EmptyState,
+    FilterChip,
+    NoBankData,
+    Tag,
+    Money,
+    Skeleton,
+  ],
   templateUrl: './transactions-page.html',
   styleUrl: './transactions-page.css',
 })
 export class TransactionsPage {
   private readonly api = inject(InsightsApi);
+  /** no celular, o que a lista estreita esconde volta na linha de baixo (.phone-line) */
+  protected readonly phone = inject(Viewport).phone;
   protected readonly overview = inject(OverviewStore);
   protected readonly accounts = inject(AccountStore);
   private readonly accountOptions = inject(AccountOptions);
@@ -111,16 +128,29 @@ export class TransactionsPage {
   /** Parâmetro de consulta `?conta=<id>`: as transações com essa contrapartida (a conta a receber de um devedor), de qualquer data. */
   readonly conta = input<string>();
 
+  /** Parâmetro de consulta `?categoria=<id>`: o filtro de categoria já escolhido, no mês (o atalho do Mês). */
+  readonly categoria = input<string>();
+
+  /** Parâmetro de consulta `?provisorios=1`: só as ainda pendentes no banco, no mês (o aviso do Mês). */
+  readonly provisorios = input<string>();
+
+  /** Parâmetro de consulta `?busca=<termo>`: a busca já preenchida (o "Ver todas" do Explorar). */
+  readonly busca = input<string>();
+
   protected readonly month = computed(() => this.period() ?? this.overview.lastMonth());
   protected readonly found = signal<SearchRow[]>([]);
   protected readonly spent = signal(0);
   /** Quantas a busca achou: sem período, além da página que veio (a página é do servidor). */
   protected readonly total = signal(0);
   protected readonly loading = signal(true);
-  protected readonly query = signal('');
+  /** O texto da busca; começa pelo `?busca=`. */
+  protected readonly query = linkedSignal(() => this.busca() ?? '');
   protected readonly filter = signal<Filter>('all');
-  /** '' = todas; senão o id da categoria (a de topo inclui as subcategorias) */
-  protected readonly categoryFilter = signal('');
+  /** '' = todas; senão o id da categoria (a de topo inclui as subcategorias). Começa pelo `?categoria=`. */
+  protected readonly categoryFilter = linkedSignal(() => {
+    const id = Number(this.categoria());
+    return Number.isInteger(id) && id > 0 ? String(id) : '';
+  });
   protected readonly yieldsOpen = signal(false);
 
   protected readonly filters = FILTERS;
@@ -132,6 +162,8 @@ export class TransactionsPage {
     const id = Number(this.conta());
     return Number.isInteger(id) && id > 0 ? id : null;
   });
+  /** Só as pendentes no banco (`?provisorios=1`). */
+  protected readonly provisionalOnly = computed(() => this.provisorios() === '1');
   /** O filtro vale sem período: o de favorecido ou o de conta. */
   protected readonly allDates = computed(() => this.payeeId() !== null || this.contaId() !== null);
   /** O nome do favorecido filtrado, pelo que veio nas linhas (a última vez que veio). */
@@ -146,7 +178,13 @@ export class TransactionsPage {
   /** Linhas da lista; sem busca nem filtro, os rendimentos viram uma linha só (que abre). */
   protected readonly rows = computed<Row[]>(() => {
     const list = this.found();
-    const collapse = !this.allDates() && !this.query().trim() && this.filter() === 'all' && !this.categoryFilter() && !this.yieldsOpen();
+    const collapse =
+      !this.allDates() &&
+      !this.provisionalOnly() &&
+      !this.query().trim() &&
+      this.filter() === 'all' &&
+      !this.categoryFilter() &&
+      !this.yieldsOpen();
     const yields = list.filter((r) => channelOf(r.transaction) === 'YIELD');
     const rows: Row[] = [];
     let yieldsAdded = false;
@@ -222,7 +260,7 @@ export class TransactionsPage {
       revealActive(this.host.nativeElement, '.list-row', this.drawer.revealDirection, 'app-pagination'),
     );
     resetPageOnChange(this.url, () =>
-      [this.month(), this.payeeId(), this.contaId(), this.query(), this.filter(), this.categoryFilter()].join('|'),
+      [this.month(), this.payeeId(), this.contaId(), this.provisionalOnly(), this.query(), this.filter(), this.categoryFilter()].join('|'),
     );
     // busca quando o mês, a busca ou os filtros mudam, e quando a visão geral muda (correção na
     // sidebar, sincronização, desfazer)
@@ -277,6 +315,7 @@ export class TransactionsPage {
       nature: f === 'all' || f === 'pending' || f === 'extraordinary' ? undefined : f,
       pending: f === 'pending' ? true : undefined,
       extraordinary: f === 'extraordinary' ? true : undefined,
+      provisional: this.provisionalOnly() ? true : undefined,
       offset: allDates ? (page - 1) * PAGE_SIZE : undefined,
       limit: allDates ? PAGE_SIZE : undefined,
     };
@@ -304,6 +343,16 @@ export class TransactionsPage {
   /** Tira o filtro de favorecido ou de conta e volta à lista do mês. */
   protected clearPayee(): void {
     void this.router.navigate(['/transacoes']);
+  }
+
+  /** Tira o "Pendentes no banco" e fica no mês, com o resto da URL. */
+  protected clearProvisional(): void {
+    void this.router.navigate([], { queryParams: { provisorios: null }, queryParamsHandling: 'merge' });
+  }
+
+  /** A categoria escolhida: marca a opção quando as opções chegam depois do `?categoria=`. */
+  protected isCategory(id: number): boolean {
+    return this.categoryFilter() === String(id);
   }
 
   protected onCategory(event: Event): void {

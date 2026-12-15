@@ -120,6 +120,11 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 		return entries.stream().anyMatch(Transaction::isSuspense);
 	}
 
+	/** Ainda não efetivada no banco: algum fato está pendente na fonte (ADR-0014, item 10). */
+	public boolean isProvisional() {
+		return facts().stream().anyMatch(fact -> fact.status() == EntryStatus.PENDING);
+	}
+
 	/**
 	 * As partes da transação e a natureza de cada uma (gasto, receita, transferência…), derivadas
 	 * das classes das contas (ADR-0014, item 5). Lançamento removido não entra em análise.

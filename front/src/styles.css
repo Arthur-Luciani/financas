@@ -3,8 +3,11 @@
  * repetem entre telas ficam em styles/; o que tem estrutura ou comportamento vira
  * componente em app/shared/ui/. Catalogo de tudo em /componentes.
  */
+@import './styles/fonts.css';
 @import './styles/tokens.css';
 @import './styles/base.css';
 @import './styles/controls.css';
 @import './styles/content.css';
 @import './styles/motion.css';
+@import './styles/standalone.css';
+@import './styles/phone.css';

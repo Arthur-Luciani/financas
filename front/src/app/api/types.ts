@@ -113,7 +113,7 @@ export type PreviewManual = S['dev.financas.classification.application.rule.Prev
 export type Preview = S['dev.financas.classification.application.rule.PreviewReport'];
 
 export type ReviewItem = S['dev.financas.classification.web.correction.CorrectionController.ReviewItem'];
-export type ReviewGuess = S['dev.financas.classification.web.correction.CorrectionController.Guess'];
+export type ReviewGuess = S['dev.financas.classification.web.correction.Guess'];
 
 export type ReviewedItem = S['dev.financas.classification.web.correction.CorrectionController.ReviewedItem'];
 export type ReviewMonth = S['dev.financas.classification.web.correction.CorrectionController.ReviewMonth'];
@@ -206,6 +206,8 @@ export interface SearchFilter {
   nature?: Nature;
   extraordinary?: boolean;
   pending?: boolean;
+  /** só as ainda pendentes no banco (as que o Mês conta em `provisionalCount`) */
+  provisional?: boolean;
   /** o favorecido cadastrado, com todos os nomes juntados nele */
   payeeId?: number;
   /** sem período, a página: a partir desta (de 0) */

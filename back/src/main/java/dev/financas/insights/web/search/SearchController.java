@@ -19,7 +19,8 @@ import dev.financas.ledger.web.transaction.TransactionView;
 /**
  * A tela Transações: o período pela data da operação, com busca e filtros. Com {@code payeeId} ou {@code categoryId}
  * o período é opcional: sem ele, vêm as transações do favorecido de qualquer data, uma página por vez
- * ({@code offset} e {@code limit}).
+ * ({@code offset} e {@code limit}). Com {@code provisional=true}, só as ainda não efetivadas no banco (as que o Mês
+ * conta em {@code provisionalCount}); falso ou ausente não filtra.
  */
 @RestController
 class SearchController {
@@ -36,9 +37,10 @@ class SearchController {
 			@RequestParam(required = false) String q, @RequestParam(required = false) Long categoryId,
 			@RequestParam(required = false) Nature nature, @RequestParam(required = false) Boolean extraordinary,
 			@RequestParam(required = false) Boolean pending, @RequestParam(required = false) Long payeeId,
-			@RequestParam(defaultValue = "0") int offset,
+			@RequestParam(required = false) Boolean provisional, @RequestParam(defaultValue = "0") int offset,
 			@RequestParam(defaultValue = "" + SearchTransactionsUseCase.PAGE_SIZE) int limit) {
-		Found found = search.search(from, to, new TransactionFilter(q, categoryId, nature, extraordinary, pending, payeeId),
+		Found found = search.search(from, to, new TransactionFilter(q, categoryId, nature, extraordinary, pending, payeeId,
+				Boolean.TRUE.equals(provisional)),
 				new SearchTransactionsUseCase.Page(offset, limit));
 		return new SearchResponse(found.search().spent(), found.total(), found.search()
 			.transactions()

@@ -25,10 +25,11 @@ de escrever uma interação ou um componente:
 | painel lateral (detalhe ao lado da lista) | `SidePanel` (o componente) e `SidePanels` (`shared/side-panels.ts`): quem tem painel é um `PanelOwner` e abre e fecha por ele, que cuida de um painel por vez, da alteração não salva (`waiting`), da transição, do foco de volta e do fechar ao mudar de tela. O da transação, `TransactionDrawerStore` (`shared/transaction-drawer-store.ts`). A pergunta da alteração não salva no pé (Salvar e ir, Descartar, Continuar editando), `UnsavedChoice` (`shared/ui/unsaved-choice.ts`) |
 | ↑ ↓ e Esc numa lista com painel, "2 de 5" | `panelKey`, `positionOf`, `neighbor`, `revealActive` e `afterEachStep` (`shared/list-panel.ts`); os botões, `PanelPosition` (no `SidePanel`, com `panelNav`) |
 | setas numa lista (a árvore do Mês) | `arrowKey` (`shared/list-panel.ts`): a seta sem modificador |
-| escolher categoria (busca, setas, criar na hora) | `CategoryPicker` (`shared/ui/category-picker.ts`); a busca, `shared/category-search.ts` |
+| escolher categoria (busca, setas, criar na hora) | `CategoryPicker` (`shared/ui/category-picker.ts`; com `sheet`, a lista sempre à vista para um diálogo de tela cheia, a "Outra categoria…" do celular); a busca, `shared/category-search.ts`; o motivo de um palpite em uma frase, `guessReason` (`shared/guess.ts`) |
 | outra lista suspensa com busca (escolher um item: setas, ↵, Esc, mouse) | `ComboList` e `comboKey` (`shared/combobox.ts`), a base do `CategoryPicker` e do `PayeePicker` (`shared/ui/payee-picker.ts`) |
 | escolher favorecido cadastrado; o nome de um favorecido pelo id | `PayeePicker` (busca no servidor, #573); `PayeeOptionsStore` (`shared/payee-options.ts`): os mais usados, a busca e o cache de nomes por id |
 | filtro de opções | `Segmented`, `Chips`, `SearchField` |
+| o filtro que veio de um link, com o × que o tira ("Favorecido: …", "Pendentes no banco") | `FilterChip` (`shared/ui/filter-chip.ts`) |
 | estado vazio, sem dados do banco, carregando | `EmptyState`, `NoBankData`, `Skeleton` |
 | paginação | `Pagination` e `shared/pagination.ts` (a página na URL) |
 | lista em colunas (as colunas mudam com a largura) | `.list` e `.list-row` (`styles/content.css`): a tela só diz `--list-cols`, `--list-cols-medium` (lista até 720px) e `--list-cols-narrow` (até 520px), e marca a célula que não cabe com `.hide-medium`/`.hide-narrow`; o cabeçalho, `ColumnHead` com `hide` na `Column` (ou `.list-cols` num cabeçalho próprio). Nunca `@media` de largura |
@@ -38,6 +39,12 @@ de escrever uma interação ou um componente:
 | trocar de mês; a visão geral e o "A fazer" | `MonthSwitcher` (`shared/month-switcher.ts`); `OverviewStore` e `todo.ts` (`shared/`) |
 | abrir o diálogo de regra; uma lista de regras | `RuleDialogStore` (`shared/rule-dialog-store.ts`; o componente `RuleDialog` fica na casca); `RuleList` (`shared/ui/rule-list.ts`) e o formulário de regra (`shared/rule-form.ts`) |
 | esconder os valores | `PrivacyToggle` e `valuesHidden` (`shared/privacy.ts`) |
+| saber se é o celular (abaixo de 760px) | `Viewport.phone` (`shared/viewport.ts`): o sinal único; ninguém mais lê o `matchMedia` da largura. Nos testes, `fakeViewport` (`shared/viewport.testing.ts`) |
+| o que muda em toda tela no celular (alvos de 44px, campos de 16px, sem `<kbd>`, os chips numa linha que rola) | `styles/phone.css`, sob o `data-phone` que a casca põe no `<html>`; o CSS de uma tela pergunta por `:host-context([data-phone])`. O que a lista estreita esconde volta embaixo, em `.phone-line` desenhada só com `phone()` |
+| o voltar do Android fechar o que abriu por cima | `BackCloses.push` (`shared/back-closes.ts`): devolve o `release`, para quando fecha pelo ×; o `app-dialog`, o painel da transação e o `app-side-panel` com `heading` (que no celular ocupa a tela, com o ‹ no lugar do ×) já usam. Só no celular |
+| um cartão do Explorar (nome da tela, informação viva, esqueleto, link) | `ExploreCard` (`shared/ui/explore-card.ts`) |
+| "Sincronizar agora" (a casca, o Sistema e o Explorar) | `SyncService` (`shared/sync.ts`) |
+| a casca do celular | `TopBar` (o seletor de mês compacto, o olho e, fora das abas, o ‹) e `TabBar` (`shared/ui/`); as abas, `PHONE_TABS` (`shared/navigation.ts`, com as Visões e os Cadastros) |
 | formatar dinheiro, data, período, CNPJ | `shared/format.ts` |
 | texto do aviso de uma decisão (correção, revisão, regra) | `outcomeNotice` (`shared/learned.ts`), com o `outcome` que o back devolve: nunca com o que a tela pediu |
 | mostrar um aviso | `UndoService.offer` (`shared/undo.ts`): com a alteração, oferece Desfazer; com `changeSetId` nulo, é o aviso simples. Quem precisa saber de um desfazer ouve `undone` |

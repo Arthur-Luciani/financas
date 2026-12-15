@@ -21,11 +21,9 @@ import dev.financas.classification.application.Labels;
 import dev.financas.classification.application.Outcome;
 import dev.financas.classification.application.Outcomes;
 import dev.financas.classification.application.Reclassifier;
-import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.correction.CorrectTransactionUseCase;
+import dev.financas.classification.application.guess.GuessesUseCase;
 import dev.financas.classification.application.resolution.GetResolutionUseCase;
-import dev.financas.classification.application.tally.TallyRepository;
-import dev.financas.classification.domain.classifier.Candidates;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.guess.CategoryGuesses;
@@ -40,7 +38,6 @@ import dev.financas.history.application.Recorded;
 import dev.financas.history.domain.ChangeCause;
 import dev.financas.ledger.application.LedgerAggregates;
 import dev.financas.ledger.application.transaction.TransactionRepository;
-import dev.financas.ledger.domain.transaction.EntryStatus;
 import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 import dev.financas.ledger.domain.transaction.Transaction;
 
@@ -63,9 +60,7 @@ public class ReviewUseCase {
 
 	private final ChangeRecorder recorder;
 
-	private final CompanyNames companyNames;
-
-	private final TallyRepository tallies;
+	private final GuessesUseCase guesses;
 
 	private final Outcomes outcomes;
 
@@ -73,16 +68,15 @@ public class ReviewUseCase {
 
 	public ReviewUseCase(TransactionRepository transactions, Reclassifier reclassifier,
 			CorrectTransactionUseCase correct, ReviewMarkRepository marks,
-			ChangeRecorder recorder, CompanyNames companyNames, Outcomes outcomes, TallyRepository tallies,
+			ChangeRecorder recorder, GuessesUseCase guesses, Outcomes outcomes,
 			GetResolutionUseCase resolutions) {
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
 		this.correct = correct;
 		this.marks = marks;
 		this.recorder = recorder;
-		this.companyNames = companyNames;
+		this.guesses = guesses;
 		this.outcomes = outcomes;
-		this.tallies = tallies;
 		this.resolutions = resolutions;
 	}
 
@@ -185,26 +179,13 @@ public class ReviewUseCase {
 	private List<Item> queue(List<Transaction> ofTheMonth) {
 		List<Transaction> pending = ofTheMonth.stream().filter(Transaction::isPending).toList();
 		Map<Long, Resolution> resolutions = reclassifier.resolutionsOf(pending);
-		CategoryGuesses guesses = pending.isEmpty() ? null : guesses(pending);
+		CategoryGuesses guesses = pending.isEmpty() ? null : this.guesses.forTransactions(pending);
 		return pending.stream().map(tx -> {
 			Resolution resolution = resolutions.get(tx.id());
 			String payee = payeeName(tx, resolution, remembersByDefault(tx));
-			return new Item(tx, resolution, tx.facts().stream().anyMatch(fact -> fact.status() == EntryStatus.PENDING),
+			return new Item(tx, resolution, tx.isProvisional(),
 					payee, guesses.forTransaction(tx));
 		}).toList();
-	}
-
-	/**
-	 * O palpite das pendentes (#558, etapa 3): o histórico inteiro, agregado no banco ({@link TallyRepository}), e o
-	 * classificador das pendentes, das contrapartes dos grupos e das contas deles.
-	 */
-	private CategoryGuesses guesses(List<Transaction> pending) {
-		List<CategoryGuesses.Tally> tallies = this.tallies.classified();
-		Set<Long> accountIds = tallies.stream().map(CategoryGuesses.Tally::accountId).collect(Collectors.toSet());
-		Classifier classifier = reclassifier.classifierFor(pending, new Also(Set.of(), accountIds, Set.of()),
-				tallies.stream().map(CategoryGuesses.Tally::counterparty).filter(Objects::nonNull).distinct().toList());
-		return CategoryGuesses.of(classifier, tallies,
-				companyNames.activityClasses(Candidates.cnpjs(classifier.payees().all(), List.of())));
 	}
 
 	/**

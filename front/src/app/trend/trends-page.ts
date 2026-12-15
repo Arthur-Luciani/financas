@@ -7,6 +7,7 @@ import { InsightsApi } from '../api/insights-api';
 import { CategoryTrend, Comparison, PartTrend, Trends } from '../api/types';
 import { centsSum } from '../ledger/transactions';
 import { OverviewStore } from '../shared/overview-store';
+import { Viewport } from '../shared/viewport';
 import { capitalize, formatBrl, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
 import { NoBankData } from '../shared/ui/no-bank-data';
@@ -61,6 +62,8 @@ export class TrendsPage {
   private readonly api = inject(InsightsApi);
   protected readonly overview = inject(OverviewStore);
   protected readonly accounts = inject(AccountStore);
+  /** no celular, os meses em lista (sem as colunas lado a lado) */
+  protected readonly phone = inject(Viewport).phone;
 
   /** Parâmetro de rota `:period`: o último mês da janela; sem ele, o último mês fechado com dado. */
   readonly period = input<string>();

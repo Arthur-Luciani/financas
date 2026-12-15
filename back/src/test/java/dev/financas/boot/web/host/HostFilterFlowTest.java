@@ -39,6 +39,7 @@ class HostFilterFlowTest extends FlowTest {
 
 		assertThat(response.status()).isEqualTo(403);
 		assertThat(response.contentType()).startsWith("application/json");
+		assertThat(response.cacheControl()).isEqualTo("no-store");
 		assertThat(response.body()).contains("\"code\":\"HOST_NOT_ALLOWED\"").contains("\"message\":\"");
 	}
 
@@ -53,15 +54,20 @@ class HostFilterFlowTest extends FlowTest {
 			int status = Integer.parseInt(text.substring(9, 12));
 			int headersEnd = text.indexOf("\r\n\r\n");
 			String headers = text.substring(0, headersEnd);
-			String contentType = headers.lines()
-				.filter(line -> line.regionMatches(true, 0, "Content-Type:", 0, 13))
-				.map(line -> line.substring(13).strip())
-				.findFirst()
-				.orElse("");
-			return new Raw(status, contentType, text.substring(headersEnd + 4));
+			return new Raw(status, header(headers, "Content-Type"), header(headers, "Cache-Control"),
+					text.substring(headersEnd + 4));
 		}
 	}
 
-	private record Raw(int status, String contentType, String body) {
+	private static String header(String headers, String name) {
+		String prefix = name + ":";
+		return headers.lines()
+			.filter(line -> line.regionMatches(true, 0, prefix, 0, prefix.length()))
+			.map(line -> line.substring(prefix.length()).strip())
+			.findFirst()
+			.orElse("");
+	}
+
+	private record Raw(int status, String contentType, String cacheControl, String body) {
 	}
 }

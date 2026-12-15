@@ -1,8 +1,8 @@
 import { ReviewGuess } from '../api/types';
 
 /**
- * O motivo do palpite da revisão (#262), em uma frase, na redação do desenho (#280): o back manda os números
- * (`ReviewItem.guesses`) e a tela escreve.
+ * O motivo do palpite, em uma frase, na redação do desenho (#280): o back manda os números (`ReviewItem.guesses` na
+ * revisão, #262; `GET /api/transactions/{id}/guesses` na folha de correção do celular, #627) e a tela escreve.
  *
  * @param category o caminho da categoria do palpite ("Saúde › Farmácia")
  */

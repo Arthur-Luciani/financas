@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject, input } from '@angular/core';
+import { Component, ElementRef, inject, input, signal } from '@angular/core';
 
 let nextId = 0;
 
@@ -29,7 +29,8 @@ export function tipShift(mark: { left: number; right: number }, align: 'start' |
 }
 
 /**
- * Dica "?": abre no hover e no foco (teclado), sem mudar o cursor para "?". O balao
+ * Dica "?": abre no hover e no foco (teclado), e no toque (o celular não tem hover: tocar no "?" abre e fecha, e
+ * tocar fora fecha), sem mudar o cursor para "?". O balao
  * escuro sai acima, alinhado a direita do "?" (`align="end"`) ou a esquerda
  * (`align="start"`). Para ficar no canto de uma caixa, a caixa posiciona o host
  * (position: absolute) e o balao continua alinhado a ela.
@@ -38,12 +39,23 @@ export function tipShift(mark: { left: number; right: number }, align: 'start' |
   selector: 'app-tip',
   host: {
     '[class]': '"tip-" + align()',
+    '[class.open]': 'open()',
+    '(document:pointerdown)': 'outside($event)',
     '(mouseenter)': 'fit()',
     '(focusin)': 'fit()',
     '(window:resize)': 'fit()',
   },
   template: `
-    <span class="mark" tabindex="0" [attr.aria-label]="label()" [attr.aria-describedby]="id">?</span>
+    <span
+      class="mark"
+      tabindex="0"
+      [attr.aria-label]="label()"
+      [attr.aria-describedby]="id"
+      (pointerdown)="pointerType = $event.pointerType"
+      (keydown)="pointerType = ''"
+      (click)="toggle($event)"
+      >?</span
+    >
     <span class="bubble" role="tooltip" [id]="id"><ng-content /></span>
   `,
   styles: `
@@ -52,6 +64,7 @@ export function tipShift(mark: { left: number; right: number }, align: 'start' |
       display: inline-flex;
     }
     .mark {
+      position: relative;
       width: 16px;
       height: 16px;
       border-radius: 50%;
@@ -109,8 +122,26 @@ export function tipShift(mark: { left: number; right: number }, align: 'start' |
     :host(.tip-start) .bubble {
       left: -3px;
     }
-    .mark:hover + .bubble,
-    .mark:focus + .bubble {
+    /* no celular, o alvo do toque é maior que o "?" (44px), sem mudar o desenho */
+    :host-context([data-phone]) .mark::before {
+      content: '';
+      position: absolute;
+      inset: -14px;
+    }
+    /* o hover só vale com mouse: no toque, o "hover" grudado depois do toque não deixaria a dica fechar */
+    @media (hover: hover) {
+      .mark:hover + .bubble {
+        display: block;
+        opacity: 1;
+        transform: none;
+        @starting-style {
+          opacity: 0;
+          transform: translateY(3px);
+        }
+      }
+    }
+    .mark:focus + .bubble,
+    :host(.open) .bubble {
       display: block;
       opacity: 1;
       transform: none;
@@ -126,6 +157,34 @@ export class Tip {
   readonly align = input<'start' | 'end'>('end');
   protected readonly id = `tip-${++nextId}`;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** aberta pelo toque (ou pelo clique), até tocar de novo ou fora */
+  protected readonly open = signal(false);
+
+  /**
+   * De onde veio o último toque no "?": só o dedo e a caneta prendem a dica aberta. O clique do mouse e a tecla não (no
+   * computador, ela vem do hover e do foco, como sempre).
+   */
+  protected pointerType = '';
+
+  protected toggle(event: Event): void {
+    if (this.pointerType !== 'touch' && this.pointerType !== 'pen') {
+      return;
+    }
+    this.fit();
+    this.open.update((on) => !on);
+    if (!this.open()) {
+      // o toque deixa o foco no "?", e o foco também mostra a dica: fechar tira o foco
+      (event.target as HTMLElement).blur();
+    }
+  }
+
+  /** O toque fora fecha a dica aberta pelo toque. */
+  protected outside(event: Event): void {
+    if (this.open() && !this.host.nativeElement.contains(event.target as Node)) {
+      this.open.set(false);
+      this.host.nativeElement.querySelector<HTMLElement>('.mark')?.blur();
+    }
+  }
 
   /** Ao abrir, afasta o balão da borda da tela (no celular ele alargava a página). */
   protected fit(): void {

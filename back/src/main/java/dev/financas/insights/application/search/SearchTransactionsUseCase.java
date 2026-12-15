@@ -96,7 +96,7 @@ public class SearchTransactionsUseCase {
 	public Found search(LocalDate from, LocalDate to, TransactionFilter filter, Page page) {
 		if (from == null && to == null && (filter.payeeId() != null || filter.categoryId() != null)) {
 			Scope scope = new Scope(filter.payeeId(), filter.categoryId(), filter.pending(), filter.extraordinary());
-			return filter.query() == null && filter.nature() == null ? inTheDatabase(scope, page)
+			return filter.query() == null && filter.nature() == null && !filter.provisional() ? inTheDatabase(scope, page)
 					: inLots(scope, filter, page);
 		}
 		List<Transaction> txs = inPeriod(from, to);
@@ -118,7 +118,7 @@ public class SearchTransactionsUseCase {
 	}
 
 	/**
-	 * A busca por texto ou a natureza ficam no Java ({@link TransactionSearch}): as transações do filtro do banco
+	 * A busca por texto, a natureza ou só as não efetivadas no banco ficam no Java ({@link TransactionSearch}): as transações do filtro do banco
 	 * passam em lotes, e só a página fica.
 	 */
 	private Found inLots(Scope scope, TransactionFilter filter, Page page) {

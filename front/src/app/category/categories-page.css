@@ -166,3 +166,47 @@
     min-width: 0;
   }
 }
+
+/*
+ * No celular (#627, etapa 8): sem hover, as ações ficam sempre à vista, numa linha embaixo do nome (alinhada com ele),
+ * com os alvos de 44px de styles/phone.css.
+ */
+:host-context([data-phone]) .line {
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding: 6px 12px;
+}
+
+:host-context([data-phone]) .line.sub {
+  padding-left: 42px;
+}
+
+:host-context([data-phone]) .name {
+  flex: 1 1 0;
+}
+
+:host-context([data-phone]) .actions {
+  opacity: 1;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 0 2px;
+  padding-left: 22px;
+}
+
+:host-context([data-phone]) .line.sub .actions {
+  padding-left: 0;
+}
+
+:host-context([data-phone]) .actions .icon-btn + .link-btn,
+:host-context([data-phone]) .actions .danger {
+  margin-left: 0;
+}
+
+:host-context([data-phone]) .actions .danger {
+  margin-left: auto;
+}
+
+:host-context([data-phone]) .inline {
+  flex-basis: 100%;
+  flex-wrap: wrap;
+}

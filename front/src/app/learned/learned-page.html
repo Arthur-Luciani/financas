@@ -49,6 +49,9 @@
       <span class="cat ellipsis hide-narrow">Sem favorecido</span>
       <span class="count-tx hide-medium"></span>
       <span class="cell-value"></span>
+      @if (phone()) {
+      <span class="phone-line">Sem favorecido</span>
+      }
     </button>
     } @for (e of entries(); track keyOf(e)) {
     <button class="list-row row" [class.active]="openKey() === keyOf(e)" [attr.id]="anchorOf(e) || null" (click)="toggle(e)">
@@ -61,6 +64,12 @@
       <span class="cat ellipsis hide-narrow">{{ v.label }}</span>
       <span class="count-tx hide-medium">{{ e.transactionCount }} {{ e.transactionCount === 1 ? 'transação' : 'transações' }}</span>
       <app-money class="cell-value" [value]="e.total" inflowSign tone="inflow" />
+      @if (phone()) {
+      <span class="phone-line">
+        <span class="ellipsis">{{ v.label }}</span>
+        <span>{{ e.transactionCount }} {{ e.transactionCount === 1 ? 'transação' : 'transações' }}</span>
+      </span>
+      }
     </button>
     } @empty { @if (!showGeneral()) {
     <app-empty-state size="small">Nada encontrado.</app-empty-state>

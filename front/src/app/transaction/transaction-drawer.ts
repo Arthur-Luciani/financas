@@ -1,4 +1,5 @@
 import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Subscription, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
@@ -8,7 +9,7 @@ import { apiMessage } from '../api/errors';
 import { HistoryApi } from '../api/history-api';
 import { LedgerApi } from '../api/ledger-api';
 import { SourcesApi } from '../api/sources-api';
-import { ChangeSet, Entry, OrderResult, RuleSuggestion, SourceRecord } from '../api/types';
+import { ChangeSet, Entry, OrderResult, ReviewGuess, RuleSuggestion, SourceRecord } from '../api/types';
 import { causeLabel } from '../shared/history';
 import { UndoService } from '../shared/undo';
 import { channelLabel, counters, facts, statusPending } from '../ledger/transactions';
@@ -35,6 +36,13 @@ import { outcomeNotice } from '../shared/learned';
 import { formatPayload } from './source-record';
 import { neighbor, panelKey, positionOf, typingIn } from '../shared/list-panel';
 import { PanelPosition } from '../shared/ui/panel-position';
+import { Viewport } from '../shared/viewport';
+import { BackCloses } from '../shared/back-closes';
+import { guessReason } from '../shared/guess';
+import { Dialog } from '../shared/ui/dialog';
+
+/** Quantos palpites a folha do celular mostra em "Para onde foi?" (#627, "Em aberto" 1: só os com base). */
+const MAX_GUESSES = 3;
 
 /** Os resultados em que a pessoa pode buscar o pedido (o "achou" já deu o nome). */
 const SEARCHABLE: readonly OrderResult['status'][] = ['NOTHING', 'AMBIGUOUS', 'NOT_SEARCHED', 'WAITING'];
@@ -52,10 +60,27 @@ interface FactRecords {
  * uma linha "Regra" que diz qual regra a transação segue e abre o diálogo de regra por cima do painel
  * (ADR-0038). Salvar vale só para esta transação. A transação juntada (transferência, estorno) e o saldo
  * de abertura só aceitam nome e anotação; a juntada se separa daqui. Montado uma vez na casca do app.
+ *
+ * No celular (`Viewport.phone`, #627) o mesmo painel é uma folha que sobe: "Para onde foi?" no topo, com os palpites
+ * de categoria em botões grandes (tocar num salva na hora, com o aviso e o Desfazer) e "Outra categoria…" (o seletor
+ * numa folha própria); depois o resto da correção, rolando, com "Como veio do banco" e o Histórico recolhidos no lugar
+ * das abas, e o Salvar parado no pé. O voltar do Android fecha a folha de cima.
  */
 @Component({
   selector: 'app-transaction-drawer',
-  imports: [CategoryPicker, SplitDialog, RouterLink, SidePanel, PanelPosition, Tip, Money, Skeleton, UnsavedChoice],
+  imports: [
+    CategoryPicker,
+    SplitDialog,
+    RouterLink,
+    NgTemplateOutlet,
+    SidePanel,
+    PanelPosition,
+    Tip,
+    Money,
+    Skeleton,
+    UnsavedChoice,
+    Dialog,
+  ],
   templateUrl: './transaction-drawer.html',
   styleUrl: './transaction-drawer.css',
   host: { '(document:keydown)': 'onKey($event)' },
@@ -165,7 +190,11 @@ export class TransactionDrawer {
   );
   /** o diálogo de divisão está aberto */
   protected readonly splitting = signal(false);
-  protected readonly phone = signal(false);
+  protected readonly phone = inject(Viewport).phone;
+  /** Os palpites de categoria da transação aberta, na ordem da API (só no celular). */
+  protected readonly guesses = signal<ReviewGuess[]>([]);
+  /** A folha "Outra categoria…" está aberta (celular). */
+  protected readonly picking = signal(false);
 
   /** Por que não se classifica aqui (juntada, abertura); null se se classifica. */
   protected readonly fixed = computed(() => this.with((s) => rules.fixedReason(s), null));
@@ -195,6 +224,21 @@ export class TransactionDrawer {
   protected readonly saveLabel = computed(() => this.withDraft((s, d) => rules.saveLabel(s, d), 'Nada mudou'));
   protected readonly canSave = computed(() => this.dirty() && !this.problem() && !this.saving());
 
+  /** "Para onde foi?": no celular, na transação que se classifica aqui (fora da abertura, da juntada e da dividida). */
+  protected readonly showGuesses = computed(() => this.phone() && !!this.draft() && !this.fixed() && !this.divided());
+  /** Os botões dos palpites: até 3, com o motivo em uma frase (o mesmo texto da revisão). */
+  protected readonly guessRows = computed(() => {
+    const chosen = this.draft()?.accountId ?? null;
+    return this.guesses()
+      .slice(0, MAX_GUESSES)
+      .map((g) => {
+        const label = this.accounts.label(g.accountId);
+        return { accountId: g.accountId, label, reason: guessReason(g, label), current: g.accountId === chosen };
+      });
+  });
+  /** A categoria de agora já é um dos palpites (o "Outra categoria…" não a repete). */
+  protected readonly currentGuessed = computed(() => this.guessRows().some((g) => g.current));
+
   /** Ficou numa categoria que o cadastro não dá mais (a regra mudou depois; ADR-0033). */
   protected readonly stale = computed(() => this.with((s) => rules.staleRule(s), null));
 
@@ -215,14 +259,25 @@ export class TransactionDrawer {
   }
 
   constructor() {
-    if (typeof window.matchMedia === 'function') {
-      const query = window.matchMedia('(max-width: 760px)');
-      this.phone.set(query.matches);
-      const onChange = (e: MediaQueryListEvent): void => this.phone.set(e.matches);
-      query.addEventListener('change', onChange);
-      inject(DestroyRef).onDestroy(() => query.removeEventListener('change', onChange));
-    }
     this.drawer.hasUnsaved = () => this.dirty();
+    // no celular, o voltar do Android fecha o painel, como o × (#627); fechado pelo ×, a entrada do voltar sai
+    const back = inject(BackCloses);
+    let release: (() => void) | null = null;
+    effect(() => {
+      const open = this.open();
+      untracked(() => {
+        if (open && release === null) {
+          release = back.push(() => {
+            release = null;
+            this.close();
+          });
+        } else if (!open && release !== null) {
+          const done = release;
+          release = null;
+          done();
+        }
+      });
+    });
     // cada transação aberta carrega a transação, a resolução e a regra seguida, e começa um
     // rascunho novo; o histórico e os registros de origem vêm junto (o número da aba)
     effect((onCleanup) => {
@@ -279,6 +334,26 @@ export class TransactionDrawer {
       );
       onCleanup(() => subs.unsubscribe());
     });
+    // os palpites de "Para onde foi?": só no celular (também se a janela estreitar com o painel aberto), uma vez por
+    // transação aberta, e só na que se classifica aqui
+    let guessed: string | null = null;
+    let guessing = Subscription.EMPTY;
+    effect(() => {
+      const want = this.showGuesses();
+      const id = this.drawer.transactionId();
+      // cada transação aberta (e cada recarga dela) pede de novo
+      const key = `${id}:${this.reload()}`;
+      untracked(() => {
+        if (guessed !== null && guessed !== key) {
+          guessing.unsubscribe();
+          guessed = null;
+        }
+        if (!want || id === null || guessed === key) return;
+        guessed = key;
+        guessing = this.loadGuesses(id);
+      });
+    });
+    inject(DestroyRef).onDestroy(() => guessing.unsubscribe());
     // a regra gravada pelo diálogo muda a transação: recarrega o painel e avisa as listas
     let seen = untracked(() => this.ruleDialog.saved());
     effect(() => {
@@ -337,6 +412,8 @@ export class TransactionDrawer {
     this.askRule.set(null);
     this.splitting.set(false);
     this.suggestions.set([]);
+    this.guesses.set([]);
+    this.picking.set(false);
     this.entries.set(null);
     this.records.set(null);
     this.order.set(null);
@@ -344,6 +421,20 @@ export class TransactionDrawer {
     this.orderError.set(null);
     this.saving.set(false);
     this.tab.set('main');
+  }
+
+  /** Os palpites, depois de as contas deles estarem no cache (o botão mostra o caminho da categoria). */
+  private loadGuesses(id: number): Subscription {
+    return this.classification
+      .guesses(id)
+      .pipe(
+        switchMap((list) => {
+          const shown = list.slice(0, MAX_GUESSES);
+          return this.accounts.load(shown.map((g) => g.accountId)).pipe(map(() => shown));
+        }),
+        catchError(() => of([])),
+      )
+      .subscribe((list) => this.guesses.set(list));
   }
 
   private loadRecords(s: Subject): Subscription {
@@ -366,7 +457,7 @@ export class TransactionDrawer {
   /** Esc fecha a lista de categorias antes do painel; ↑ e ↓ trocam de transação; `/` abre a lista; 1–9, 0, - escolhem; R abre a regra. */
   protected onKey(e: KeyboardEvent): void {
     // com o diálogo de regra aberto (ou o Esc que acabou de fechá-lo), as teclas são dele
-    if (!this.open() || this.ruleDialog.request() !== null || this.splitting() || e.defaultPrevented) {
+    if (!this.open() || this.ruleDialog.request() !== null || this.splitting() || this.picking() || e.defaultPrevented) {
       return;
     }
     const picker = this.picker();
@@ -464,6 +555,37 @@ export class TransactionDrawer {
   protected dismissSuggestion(suggestion: RuleSuggestion): void {
     this.suggestions.update((list) => list.filter((x) => x.signature !== suggestion.signature));
     this.classification.dismissRuleSuggestion(suggestion.signature).subscribe();
+  }
+
+  /**
+   * Um palpite (ou a "Outra categoria…") escolhido no celular: marca a categoria e salva na hora, com o aviso e o
+   * Desfazer de sempre (o "dois toques" do desenho, #627). A mesma categoria, sem outra mudança, só fecha. Com outra
+   * mudança por salvar (o nome, a anotação), ou se salvar tira a transação da regra que ela segue, só marca: o aviso da
+   * regra aparece embaixo de "Para onde foi?", e quem decide é o Salvar do pé.
+   */
+  protected choose(accountId: number): void {
+    const before = this.draft();
+    if (this.saving() || !before) {
+      return;
+    }
+    this.patch({ accountId });
+    if (!this.dirty()) {
+      this.close();
+    } else if (this.canSave() && !this.otherDirty(before) && !this.leavesRule()) {
+      this.save();
+    }
+  }
+
+  /** Há mudança no rascunho além da categoria (o nome, a anotação, fora da rotina)? */
+  private otherDirty(d: Draft): boolean {
+    const s = this.subject();
+    return !!s && rules.isDirty(s, { ...d, accountId: rules.startDraft(s).accountId });
+  }
+
+  /** A categoria escolhida na folha "Outra categoria…": fecha a folha e salva, como um palpite. */
+  protected pickOther(accountId: number): void {
+    this.picking.set(false);
+    this.choose(accountId);
   }
 
   /** Salva; com uma troca esperando ("Salvar e ir"), salvo abre a transação que esperava. */

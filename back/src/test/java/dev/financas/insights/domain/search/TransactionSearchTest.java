@@ -6,6 +6,7 @@ import static dev.financas.ledger.domain.Contas.umaCorrente;
 import static dev.financas.ledger.domain.Contas.umaPoupanca;
 import static dev.financas.ledger.domain.Contas.umaSubcategoria;
 import static dev.financas.ledger.domain.Transacoes.A_CLASSIFICAR;
+import static dev.financas.ledger.domain.Transacoes.umFato;
 import static dev.financas.ledger.domain.Transacoes.umaPendente;
 import static dev.financas.ledger.domain.Transacoes.valor;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.transaction.ClassificationSource;
+import dev.financas.ledger.domain.transaction.EntryStatus;
 import dev.financas.ledger.domain.transaction.Nature;
 import dev.financas.ledger.domain.transaction.Transaction;
 
@@ -69,8 +71,8 @@ class TransactionSearchTest {
 
 	@Test
 	void thePayeeFilterKeepsOnlyTheTransactionsOfThatPayee() {
-		assertThat(search(new TransactionFilter(null, null, null, null, null, 7L)).transactions()).containsExactly(bola);
-		assertThat(search(new TransactionFilter(null, null, null, null, null, 99L)).transactions()).isEmpty();
+		assertThat(search(new TransactionFilter(null, null, null, null, null, 7L, false)).transactions()).containsExactly(bola);
+		assertThat(search(new TransactionFilter(null, null, null, null, null, 99L, false)).transactions()).isEmpty();
 	}
 
 	@Test
@@ -95,34 +97,49 @@ class TransactionSearchTest {
 
 	@Test
 	void theCategoryIncludesItsSubcategories() {
-		assertThat(search(new TransactionFilter(null, lazer.id(), null, null, null, null)).transactions())
+		assertThat(search(new TransactionFilter(null, lazer.id(), null, null, null, null, false)).transactions())
 			.containsExactly(bola, show);
-		assertThat(search(new TransactionFilter(null, futebol.id(), null, null, null, null)).transactions())
+		assertThat(search(new TransactionFilter(null, futebol.id(), null, null, null, null, false)).transactions())
 			.containsExactly(bola);
 	}
 
 	@Test
 	void theNatureIsAnyOfTheParts() {
-		assertThat(search(new TransactionFilter(null, null, Nature.TRANSFER, null, null, null)).transactions())
+		assertThat(search(new TransactionFilter(null, null, Nature.TRANSFER, null, null, null, false)).transactions())
 			.containsExactly(guardar);
-		assertThat(search(new TransactionFilter(null, null, Nature.INCOME, null, null, null)).transactions())
+		assertThat(search(new TransactionFilter(null, null, Nature.INCOME, null, null, null, false)).transactions())
 			.containsExactly(salario);
-		assertThat(search(new TransactionFilter(null, null, Nature.PENDING, null, null, null)).transactions())
+		assertThat(search(new TransactionFilter(null, null, Nature.PENDING, null, null, null, false)).transactions())
 			.containsExactly(pendente);
 	}
 
 	@Test
 	void extraordinaryAndPendingFilter() {
-		assertThat(search(new TransactionFilter(null, null, null, true, null, null)).transactions()).containsExactly(show);
-		assertThat(search(new TransactionFilter(null, null, null, null, true, null)).transactions()).containsExactly(pendente);
-		assertThat(search(new TransactionFilter(null, null, null, false, false, null)).transactions())
+		assertThat(search(new TransactionFilter(null, null, null, true, null, null, false)).transactions()).containsExactly(show);
+		assertThat(search(new TransactionFilter(null, null, null, null, true, null, false)).transactions()).containsExactly(pendente);
+		assertThat(search(new TransactionFilter(null, null, null, false, false, null, false)).transactions())
 			.containsExactly(bola, zaffari, salario, guardar);
+	}
+
+	@Test
+	void provisionalFilterKeepsOnlyWhatIsStillPendingAtTheBankAndCombinesWithTheOthers() {
+		Transaction naoEfetivada = umaPendente(umFato(corrente, "-19.90", DAY, EntryStatus.PENDING)).classify(mercado,
+				ClassificationSource.MANUAL);
+		Transaction naoEfetivadaPendente = umaPendente(umFato(corrente, "-8.00", DAY, EntryStatus.PENDING));
+		List<Transaction> txs = List.of(zaffari, naoEfetivada, pendente, naoEfetivadaPendente);
+
+		assertThat(TransactionSearch.of(txs, new TransactionFilter(null, null, null, null, null, null, true), accounts,
+				labels).transactions()).containsExactly(naoEfetivada, naoEfetivadaPendente);
+		assertThat(TransactionSearch.of(txs, new TransactionFilter(null, null, null, null, true, null, true), accounts,
+				labels).transactions()).containsExactly(naoEfetivadaPendente);
+		assertThat(TransactionSearch.of(txs, new TransactionFilter(null, null, null, null, null, null, false), accounts,
+				labels).transactions()).containsExactly(zaffari, naoEfetivada, pendente, naoEfetivadaPendente);
 	}
 
 	@Test
 	void theSpendingInViewCountsExpensesAndPendingOutflowsOnly() {
 		assertThat(search(TransactionFilter.NONE).spent()).isEqualTo(valor("292.40"));
-		assertThat(search(new TransactionFilter(null, lazer.id(), null, null, null, null)).spent())
+		assertThat(search(new TransactionFilter(null, lazer.id(), null, null, null, null, false)).spent())
 			.isEqualTo(valor("175.00"));
 	}
 
@@ -139,7 +156,7 @@ class TransactionSearchTest {
 
 	@Test
 	void theNatureFilterLeavesOutTheTransactionsOfOtherNatures() {
-		assertThat(search(new TransactionFilter(null, null, Nature.EXPENSE, null, null, null)).transactions())
+		assertThat(search(new TransactionFilter(null, null, Nature.EXPENSE, null, null, null, false)).transactions())
 			.containsExactly(bola, show, zaffari);
 	}
 }
