@@ -73,25 +73,33 @@ export class ShellUpdateStore {
     });
   }
 
-  /** "Recarregar": ativa a casca nova e recarrega a página. */
+  /** "Recarregar": ativa a casca nova (já baixada) e recarrega a página. */
   async apply(): Promise<void> {
-    await this.reloadOnNewShell();
+    await this.reloadOnNewShell(!this.ready());
   }
 
   /**
-   * Recarrega já na casca nova: pergunta se há casca nova (`checkForUpdate`), ativa (`activateUpdate`) e só
-   * então recarrega; sem isso a página volta na casca guardada, a velha. Sem service worker é um recarregar
-   * simples, e uma falha ou demora (`SHELL_WAIT_MS`) não impede de recarregar.
+   * Recarrega já na casca nova: pergunta se há casca nova (`checkForUpdate`, a menos que já se saiba que há),
+   * ativa (`activateUpdate`) e só então recarrega; sem isso a página volta na casca guardada, a velha. Sem
+   * service worker é um recarregar simples. Falha ou demora (`SHELL_WAIT_MS`) não impedem de recarregar: nesse
+   * caso a página pode voltar na casca velha, e o aviso "Nova versão disponível" volta na próxima consulta.
    */
-  async reloadOnNewShell(): Promise<void> {
+  async reloadOnNewShell(check = true): Promise<void> {
     const sw = this.sw;
     if (sw?.isEnabled) {
-      const swap = sw
-        .checkForUpdate()
-        .catch(() => false)
-        .then(() => sw.activateUpdate())
-        .catch(() => false);
-      await Promise.race([swap, new Promise((resolve) => setTimeout(resolve, SHELL_WAIT_MS))]);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const swap = (async () => {
+        if (check) {
+          await sw.checkForUpdate().catch(() => false);
+        }
+        await sw.activateUpdate();
+      })().catch(() => undefined);
+      const wait = new Promise((resolve) => (timer = setTimeout(resolve, SHELL_WAIT_MS)));
+      try {
+        await Promise.race([swap, wait]);
+      } finally {
+        clearTimeout(timer);
+      }
     }
     this.reload();
   }
