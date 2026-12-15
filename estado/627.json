@@ -1,12 +1,12 @@
 {
   "versao": 1,
   "issue": 627,
-  "estado": "executando",
+  "estado": "em_revisao",
   "etapa": 8,
-  "desde": "2026-12-14T23:43:25.055Z",
+  "desde": "2026-12-15T00:19:10.671Z",
   "tentativas": 0,
   "entrega": "entrega/627-celular",
-  "pr": null,
+  "pr": 639,
   "painel": 7708634768,
   "sessao": "https://claude.ai/code/cse_015EoPZuneocRXsYrGUXwcEm",
   "pergunta": null,
@@ -230,6 +230,13 @@
       "de": "disparada",
       "para": "executando",
       "evento": "comecei",
+      "nota": "etapa 8"
+    },
+    {
+      "em": "2026-12-15T00:19:10.671Z",
+      "de": "executando",
+      "para": "em_revisao",
+      "evento": "pr",
       "nota": "etapa 8"
     }
   ]
