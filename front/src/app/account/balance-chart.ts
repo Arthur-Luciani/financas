@@ -331,9 +331,9 @@ export class BalanceChart implements OnDestroy {
     this.active.set(pointAt(this.geometry().points, e.clientX - rect.left));
   }
 
-  /** O mouse que sai apaga o dia; o dedo que solta deixa o último tocado à vista. */
+  /** O mouse (ou a caneta) que sai apaga o dia; o dedo que solta deixa o último tocado à vista. */
   protected leave(e: PointerEvent): void {
-    if (e.pointerType === 'mouse') {
+    if (e.pointerType !== 'touch') {
       this.active.set(null);
     }
   }

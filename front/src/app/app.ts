@@ -1,5 +1,4 @@
 import { Component, DOCUMENT, DestroyRef, computed, effect, inject, signal } from '@angular/core';
-import { Location } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
@@ -72,7 +71,6 @@ function idParam(value: string | null): boolean {
 })
 export class App {
   private readonly router = inject(Router);
-  private readonly location = inject(Location);
   protected readonly overview = inject(OverviewStore);
   protected readonly syncService = inject(SyncService);
   private readonly update = inject(UpdateStore);
@@ -105,18 +103,15 @@ export class App {
     })),
   );
 
+  /** Fora das abas (as telas que o Explorar abre), o topo tem o ‹. */
+  protected readonly backable = computed(() => !TAB_SCREENS.has(this.path().split('/').filter(Boolean)[0] ?? ''));
+  /** a última aba aberta (com a query): o ‹ volta a ela, por mais que a tela de fora tenha mudado de mês ou de filtro */
+  private lastTab = '/explorar';
+
   /**
    * O seletor de mês do topo: nas telas por mês, a base e o mês aberto. Sem mês na URL, o Mês e as Transações abrem no
    * último com dado; Tendências e Recorrentes escolhem o mês pela resposta delas, e aí o seletor fica na tela.
    */
-  /** Fora das abas (as telas que o Explorar abre), o topo tem o ‹. */
-  protected readonly backable = computed(() => !TAB_SCREENS.has(this.path().split('/').filter(Boolean)[0] ?? ''));
-  /**
-   * Quantas entradas do histórico esta carga empilhou (a navegação que troca a URL não conta; o voltar desempilha):
-   * com mais de uma, o ‹ volta pelo histórico, sem sair do Cofre.
-   */
-  private depth = 0;
-
   protected readonly month = computed(() => {
     const [screen, period] = this.path().split('/').filter(Boolean);
     if (!BY_MONTH.has(screen) || this.allDates() || (!period && !LAST_MONTH_BY_DEFAULT.has(screen))) {
@@ -142,18 +137,15 @@ export class App {
       )
       .subscribe(() => {
         // mudar de tela fecha o painel lateral, qualquer um (#356); paginar ou trocar o filtro (só a query) não
-        const nav = this.router.lastSuccessfulNavigation();
-        if (nav?.trigger === 'popstate') {
-          this.depth = Math.max(1, this.depth - 1);
-        } else if (!nav?.extras.replaceUrl || this.depth === 0) {
-          this.depth++;
-        }
         const now = this.router.url.split(/[?#]/)[0];
         if (now !== path) {
           path = now;
           this.panels.close();
         }
         this.path.set(now);
+        if (TAB_SCREENS.has(now.split('/').filter(Boolean)[0] ?? '')) {
+          this.lastTab = this.router.url;
+        }
         const query = this.router.parseUrl(this.router.url).queryParamMap;
         this.allDates.set(now.startsWith('/transacoes') && (idParam(query.get('favorecido')) || idParam(query.get('conta'))));
         this.immersive.set(this.router.url.startsWith('/revisar'));
@@ -167,15 +159,11 @@ export class App {
   }
 
   /**
-   * O ‹ do topo: volta pelo histórico (ao Explorar, de onde a tela abriu); aberta direto, sem nada antes nesta carga,
-   * leva ao Explorar.
+   * O ‹ do topo: volta à aba de onde a tela abriu (o Explorar, ou o Mês pelos atalhos dele); aberta direto, leva ao
+   * Explorar. Pela aba, e não pelo histórico: trocar o mês ou o filtro na tela empilha entradas que o ‹ não desfaria.
    */
   protected back(): void {
-    if (this.depth > 1) {
-      this.location.back();
-    } else {
-      void this.router.navigateByUrl('/explorar');
-    }
+    void this.router.navigateByUrl(this.lastTab);
   }
 
   protected openTask(task: TodoItem): void {

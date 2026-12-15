@@ -89,3 +89,13 @@
   color: var(--ink-soft);
   min-width: 0;
 }
+
+/*
+ * A lista larga (o celular deitado) ainda mostra as colunas que a linha de baixo repetiria: acima da largura estreita
+ * da lista (520px, a do .hide-narrow em styles/content.css), a linha some.
+ */
+@container list (min-width: 521px) {
+  [data-phone] .phone-line {
+    display: none;
+  }
+}

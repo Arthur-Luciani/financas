@@ -49,12 +49,11 @@ export function tipShift(mark: { left: number; right: number }, align: 'start' |
     <span
       class="mark"
       tabindex="0"
-      role="button"
       [attr.aria-label]="label()"
       [attr.aria-describedby]="id"
-      [attr.aria-expanded]="open()"
       (pointerdown)="pointerType = $event.pointerType"
-      (click)="toggle()"
+      (keydown)="pointerType = ''"
+      (click)="toggle($event)"
       >?</span
     >
     <span class="bubble" role="tooltip" [id]="id"><ng-content /></span>
@@ -129,7 +128,18 @@ export function tipShift(mark: { left: number; right: number }, align: 'start' |
       position: absolute;
       inset: -14px;
     }
-    .mark:hover + .bubble,
+    /* o hover só vale com mouse: no toque, o "hover" grudado depois do toque não deixaria a dica fechar */
+    @media (hover: hover) {
+      .mark:hover + .bubble {
+        display: block;
+        opacity: 1;
+        transform: none;
+        @starting-style {
+          opacity: 0;
+          transform: translateY(3px);
+        }
+      }
+    }
     .mark:focus + .bubble,
     :host(.open) .bubble {
       display: block;
@@ -150,21 +160,29 @@ export class Tip {
   /** aberta pelo toque (ou pelo clique), até tocar de novo ou fora */
   protected readonly open = signal(false);
 
-  /** de onde veio o último toque no "?": o clique do mouse não prende a dica aberta (no computador nada muda) */
+  /**
+   * De onde veio o último toque no "?": só o dedo e a caneta prendem a dica aberta. O clique do mouse e a tecla não (no
+   * computador, ela vem do hover e do foco, como sempre).
+   */
   protected pointerType = '';
 
-  protected toggle(): void {
-    if (this.pointerType === 'mouse') {
+  protected toggle(event: Event): void {
+    if (this.pointerType !== 'touch' && this.pointerType !== 'pen') {
       return;
     }
     this.fit();
     this.open.update((on) => !on);
+    if (!this.open()) {
+      // o toque deixa o foco no "?", e o foco também mostra a dica: fechar tira o foco
+      (event.target as HTMLElement).blur();
+    }
   }
 
   /** O toque fora fecha a dica aberta pelo toque. */
   protected outside(event: Event): void {
     if (this.open() && !this.host.nativeElement.contains(event.target as Node)) {
       this.open.set(false);
+      this.host.nativeElement.querySelector<HTMLElement>('.mark')?.blur();
     }
   }
 

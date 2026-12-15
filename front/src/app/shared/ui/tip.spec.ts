@@ -52,10 +52,11 @@ describe('Tip no toque', () => {
 
     tap(mark, 'touch');
     expect(tip.classList).toContain('open');
-    expect(mark.getAttribute('aria-expanded')).toBe('true');
 
+    (mark as HTMLElement).focus();
     tap(mark, 'touch');
     expect(tip.classList).not.toContain('open');
+    expect(document.activeElement).not.toBe(mark);
 
     tap(mark, 'touch');
     tap(host.querySelector('.outside')!, 'touch');
