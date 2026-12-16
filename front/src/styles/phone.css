@@ -26,9 +26,8 @@
   min-height: 44px;
 }
 
-/* a caixinha não cresce: quem cresce é a linha dela (o .toggle) */
-[data-phone] .toggle,
-[data-phone] .checkbox {
+/* a caixinha (.checkbox, a marca de 16 px) não cresce: quem cresce é o botão dela (o .toggle) */
+[data-phone] .toggle {
   min-height: 44px;
 }
 
