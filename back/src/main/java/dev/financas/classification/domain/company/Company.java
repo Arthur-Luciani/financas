@@ -52,7 +52,16 @@ public record Company(String cnpj, String tradeName, String legalName, String cn
 
 	/** O nome para mostrar: a fantasia, senão a razão social, escrito pelo {@link DisplayNames}. */
 	public String displayName() {
-		return DisplayNames.of((tradeName != null ? tradeName : legalName).strip());
+		return displayName(tradeName, legalName);
+	}
+
+	/**
+	 * O nome para mostrar a partir das colunas guardadas, como {@link #displayName()}: a fantasia (em branco conta como
+	 * sem), senão a razão social; nulo se nenhuma tem texto. É o que a lista de Favorecidos ordena no SQL (ADR-0055).
+	 */
+	public static @Nullable String displayName(@Nullable String tradeName, @Nullable String legalName) {
+		String name = tradeName != null && !tradeName.isBlank() ? tradeName : legalName;
+		return name == null || name.isBlank() ? null : DisplayNames.of(name.strip());
 	}
 
 	/** O ramo para mostrar, escrito pelo {@link DisplayNames}; nulo sem descrição. */
