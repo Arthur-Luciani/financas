@@ -5,7 +5,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -16,7 +15,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -34,7 +32,6 @@ import dev.financas.classification.application.tally.TallyRepository;
 import dev.financas.classification.domain.classifier.Candidates;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.company.Company;
-import dev.financas.classification.domain.payee.CounterpartyNames;
 import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
@@ -250,28 +247,32 @@ public class ListPayeesUseCase {
 
 	private static final int GENERAL_LIMIT = 50;
 
-	private static final int REGISTRY_BATCH = 200;
-
 	/**
-	 * Uma página da lista (#574, etapa 2; ADR-0055): a ordem, a busca, o filtro e a página saem do SQL pela resolução
-	 * gravada ({@link PayeeListRepository#page}), e só os itens da página são montados: os agregados, a janela das dicas
-	 * de regra, as fichas e as regras deles. As sugestões de juntar ainda comparam todos os nomes com todos (a etapa 3
-	 * as passa para consulta). As regras gerais (as primeiras) vêm à parte, com Todos e Com regra.
+	 * Uma página da lista (#574; ADR-0055): a ordem, a busca, o filtro, a página e a contagem do "Juntar?" saem do SQL
+	 * pela resolução gravada ({@link PayeeListRepository#page}), e só os itens da página são montados: as sugestões de
+	 * juntar deles ({@link PayeeListRepository#merges}, por consulta), os agregados, a janela das dicas de regra, o
+	 * cadastro, as fichas e as regras deles e dos que as sugestões citam. As regras gerais (as primeiras) vêm à parte,
+	 * com Todos e Com regra.
 	 *
 	 * @param focus o favorecido que a página precisa conter (a URL {@code ?favorecido=}); nulo, a de {@code offset}
 	 */
 	@Transactional(readOnly = true)
 	public Page execute(String query, Filter filter, int limit, int offset, Long focus) {
 		String q = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
-		Map<Long, Payee> registered = registry();
-		Merges merges = merges(registered);
-		PayeeListRepository.Slice slice = list.page(
-				new PayeeListRepository.Query(q, filter, filter == Filter.MERGE ? merges.withSuggestion() : List.of()),
-				limit, offset, focus);
+		PayeeListRepository.Slice slice = list.page(new PayeeListRepository.Query(q, filter), limit, offset, focus);
+		List<PayeeListRepository.Merge> merges = list.merges(slice.items());
+		Set<Long> ids = new LinkedHashSet<>();
+		slice.items().forEach(identity -> Optional.ofNullable(identity.payeeId()).ifPresent(ids::add));
+		merges.forEach(merge -> Optional.ofNullable(merge.other().payeeId()).ifPresent(ids::add));
+		Map<Long, Payee> registered = new HashMap<>();
+		payees.findByIds(ids).forEach(payee -> registered.put(payee.id(), payee));
 		List<Draft> page = slice.items().stream().map(identity -> Draft.of(identity, registered)).toList();
-		List<Entry> entries = entries(page, merges);
-		List<Long> ids = entries.stream().map(Entry::id).filter(Objects::nonNull).toList();
-		List<Rule> ofPayees = rules.findByPayees(ids);
+		Map<String, List<Candidate>> candidates = new HashMap<>();
+		merges.forEach(merge -> candidates.computeIfAbsent(merge.self().text(), k -> new ArrayList<>())
+			.add(new Candidate(Draft.of(merge.other(), registered), merge.sameCompany(), merge.signature())));
+		List<Entry> entries = entries(page, candidates);
+		List<Long> pageIds = entries.stream().map(Entry::id).filter(Objects::nonNull).toList();
+		List<Rule> ofPayees = rules.findByPayees(pageIds);
 		boolean withGeneral = filter == Filter.ALL || filter == Filter.WITH_RULE;
 		List<Rule> generalRules = withGeneral ? rules.findGeneral(GENERAL_LIMIT) : List.of();
 		// as dos favorecidos e as gerais como na tela de uma vez: o uso das regras é lido uma vez só (#565, etapa 8)
@@ -294,20 +295,7 @@ public class ListPayeesUseCase {
 				general = new General(first, rules.countGeneral());
 			}
 		}
-		return new Page(items, slice.total(), slice.offset(), merges.withSuggestion().size(), general);
-	}
-
-	/**
-	 * O cadastro inteiro, em lotes de tamanho fixo: as sugestões de juntar comparam todos os nomes (a etapa 3 da #574
-	 * tira esta leitura).
-	 */
-	private Map<Long, Payee> registry() {
-		Map<Long, Payee> registered = new LinkedHashMap<>();
-		for (List<Payee> lot = payees.findAfter(0, REGISTRY_BATCH); !lot.isEmpty();
-				lot = payees.findAfter(lot.getLast().id(), REGISTRY_BATCH)) {
-			lot.forEach(payee -> registered.put(payee.id(), payee));
-		}
-		return registered;
+		return new Page(items, slice.total(), slice.offset(), slice.mergeCount(), general);
 	}
 
 	/** Um item da lista: o favorecido cadastrado ou o nome sem cadastro (a chave). */
@@ -316,21 +304,6 @@ public class ListPayeesUseCase {
 		static Draft of(PayeeListRepository.Identity identity, Map<Long, Payee> registered) {
 			return identity.payeeId() == null ? new Draft(null, identity.key())
 					: new Draft(Objects.requireNonNull(registered.get(identity.payeeId())), null);
-		}
-
-		List<String> names() {
-			return payee == null ? List.of(key)
-					: payee.identifiers()
-						.stream()
-						.filter(i -> i.kind() == PayeeIdentifier.Kind.NAME)
-						.map(PayeeIdentifier::value)
-						.toList();
-		}
-
-		// os CNPJ base dos documentos dele; o rascunho sem cadastro não tem documento
-		Set<String> companyBases() {
-			return payee == null ? Set.of()
-					: payee.identifiers().stream().flatMap(i -> i.companyBase().stream()).collect(Collectors.toSet());
 		}
 
 		// o primeiro CNPJ completo dele; o rascunho sem cadastro não tem documento
@@ -353,78 +326,18 @@ public class ListPayeesUseCase {
 		}
 	}
 
-	/** Um par candidato a juntar: o outro, se pelo mesmo CNPJ base, e a assinatura do par. */
+	/** Um par a juntar: o outro, se pelo mesmo CNPJ base, e a assinatura do par. */
 	private record Candidate(Draft other, boolean sameCompany, String signature) {
-	}
-
-	/**
-	 * As sugestões de juntar de todos (as não dispensadas), pela identidade.
-	 *
-	 * @param withSuggestion quem tem ao menos uma, na ordem do cadastro e depois dos nomes sem cadastro
-	 */
-	private record Merges(Map<String, List<Candidate>> byIdentity, List<PayeeListRepository.Identity> withSuggestion) {
-	}
-
-	/**
-	 * Compara cada nome com todos os outros (os cadastrados e os vistos sem cadastro): o nome cortado ou o mesmo CNPJ
-	 * base. A etapa 3 da #574 passa isto para consulta por índice.
-	 */
-	private Merges merges(Map<Long, Payee> registered) {
-		List<Draft> drafts = new ArrayList<>();
-		registered.values().forEach(payee -> drafts.add(new Draft(payee, null)));
-		list.unregisteredKeys().forEach(key -> drafts.add(new Draft(null, key)));
-		// os pares candidatos de cada um, antes de saber quais foram dispensados: só as assinaturas deles se consultam
-		Map<String, List<Candidate>> candidates = new LinkedHashMap<>();
-		Set<String> signatures = new LinkedHashSet<>();
-		for (Draft draft : drafts) {
-			List<Candidate> mine = new ArrayList<>();
-			for (Draft other : drafts) {
-				// o próprio rascunho fica de fora da comparação
-				@SuppressWarnings("ReferenceEquality")
-				boolean itself = other == draft;
-				if (itself) {
-					continue;
-				}
-				// os dois motivos ao mesmo tempo: vale o CNPJ, que é dado e não adivinhação
-				boolean sameCompany = !Collections.disjoint(draft.companyBases(), other.companyBases());
-				boolean cutName = draft.names()
-					.stream()
-					.anyMatch(a -> other.names()
-						.stream()
-						.anyMatch(b -> CounterpartyNames.truncationOf(a, b) || CounterpartyNames.truncationOf(b, a)));
-				if (sameCompany || cutName) {
-					String signature = mergeSignature(draft.identity(), other.identity());
-					mine.add(new Candidate(other, sameCompany, signature));
-					signatures.add(signature);
-				}
-			}
-			candidates.put(draft.identity(), mine);
-		}
-		Set<String> dismissed = signatures.isEmpty() ? Set.of()
-				: dismissals.find(DismissalRepository.Kind.MERGE, signatures);
-		Map<String, List<Candidate>> kept = new LinkedHashMap<>();
-		List<PayeeListRepository.Identity> withSuggestion = new ArrayList<>();
-		for (Draft draft : drafts) {
-			List<Candidate> mine = candidates.get(draft.identity())
-				.stream()
-				.filter(candidate -> !dismissed.contains(candidate.signature()))
-				.toList();
-			kept.put(draft.identity(), mine);
-			if (!mine.isEmpty()) {
-				withSuggestion.add(draft.listed());
-			}
-		}
-		return new Merges(kept, withSuggestion);
 	}
 
 	/**
 	 * Os itens da página montados, na ordem dela: os agregados deles e dos que as sugestões de juntar citam, a janela
 	 * das dicas de regra só de quem pode pedir regra, e o classificador e as fichas só deles.
 	 */
-	private List<Entry> entries(List<Draft> page, Merges merges) {
+	private List<Entry> entries(List<Draft> page, Map<String, List<Candidate>> merges) {
 		Map<String, Draft> involved = new LinkedHashMap<>();
 		page.forEach(draft -> involved.put(draft.identity(), draft));
-		page.forEach(draft -> merges.byIdentity()
+		page.forEach(draft -> merges
 			.getOrDefault(draft.identity(), List.of())
 			.forEach(candidate -> involved.putIfAbsent(candidate.other().identity(), candidate.other())));
 		List<Long> payeeIds = involved.values().stream().filter(d -> d.payee() != null).map(d -> d.payee().id()).toList();
@@ -480,7 +393,7 @@ public class ListPayeesUseCase {
 				.map(h -> ruleHint(h, draft.identity(), sample, window, classifier))
 				.orElse(null);
 			List<MergeSuggestion> suggestions = new ArrayList<>();
-			for (Candidate candidate : merges.byIdentity().getOrDefault(draft.identity(), List.of())) {
+			for (Candidate candidate : merges.getOrDefault(draft.identity(), List.of())) {
 				Draft other = candidate.other();
 				Own theirs = byIdentity.getOrDefault(other.identity(), new Own());
 				suggestions.add(new MergeSuggestion(other.payee() == null ? null : other.payee().id(),
@@ -540,11 +453,6 @@ public class ListPayeesUseCase {
 			}
 		}
 		return counts.entrySet().stream().map(e -> new IdentifierCount(e.getKey().kind(), e.getKey().value(), e.getValue())).toList();
-	}
-
-	/** A assinatura do par, igual nos dois sentidos: "São diferentes" vale para os dois lados. */
-	static String mergeSignature(String identity, String other) {
-		return identity.compareTo(other) <= 0 ? "MERGE:" + identity + "|" + other : "MERGE:" + other + "|" + identity;
 	}
 
 	/** Dispensa a sugestão de juntar ("São diferentes"); é preferência de tela, fora do histórico. */

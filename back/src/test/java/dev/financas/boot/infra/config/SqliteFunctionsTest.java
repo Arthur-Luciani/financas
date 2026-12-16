@@ -51,6 +51,20 @@ class SqliteFunctionsTest {
 	}
 
 	@Test
+	void theCutNameIsTheDomainOne() {
+		assertThat(jdbc.sql("""
+				SELECT truncation_of('ROSANA APARECIDA DIAS LIM', 'ROSANA APARECIDA DIAS LIMA'),
+				    truncation_of('ROSANA APARECIDA DIA', 'ROSANA APARECIDA DIAS LIMA'),
+				    truncation_of('ROSANA APARECIDA DI', 'ROSANA APARECIDA DIAS LIMA'),
+				    truncation_of('ROSANA APARECIDA DIAS LIMA', 'ROSANA APARECIDA DIAS LIMA'),
+				    truncation_of('ROSANA APARECIDA DIAS LIMA', 'ROSANA APARECIDA DIAS LIM'),
+				    truncation_of(NULL, 'ROSANA APARECIDA DIAS LIMA')""")
+			.query((rs, i) -> List.of(rs.getInt(1), rs.getInt(2), rs.getInt(3), rs.getInt(4), rs.getInt(5),
+					rs.getInt(6)))
+			.single()).as("20 letras ou mais, mais curto e começo do outro").containsExactly(1, 1, 0, 0, 0, 0);
+	}
+
+	@Test
 	void theJavaCollationOrdersByUtf16Units() {
 		// U+FF21 (Ａ) e U+1F600 (😀): por ponto de código o emoji vem depois; por unidade UTF-16 (o Java), antes
 		List<String> binary = jdbc.sql("SELECT x FROM (SELECT 'Ａ' AS x UNION ALL SELECT '😀') ORDER BY x")

@@ -42,24 +42,20 @@ public interface PayeeListRepository {
 	/**
 	 * O que a página pede.
 	 *
-	 * @param text  a busca, já em minúsculas ({@code Locale.ROOT}); vazia = sem busca
-	 * @param merge com o filtro {@link ListPayeesUseCase.Filter#MERGE}, quem tem sugestão de juntar
+	 * @param text a busca, já em minúsculas ({@code Locale.ROOT}); vazia = sem busca
 	 */
-	record Query(String text, ListPayeesUseCase.Filter filter, Collection<Identity> merge) {
-
-		public Query {
-			merge = List.copyOf(merge);
-		}
+	record Query(String text, ListPayeesUseCase.Filter filter) {
 	}
 
 	/**
 	 * A página.
 	 *
-	 * @param total  quantos há com o filtro e a busca
-	 * @param offset onde a página começa: a do {@code focus}, quando ele está na lista, senão o pedido, sem passar da
-	 *               última página
+	 * @param total      quantos há com o filtro e a busca
+	 * @param offset     onde a página começa: a do {@code focus}, quando ele está na lista, senão o pedido, sem passar
+	 *                   da última página
+	 * @param mergeCount quantos da lista inteira têm sugestão de juntar (o chip do "Juntar?"), sem o filtro e a busca
 	 */
-	record Slice(List<Identity> items, int total, int offset) {
+	record Slice(List<Identity> items, int total, int offset, int mergeCount) {
 
 		public Slice {
 			items = List.copyOf(items);
@@ -74,8 +70,21 @@ public interface PayeeListRepository {
 	 */
 	Slice page(Query query, int limit, int offset, @Nullable Long focus);
 
-	/** As chaves dos nomes vistos sem cadastro (a resolução sem favorecido), cada uma uma vez. */
-	List<String> unregisteredKeys();
+	/**
+	 * Uma sugestão de juntar (o "Juntar?", ADR-0055): {@code other} parece o mesmo que {@code self}, pelo nome cortado
+	 * pelo banco ({@code CounterpartyNames.truncationOf}, num sentido ou no outro) ou pelo mesmo CNPJ base. Com os dois
+	 * motivos, vale o CNPJ ({@code sameCompany}).
+	 *
+	 * @param signature a assinatura do par, a mesma nos dois sentidos: {@code MERGE:} e as duas identidades em ordem
+	 */
+	record Merge(Identity self, Identity other, boolean sameCompany, String signature) {
+	}
+
+	/**
+	 * As sugestões de juntar destas identidades, sem as dispensadas ("São diferentes"): as de cada uma com os outros na
+	 * ordem do cadastro (por id) e depois dos nomes sem cadastro (pela chave).
+	 */
+	List<Merge> merges(Collection<Identity> of);
 
 	/**
 	 * As transações destas identidades entre {@code from} e {@code to} (pela data da transação), só das identidades com

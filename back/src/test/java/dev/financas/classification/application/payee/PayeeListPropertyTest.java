@@ -22,6 +22,7 @@ import net.jqwik.api.Combinators;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.Provide;
+import net.jqwik.api.constraints.IntRange;
 import net.jqwik.api.lifecycle.AfterContainer;
 import net.jqwik.api.lifecycle.BeforeContainer;
 
@@ -30,6 +31,7 @@ import dev.financas.boot.support.TestDatabase;
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.payee.ListPayeesUseCase.Filter;
+import dev.financas.classification.application.payee.ListPayeesUseCase.MergeSuggestion;
 import dev.financas.classification.application.payee.ListPayeesUseCase.Page;
 import dev.financas.classification.application.rule.EditRulesUseCase;
 import dev.financas.classification.application.rule.RuleRepository;
@@ -70,11 +72,13 @@ class PayeeListPropertyTest {
 
 	/**
 	 * Nomes que a fonte informa: o mesmo escrito de jeitos diferentes, o acentuado (a busca em minúsculas do Java), o
-	 * cortado (o "Juntar?"), o que empata no nome mostrado, o vazio e o só de pontuação.
+	 * cortado (o "Juntar?"), uma cadeia de cortes com o começo de 20 letras (que vale) e o de 19 (que não), o que empata
+	 * no nome mostrado, o vazio e o só de pontuação.
 	 */
 	private static final List<String> NAMES = List.of("Padaria do Zé", "PADARIA DO ZE", "padaria  do-zé*",
 			"Água Mineral", "ÁGUA MINERAL", "Rosana Aparecida Dias Lima", "ROSANA APARECIDA DIAS LIM", "Zamp S.A.",
-			"Ünião Ação", "Ñandú", "", "  ", "***");
+			"Ünião Ação", "Ñandú", "", "  ", "***", "Supermercado Bom Preço Centro", "SUPERMERCADO BOM PRECO CEN",
+			"Supermercado Bom Pre", "SUPERMERCADO BOM PR");
 
 	/** Dois CNPJs da mesma empresa (o "Juntar?" pelo CNPJ base), um com ficha guardada; outro CNPJ e um CPF. */
 	private static final List<String> DOCUMENTS = List.of("12.345.678/0001-90", "12345678000271", "98765432000110",
@@ -178,26 +182,27 @@ class PayeeListPropertyTest {
 					Arbitraries.of(true, false, false), Arbitraries.integers().between(0, categories.size()))
 			.as(Registered::new)
 			.list()
-			.ofMaxSize(6);
+			.ofMaxSize(8);
 	}
 
 	@Property(tries = 60)
 	void eachPageIsTheOneTheInMemoryListGave(@ForAll("history") List<Tx> history,
-			@ForAll("registry") List<Registered> registry, @ForAll boolean withCompany, @ForAll boolean dismissOne,
-			@ForAll boolean asksForARule) {
+			@ForAll("registry") List<Registered> registry, @ForAll boolean withCompany,
+			@ForAll @IntRange(max = 3) int dismissed, @ForAll boolean asksForARule) {
 		clean();
 		List<Tx> recorded = new ArrayList<>(history);
 		if (asksForARule) {
 			recorded.addAll(ASKS_FOR_A_RULE);
 		}
 		record(recorded, registry, withCompany);
-		if (dismissOne) {
-			reference(Filter.ALL, "", 1000, 0, null).items()
-				.stream()
-				.flatMap(item -> item.entry().mergeSuggestions().stream())
-				.findFirst()
-				.ifPresent(suggestion -> dismissals.add(DismissalRepository.Kind.MERGE, suggestion.signature()));
-		}
+		// "São diferentes" em alguns pares: a sugestão some nos dois lados
+		reference(Filter.ALL, "", 1000, 0, null).items()
+			.stream()
+			.flatMap(item -> item.entry().mergeSuggestions().stream())
+			.map(MergeSuggestion::signature)
+			.distinct()
+			.limit(dismissed)
+			.forEach(signature -> dismissals.add(DismissalRepository.Kind.MERGE, signature));
 		List<Long> ids = jdbc.sql("SELECT id FROM payee ORDER BY id").query(Long.class).list();
 		for (Filter filter : Filter.values()) {
 			for (String query : QUERIES) {

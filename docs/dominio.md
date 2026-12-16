@@ -204,8 +204,9 @@ flowchart LR
 - **Lista de Favorecidos por página** (ADR-0055): a contagem por identidade, a ordem (mais transações, depois o nome
   mostrado), a busca e os filtros saem do banco, pela resolução; só os itens da página são montados (o movimento, as
   dicas de regra, a ficha e as regras de cada um). O nome mostrado é o da resolução da primeira transação com nome
-  informado; sem ela, o do cadastro (apelido, nome da empresa ou o primeiro identificador). As sugestões de juntar
-  ainda comparam todos os nomes com todos.
+  informado; sem ela, o do cadastro (apelido, nome da empresa ou o primeiro identificador). As sugestões de juntar, o
+  filtro "Juntar?" e a contagem do chip também saem do banco, por consulta e sem pares guardados: os começos de cada
+  nome com 20 letras ou mais procurados entre os nomes, e o mesmo CNPJ base, sem os pares dispensados.
 - **Prévia**: o que uma regra criada, editada ou apagada muda antes de gravar; "aplicar também" leva junto as já
   classificadas escolhidas.
 
