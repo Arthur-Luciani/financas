@@ -197,8 +197,10 @@ flowchart LR
 - **Origem da classificação**: `AUTO` (o app, sem regra), `RULE` (uma regra), `MANUAL` (o usuário).
 - **Reaplicar**: ao fim de cada alteração, o app classifica as pendentes; mudar o cadastro reaplica só nas pendentes,
   e as já classificadas ficam onde estão (ADR-0033, item 3). O desfazer não reaplica: só restaura.
-- **Resolução**: para cada transação, o favorecido, o nome e as regras que ela seguiu, gravados para as telas só
-  lerem.
+- **Resolução**: para cada transação, o favorecido, o nome, as regras que ela seguiu e a chave do nome informado
+  pela fonte, gravados para as telas só lerem. A **identidade** de quem está do outro lado é o favorecido, senão a
+  chave do nome sem cadastro, a mesma que o classificador dá; é por ela que a lista de Favorecidos agrupa e procura no
+  banco (ADR-0055).
 - **Prévia**: o que uma regra criada, editada ou apagada muda antes de gravar; "aplicar também" leva junto as já
   classificadas escolhidas.
 
@@ -464,6 +466,7 @@ erDiagram
         INTEGER name_rule_id
         INTEGER account_rule_id
         INTEGER extraordinary_rule_id
+        TEXT counterparty_key
     }
     review_mark {
         INTEGER transaction_id PK

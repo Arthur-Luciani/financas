@@ -451,7 +451,45 @@ class ClassifierTest {
 
 			Resolution resolution = c.resolve(out("55.00", "Beltrano Augusto"));
 
-			assertThat(resolution).isEqualTo(new Resolution(3L, "Beltrano", PayeeNameSource.NICKNAME, "Futebol", NameSource.RULE, 1L, 1L, 2L));
+			assertThat(resolution).isEqualTo(new Resolution(3L, "Beltrano", PayeeNameSource.NICKNAME, "Futebol", NameSource.RULE, 1L, 1L, 2L,
+					"BELTRANO AUGUSTO"));
+		}
+
+		@Test
+		void withoutAPayeeTheIdentityIsTheKeyOfTheReportedName() {
+			Classifier c = classifier(List.of(beltrano), comPadrao());
+			Transaction padaria = out("120.00", "Padaria do Zé*");
+
+			Resolution resolution = c.resolve(padaria);
+
+			assertThat(resolution.counterpartyKey()).isEqualTo("PADARIA DO ZE");
+			assertThat(resolution.identity()).isEqualTo("key:PADARIA DO ZE").isEqualTo(c.identityOf(padaria));
+		}
+
+		@Test
+		void withAPayeeTheKeyStaysTheReportedNameAndTheIdentityIsThePayee() {
+			Classifier c = classifier(List.of(beltrano), comPadrao());
+			Transaction tx = out("120.00", "Beltrano  Augusto");
+
+			Resolution resolution = c.resolve(tx);
+
+			assertThat(resolution.counterpartyKey()).isEqualTo("BELTRANO AUGUSTO");
+			assertThat(resolution.identity()).isEqualTo("payee:3").isEqualTo(c.identityOf(tx));
+		}
+
+		@Test
+		void withoutAReportedNameThereIsNoKeyNorIdentity() {
+			Classifier c = classifier(List.of(beltrano), comPadrao());
+			Transaction tarifa = pendente(fato(plano.corrente, "-12.00", DIA, Channel.FEE, "TARIFA MENSAL", null));
+			Transaction soDocumento = pendente(fato(plano.corrente, "-12.00", DIA, Channel.PIX, "PIX",
+					documento(null, "12.345.678/0001-90")));
+
+			assertThat(c.resolve(tarifa).counterpartyKey()).isNull();
+			assertThat(c.resolve(tarifa).identity()).isNull();
+			assertThat(c.identityOf(tarifa)).isNull();
+			assertThat(c.resolve(soDocumento).counterpartyKey()).isNull();
+			assertThat(c.resolve(soDocumento).identity()).isNull();
+			assertThat(c.identityOf(soDocumento)).isNull();
 		}
 
 		@Test

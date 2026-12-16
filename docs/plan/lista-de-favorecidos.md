@@ -91,6 +91,33 @@ agrupam e procuram por índice.
 
 ### Handoff
 
+- **Feito:** a `Resolution` ganhou o componente `counterpartyKey` (a chave do nome informado no primeiro fato,
+  `CounterpartyNames.key`, gravada com favorecido ou sem; nula sem nome) e o método `identity()` (`payee:<id>`, senão
+  `key:<chave>`, igual a `Classifier.identityOf`). O `Classifier.resolve` a preenche pelo mesmo `keyOf` que o
+  `identityOf` usa. Migração `V26__chave_da_contraparte_na_resolucao.sql`: coluna `counterparty_key` e o índice
+  `idx_transaction_resolution_counterparty_key`; o `JdbcResolutionRepository` grava e lê a coluna. ADR-0055 (o modelo
+  de leitura do favorecido e o "Juntar?" por consulta, com as opções descartadas) no índice; `docs/dominio.md` (a
+  resolução e a tabela) e a linha "Favorecidos que parecem o mesmo" de `docs/heuristicas.md` em dia.
+- **Verificado:** `ClassifierTest` (3 testes novos, em TDD), a propriedade `ResolutionIdentityPropertyTest` (200
+  tentativas: a identidade lida da resolução gravada, pelo repositório e pelas colunas, é a do `identityOf`, com nomes
+  acentuados, cortados, vazios e só de pontuação, e cadastros por nome e por documento), o `CounterpartyIdentityFlowTest`
+  (cadastrar, juntar, separar, apagar pelo desfazer, a consulta do CNPJ e a subida com a coluna nula) e o
+  `SyncIdentityFlowTest` (a sincronização que traz e a que revisa o nome), os dois conferindo todas as transações pelo
+  `StoredIdentities` (suporte de teste novo); o `ClassificationPersistenceTest` confere a ida e volta da coluna e que a
+  procura por igualdade e por intervalo de chave vai pelo índice (`SEARCH … USING … INDEX`). `mvn -B clean install` e
+  `node tools/verificar.mjs` verdes.
+- **Decisões:** nenhum gancho novo: a chave depende só do fato, e todo caminho que muda fato ou cadastro já passa pelo
+  `refreshResolutions` (o `ClassifyOnChangeSetClose` refaz as tocadas, ou todas quando o cadastro muda; a consulta do
+  CNPJ pelo `refreshResolutionsOfCnpj`; a subida pelo `ResolutionsOnStartup`) → o "Parar se" do gancho não disparou.
+  A chave vai como último componente do record (menos mudança nos testes que montam a resolução) → resolvida aqui.
+- **Pegadinhas:** "apagar um favorecido" não tem rota própria: o favorecido some no juntar (o outro) e no desfazer do
+  cadastro; o fluxo usa o desfazer. O `separate` devolve o mesmo favorecido sem o identificador: a transação do nome
+  separado fica sem cadastro (identidade pela chave). O `HealthFlowTest` fixa a versão do esquema e a lista das
+  migrações: migração nova pede a linha nele.
+- **Para a etapa 2:** a identidade por transação é `payee_id` (índice da V22) ou `payee_id IS NULL` com
+  `counterparty_key` (índice da V26). A rota `GET /api/payees` não mudou nesta etapa.
+- **Pendências descobertas:** nenhuma.
+
 ## 2. A lista no SQL: agregado, ordem, busca e filtros por página
 
 **Revisar:** não — os mesmos itens, ordem e contagens de hoje, provados por propriedade contra a montagem atual.
