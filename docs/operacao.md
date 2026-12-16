@@ -850,9 +850,26 @@ a certa, o "por quê" e o destino ("eu não sabia" ou "o sistema está estranho"
 com ⚠️ e em negrito. Para cada "o sistema está estranho", o App abre uma **`ideia`** com o título "O sistema está
 estranho: <resumo>" e o corpo do formulário de ideia (Motivação, O que explorar, Em aberto), com o marcador
 `<!-- piloto:ideia prova=<id> questao=<q> -->`; a ideia que já existe com o mesmo marcador não se repete. O texto que
-veio da sessão entra numa linha, sem comentário HTML e com cada menção (`@nome`) entre crases. Os textos são as funções
-`textoDoPainel`, `textoDaParada`, `textoDaRecusa`, `textoDaEntrega`, `textoDaProva` e `textoDaIdeia` do
-`tools/piloto.mjs`, com o Markdown fixado nos testes.
+veio da sessão entra numa linha, sem comentário HTML e com cada menção (`@nome`) entre crases. O **aviso de revisão**
+(`<!-- piloto:revisar etapa=<k> pr=<n> -->`) diz que o PR da etapa passou nos portões e só falta o merge do dono
+(`Revisar: sim`). Os textos são as funções `textoDoPainel`, `textoDaParada`, `textoDaRecusa`, `textoDaEntrega`,
+`textoDaRevisao`, `textoDaProva` e `textoDaIdeia` do `tools/piloto.mjs`, com o Markdown fixado nos testes.
+
+**Quando o Piloto marca o dono** ([#654](https://github.com/Arthur-Luciani/financas/issues/654)). Nos três momentos em
+que a entrega espera por ele, o App cita o dono do repositório (`@<dono>`, o primeiro pedaço do `GITHUB_REPOSITORY`, o
+mesmo que é o único a comandar o Piloto), e o GitHub o avisa no celular e por email, de graça e sem LLM: na
+**parada** (das duas origens, o `parei` da sessão e a pergunta do próprio Piloto na última tentativa), a menção vem
+antes do título (`@dono, a etapa k parou e espera a sua decisão.`), para aparecer na notificação; no **aviso de
+entrega**, a menção abre o texto com o PR final, e o App pede a revisão do dono no PR final que acaba de abrir
+(`POST /pulls/{n}/requested_reviewers`, que o põe em "Review requested"; a falha desse pedido é só um `::warning::`, e
+o PR final que já existia não pede de novo); e no **aviso de revisão**, quando o único portão que falta a um PR de etapa
+é o `Revisar: sim` e a issue está em `em_revisao` com esse PR. O aviso de revisão sai uma vez por PR: antes de
+escrever, o Piloto procura o marcador nos comentários da issue, e o CI de outro push, outro parecer ou o vigia de hora
+em hora não o repetem. Só comentário **novo** notifica (menção em texto editado não), então o painel, editado no lugar,
+nunca leva menção. Sem o App, a menção sai igual pelo `GITHUB_TOKEN`, e o PR final continua sem ser aberto. Pedir a
+revisão usa a permissão `Pull requests: Read and write` do App, que ele já tem (passo 2 da criação, acima). Num
+repositório de organização o dono seria a organização, que não recebe menção; o Piloto é de um usuário só (ADR-0037), e
+isso não é tratado. O aviso pelo OpenBot (`notificar-openbot.yml`, #610) continua como está.
 
 **A ordem dos efeitos.** A `transicao` devolve os efeitos como dados (`mergear`, `marcar`, `pr_final`, `debrief_no_pr_final`, `ideias`,
 `comentar`, `painel`, `reagir`, `disparar`), e o `executar` os faz sempre assim: todos menos o `disparar`, a gravação do estado e

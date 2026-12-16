@@ -268,7 +268,8 @@ e a **revisão da entrega** (o PR final para a `main`).
   diff com o contrato e comenta no PR com o marcador `<!-- conferir-contrato: aprovado sha=<sha> -->` (ou
   `reprovado`). Não há subagente que confira desenho (veja "Estado").
 - **Os portões** do merge automático na entrega: CI verde no SHA atual, parecer `aprovado` para esse SHA e
-  `Revisar: não`. Com `Revisar: sim`, o PR espera o merge do usuário, e o fluxo segue dali.
+  `Revisar: não`. Com `Revisar: sim`, o PR espera o merge do usuário (o App o marca na issue, uma vez por PR), e o
+  fluxo segue dali.
 - **Na issue, quem fala é o GitHub App do Piloto**: um **painel** editado no lugar (estado, etapa k de n, há quanto
   tempo, a sessão, a entrega e uma tabela das etapas com o PR de cada uma), a **parada** num formato fixo (a pergunta,
   as opções com a recomendada, a resposta pronta e o já feito num `<details>`), a recusa do contrato e o aviso de
