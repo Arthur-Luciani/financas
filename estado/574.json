@@ -1,12 +1,12 @@
 {
   "versao": 1,
   "issue": 574,
-  "estado": "em_revisao",
-  "etapa": 1,
-  "desde": "2026-12-16T20:57:09.190Z",
+  "estado": "disparada",
+  "etapa": 2,
+  "desde": "2026-12-16T21:07:57.754Z",
   "tentativas": 0,
   "entrega": "entrega/574-lista-de-favorecidos",
-  "pr": 653,
+  "pr": null,
   "painel": 7782305245,
   "sessao": "https://claude.ai/code/cse_015EoPZueUftmxaZCSEy6YAX",
   "pergunta": null,
@@ -49,6 +49,13 @@
       "para": "em_revisao",
       "evento": "aprovado",
       "nota": "etapa 1"
+    },
+    {
+      "em": "2026-12-16T21:07:57.754Z",
+      "de": "em_revisao",
+      "para": "disparada",
+      "evento": "mergeada",
+      "nota": "etapa 2"
     }
   ]
 }
