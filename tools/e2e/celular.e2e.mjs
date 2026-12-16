@@ -262,6 +262,11 @@ jornada('na folha, tocar no primeiro palpite classifica: o Mês atualiza e a pen
     const caixa = await alvo.boundingBox();
     assert.ok(caixa.height >= 44, `alvo pequeno: ${await alvo.innerText()}`);
   }
+  // o "Fora da rotina": o botão tem os 44px de toque, e a marca dentro dele é o quadrado de 16px (#649)
+  const foraDaRotina = folha(page).locator('.extra-btn');
+  assert.ok((await foraDaRotina.boundingBox()).height >= 44, 'o "Fora da rotina" com alvo de 44px');
+  const marca = await foraDaRotina.locator('.checkbox').boundingBox();
+  assert.deepEqual([Math.round(marca.width), Math.round(marca.height)], [16, 16], `a marca é o quadrado de 16px: ${JSON.stringify(marca)}`);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nada passa da largura');
 
   const salvo = page.waitForResponse((r) => r.url().endsWith(`/api/transactions/${id}/correction`) && r.request().method() === 'POST');
