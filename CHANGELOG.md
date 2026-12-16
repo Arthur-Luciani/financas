@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.23.0](https://github.com/Arthur-Luciani/financas/compare/v1.22.0...v1.23.0) (2026-12-16)
+
+
+### Features
+
+* celular com o Mês compacto, cor sóbria, papel médio e Início vira Contas ([#647](https://github.com/Arthur-Luciani/financas/issues/647)) ([ed3697a](https://github.com/Arthur-Luciani/financas/commit/ed3697a9d159d1e19810058fb9711dd35c88a8a6))
+
+
+### Bug Fixes
+
+* depois da atualização pelo instalador, a página recarrega já na casca nova ([#644](https://github.com/Arthur-Luciani/financas/issues/644)) ([93591d0](https://github.com/Arthur-Luciani/financas/commit/93591d0c10517c1cf6f1299a4aa02494001a304a))
+
 ## [1.22.0](https://github.com/Arthur-Luciani/financas/compare/v1.21.0...v1.22.0) (2026-12-15)
 
 
