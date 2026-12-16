@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 654,
-  "estado": "em_revisao",
+  "estado": "concluida",
   "etapa": 1,
-  "desde": "2026-12-16T23:12:24.452Z",
+  "desde": "2026-12-16T23:44:59.430Z",
   "tentativas": 0,
   "entrega": null,
   "pr": 662,
@@ -34,6 +34,13 @@
       "de": "executando",
       "para": "em_revisao",
       "evento": "pr",
+      "nota": "etapa 1"
+    },
+    {
+      "em": "2026-12-16T23:44:59.430Z",
+      "de": "em_revisao",
+      "para": "concluida",
+      "evento": "fechada",
       "nota": "etapa 1"
     }
   ]
