@@ -13,7 +13,9 @@ Aceito (2026-10-19), com as fases N1 a N4 aplicadas; substituído em parte pelo
 inicial mudam), o [ADR-0011](0011-base-visual-e-conta.md) (a tela Conta vira o Início) e o
 [ADR-0012](0012-motor-de-regras.md), item 6 (a tela Regras entra em O que o Cofre aprendeu). A barra de
 abas do celular continua no [ADR-0023](0023-cofre-no-celular-pwa-pelo-tailscale.md) (M3), agora com a
-navegação daqui. Em 2026-12-14 (#627), o ADR-0023 revisto (item 5) trocou o "no celular" da coluna "Onde" do item 2.
+navegação daqui. Em 2026-12-14 (#627), o ADR-0023 revisto (item 5) trocou o "no celular" da coluna "Onde" do item 2. Em 2026-12-15 (#646), o Início passou a se chamar **Contas**
+(`/contas`; `/inicio` e `/conta` redirecionam), no menu, no título e no cartão do Explorar: o app no celular abre no
+Mês, e "Início" não descrevia a tela. Onde este ADR diz Início, leia Contas.
 No celular, só o Mês e a Revisar são abas. As outras Visões, os Cadastros e o Sistema ficam no **Explorar** (o antigo
 "Mais"), um painel com um cartão por tela.
 
@@ -121,7 +123,7 @@ A interface não usa palavras que só fazem sentido para quem conhece o modelo:
 
 | Antes | Agora |
 |---|---|
-| Conta (página inicial) | Início |
+| Conta (página inicial) | Início (Contas desde #646) |
 | Patrimônio hoje | Você tem hoje |
 | Conta padrão | Categoria padrão |
 | Extraordinário | Fora da rotina |

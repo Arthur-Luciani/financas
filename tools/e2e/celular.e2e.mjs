@@ -124,7 +124,7 @@ jornada('no Explorar, cada cartão leva à tela dele, e o tempo até o último a
     ['Transações', /^\/transacoes\/\d{4}-\d{2}$/],
     ['Recorrentes', /^\/recorrentes\/\d{4}-\d{2}$/],
     ['Tendências', /^\/tendencias$/],
-    ['Início', /^\/inicio$/],
+    ['Contas', /^\/contas$/],
     ['Categorias', /^\/categorias$/],
     ['O que o Cofre aprendeu', /^\/aprendido$/],
   ];
@@ -481,7 +481,7 @@ const TELAS_DO_EXPLORAR = [
   ['Transações', (p) => p.locator('app-explore-card').filter({ has: p.locator('.label', { hasText: 'Transações' }) }).locator('a'), /^\/transacoes/],
   ['Recorrentes', (p) => p.locator('app-explore-card').filter({ has: p.locator('.label', { hasText: 'Recorrentes' }) }).locator('a'), /^\/recorrentes/],
   ['Tendências', (p) => p.locator('app-explore-card').filter({ has: p.locator('.label', { hasText: 'Tendências' }) }).locator('a'), /^\/tendencias/],
-  ['Início', (p) => p.locator('app-explore-card').filter({ has: p.locator('.label', { hasText: 'Início' }) }).locator('a'), /^\/inicio/],
+  ['Contas', (p) => p.locator('app-explore-card').filter({ has: p.locator('.label', { hasText: 'Contas' }) }).locator('a'), /^\/contas/],
   ['Categorias', (p) => p.locator('app-explore-card').filter({ has: p.locator('.label', { hasText: 'Categorias' }) }).locator('a'), /^\/categorias/],
   ['O que o Cofre aprendeu', (p) => p.locator('app-explore-card').filter({ has: p.locator('.label', { hasText: 'O que o Cofre aprendeu' }) }).locator('a'), /^\/aprendido$/],
   ['Sistema', (p) => p.locator('a[href="/sistema"]'), /^\/sistema/],
@@ -551,8 +551,8 @@ jornada('no celular, Todas as regras e um favorecido aberto cabem na tela; o vol
   assert.match(new URL(page.url()).pathname, /^\/aprendido$/);
 });
 
-jornada('no celular, tocar no gráfico do Início mostra o saldo do dia', async ({ page }) => {
-  await abrir(page, '/inicio');
+jornada('no celular, tocar no gráfico das Contas mostra o saldo do dia', async ({ page }) => {
+  await abrir(page, '/contas');
   const grafico = page.locator('app-balance-chart svg');
   await grafico.waitFor();
   await grafico.scrollIntoViewIfNeeded();

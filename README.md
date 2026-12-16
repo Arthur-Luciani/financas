@@ -31,9 +31,9 @@ where one keystroke accepts its guess, and each choice you make teaches it somet
 On top of the ledger sit the readings: the **Month** (where it went, what came in, what was left), the
 account and its balance curve, **Trends** across months, **Recurring** bills and a short "to do" list.
 
-| Review: a guess with its reason | Home: the balance, checked against the bank |
+| Review: a guess with its reason | Accounts: the balance, checked against the bank |
 |---|---|
-| <img src=".github/readme/revisao.png" alt="Review screen with a category guess and the reason for it"> | <img src=".github/readme/inicio.png" alt="Home screen with today's balance and the day-by-day curve"> |
+| <img src=".github/readme/revisao.png" alt="Review screen with a category guess and the reason for it"> | <img src=".github/readme/inicio.png" alt="Accounts screen with today's balance and the day-by-day curve"> |
 
 ## Why it is different
 

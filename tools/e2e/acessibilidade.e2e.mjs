@@ -8,7 +8,7 @@ import { abrir, api, doMesmoFavorecido, filaPendente, jornadas, buscarCategoria 
 const jornada = jornadas();
 
 const TELAS = [
-  ['Início', () => '/inicio'],
+  ['Contas', () => '/contas'],
   ['Mês', (periodo) => `/mes/${periodo}`],
   ['Revisar', (periodo) => `/revisar/${periodo}`],
   ['Transações', (periodo) => `/transacoes/${periodo}`],

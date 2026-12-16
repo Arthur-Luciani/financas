@@ -377,7 +377,7 @@ Ou por etapas: `subir` (monta o jar com `mvn package -DskipTests`, que inclui o 
 O que costura o front ao back (o contrato, que o `contrato/openapi.json` gerado do back e o `schema.d.ts` do front já
 conferem pelo tipo, ADR-0032, e as telas sem spec) é conferido por jornadas do Playwright sobre a mesma demonstração do item 8 (issue #174). Cada jornada
 **compara a tela com a API**, nunca com valor fixo (a demonstração é datada em relação a hoje), e cada arquivo
-`tools/e2e/*.e2e.mjs` é um assunto: Revisar (classificar e desfazer), regra (criar e a prévia), Mês, Início,
+`tools/e2e/*.e2e.mjs` é um assunto: Revisar (classificar e desfazer), regra (criar e a prévia), Mês, Contas,
 padronizar nomes, busca em Transações e acessibilidade (`@axe-core/playwright`, só *serious* e *critical*).
 
 ```bash

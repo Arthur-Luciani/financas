@@ -93,7 +93,7 @@ export async function esperarDemo(porta, { limiteMs = 120_000, vivo = () => true
 }
 
 /**
- * O health responde antes de a semeadura da demonstração terminar: só depois dela o Início tem meses. Os meses vêm
+ * O health responde antes de a semeadura da demonstração terminar: só depois dela as Contas têm meses. Os meses vêm
  * do sync e a fila de revisão, do cadastro que a semeadura grava depois dele (#233).
  */
 export async function esperarSemeadura(base, { limiteMs = 60_000, vivo = () => true, consultar = (url) => fetch(url, { signal: AbortSignal.timeout(2000) }).then((r) => r.json()) } = {}) {

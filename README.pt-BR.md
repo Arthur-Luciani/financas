@@ -31,9 +31,9 @@ para a próxima vez.
 Em cima do livro ficam as leituras: o **Mês** (para onde foi, o que entrou, o que sobrou), a conta e a
 curva do saldo, as **Tendências** entre meses, os **Recorrentes** e um "A fazer" curto.
 
-| Revisão: o palpite com o motivo | Início: o saldo, conferido com o banco |
+| Revisão: o palpite com o motivo | Contas: o saldo, conferido com o banco |
 |---|---|
-| <img src=".github/readme/revisao.png" alt="Tela da Revisão com o palpite de categoria e o motivo"> | <img src=".github/readme/inicio.png" alt="Tela do Início com o saldo de hoje e a curva dia a dia"> |
+| <img src=".github/readme/revisao.png" alt="Tela da Revisão com o palpite de categoria e o motivo"> | <img src=".github/readme/inicio.png" alt="Tela das Contas com o saldo de hoje e a curva dia a dia"> |
 
 ## Por que é diferente
 

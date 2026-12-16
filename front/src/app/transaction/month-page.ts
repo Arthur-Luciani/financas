@@ -20,10 +20,7 @@ import { highlightText, highlights, previousCovered } from '../shared/trends';
 import { Viewport } from '../shared/viewport';
 import { TransactionDrawerStore } from '../shared/transaction-drawer-store';
 import { afterEachStep, arrowKey, revealActive } from '../shared/list-panel';
-
-/** Tons das categorias na barra empilhada, do maior gasto para o menor. */
-const SHADES = [1, 2, 3, 4, 5, 6, 7].map((i) => `var(--chart-${i})`);
-const UNCATEGORIZED = 'var(--chart-uncategorized)';
+import { UNCATEGORIZED_COLOR as UNCATEGORIZED, UNCATEGORIZED_LINE, categoryColors } from '../shared/category-colors';
 
 /**
  * Para onde foi o dinheiro no mês (pela data da operação): o gasto do dia a dia com a barra por
@@ -45,7 +42,10 @@ export class MonthPage {
   ];
 
   private readonly api = inject(InsightsApi);
-  /** No celular, a ordem do protótipo (#627): dia a dia e sobrou em cima. */
+  /**
+   * No celular, o Mês compacto (#646): o dia a dia, o que sobrou e a faixa em cima, o livro-caixa recolhido, a
+   * pendência numa linha, as categorias com o quadrado da cor e o "Fora do normal" depois delas.
+   */
   protected readonly phone = inject(Viewport).phone;
   protected readonly overview = inject(OverviewStore);
   protected readonly accounts = inject(AccountStore);
@@ -63,6 +63,8 @@ export class MonthPage {
   protected readonly withExtraordinary = signal(false);
   protected readonly openGroup = signal<number | null | undefined>(undefined);
   protected readonly openPart = signal<string | null>(null);
+  /** O livro-caixa do mês no celular: fechado ao entrar, e a escolha não fica guardada. */
+  protected readonly ledgerOpen = signal(false);
   /**
    * As transações recorrentes do mês (as `occurrences` de `GET /api/recurring?period=`), para a etiqueta "recorrente"
    * na categoria aberta. Só se pede quando uma categoria abre, uma vez por mês.
@@ -100,22 +102,10 @@ export class MonthPage {
   });
 
   /**
-   * A cor de cada categoria, fixa no mês: pela ordem do gasto do dia a dia (a maior leva a
-   * primeira cor), e as que só têm extraordinário vêm depois. A faixa do gasto e as barras "Por
-   * categoria" usam a mesma, com ou sem extraordinários.
+   * A cor de cada categoria, fixa no mês (`categoryColors`): a faixa do gasto e as barras "Por categoria" usam a
+   * mesma, com ou sem extraordinários.
    */
-  private readonly colors = computed(() => {
-    const map = new Map<number | null, string>();
-    const s = this.summary();
-    if (!s) {
-      return map;
-    }
-    let shade = 0;
-    [...s.spending]
-      .sort((a, b) => b.totals.dayToDay - a.totals.dayToDay || b.totals.total - a.totals.total)
-      .forEach((g) => map.set(g.accountId, g.accountId === null ? UNCATEGORIZED : SHADES[Math.min(shade++, SHADES.length - 1)]));
-    return map;
-  });
+  private readonly colors = computed(() => categoryColors(this.summary()));
 
   /** Faixa do gasto do dia a dia por categoria (acompanha o número grande, que é o dia a dia). */
   protected readonly segments = computed(() => {
@@ -185,6 +175,8 @@ export class MonthPage {
       return {
         ...r,
         color: colors.get(r.group.accountId) ?? UNCATEGORIZED,
+        /** o fio da barra e do chip no celular: a cor da categoria (a hachura não serve de linha) */
+        line: r.group.accountId === null ? UNCATEGORIZED_LINE : (colors.get(r.group.accountId) ?? UNCATEGORIZED_LINE),
         width: Math.max(0, (r.value / max) * 100),
         share: base > 0 ? Math.round((r.value / base) * 100) : 0,
         parts: parts.map((p) => ({ ...p, width: partMax > 0 ? Math.max(0, (p.value / partMax) * 100) : 0 })),

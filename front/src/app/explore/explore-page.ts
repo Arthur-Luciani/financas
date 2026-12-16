@@ -68,7 +68,7 @@ interface Found {
  * categorias ou em transações do mês); sem termo, o aviso de versão nova, um cartão por tela com a informação viva
  * dela (cada um carrega sozinho, em paralelo, com o próprio esqueleto; o que falha mostra só o nome) e o bloco do
  * Sistema, com "Sincronizar agora". Os valores respeitam o olho. No computador, a rota existe só para um link do
- * celular não cair no Início.
+ * celular não cair nas Contas.
  */
 @Component({
   selector: 'app-explore-page',

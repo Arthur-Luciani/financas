@@ -408,22 +408,79 @@ describe('tela Mês, os atalhos', () => {
     expect(href('Ver em Transações')).toBe('/transacoes/2026-08?categoria=2');
   });
 
-  it('no celular, o dia a dia e o que sobrou em cima, e depois o livro-caixa do mês', async () => {
+  it('no celular, o resumo compacto: o dia a dia, o que sobrou no mês e a faixa, com o livro-caixa recolhido (#646)', async () => {
     await open({ income: 200, left: 108 }, {}, true);
     expect(el.querySelector('.totals')).toBeNull();
-    const hero = el.querySelector('.phone-hero')!.textContent!.replace(/\s+/g, ' ');
-    expect(hero).toContain('Gasto do dia a dia');
-    expect(hero).toContain('Sobrou no dia a dia');
-    const ledger = [...el.querySelectorAll('.phone-ledger .ledger-row span:first-child')].map((e) => e.textContent!.trim());
-    expect(ledger).toEqual(['Fora da rotina', 'Total do mês', 'Entradas', 'Sobrou com o fora da rotina']);
-    // o hero vem antes das categorias
-    const order = [...el.querySelectorAll('.phone-hero, .phone-ledger, .categories')].map((e) => e.className.split(' ').at(-1));
-    expect(order).toEqual(['phone-hero', 'phone-ledger', 'categories']);
+    const summary = el.querySelector('.phone-summary')!.textContent!.replace(/\s+/g, ' ');
+    expect(summary).toContain('Gasto do dia a dia');
+    expect(summary).toContain('R$ 92,00');
+    expect(summary).toContain('Sobrou no mês');
+    expect(summary).toContain('+R$ 108,00');
+    expect(el.querySelector('.phone-summary .stack')).not.toBeNull();
+    // o livro-caixa começa fechado
+    const toggle = el.querySelector<HTMLButtonElement>('.ledger-toggle')!;
+    expect(toggle.textContent).toContain('Livro-caixa do mês');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(el.querySelector('.phone-ledger')).toBeNull();
+  });
+
+  it('no celular, o que sobrou fica verde quando sobrou', async () => {
+    await open({ income: 200, left: 108 }, {}, true);
+    expect(el.querySelector('.summary-left-value')!.classList).toContain('money-inflow');
+  });
+
+  it('no celular, o que faltou fica na tinta, com o sinal', async () => {
+    await open({ income: 0, left: -92 }, {}, true);
+    expect(el.querySelector('.summary-left-value')!.textContent).toContain('−R$ 92,00');
+    expect(el.querySelector('.summary-left-value')!.classList).not.toContain('money-inflow');
+  });
+
+  it('no celular, o livro-caixa abre e fecha no toque, com as entradas por categoria', async () => {
+    await open({ income: 200, left: 108 }, {}, true);
+    const toggle = el.querySelector<HTMLButtonElement>('.ledger-toggle')!;
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const ledger = [...el.querySelectorAll('.phone-ledger .ledger-row:not(.sub) span:first-child')].map((e) => e.textContent!.trim());
+    expect(ledger).toEqual(['Fora da rotina', 'Total do mês', 'Entradas', 'Sobrou no dia a dia', 'Sobrou com o fora da rotina']);
+    toggle.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.phone-ledger')).toBeNull();
+  });
+
+  it('no celular, as categorias vêm antes do "Fora do normal"', async () => {
+    await open({}, {}, true);
+    const order = [...el.querySelectorAll('.phone-summary, .categories, .highlights')].map((e) => e.className.split(' ').at(-1));
+    expect(order).toEqual(['phone-summary', 'categories', 'highlights']);
+  });
+
+  it('no celular, a categoria tem o quadrado pintado na cor dela, sem inicial, e a fatia ao lado do nome', async () => {
+    await open({}, {}, true);
+    const square = el.querySelector<HTMLElement>('.phone-bar .cat-square')!;
+    expect(square.style.background).toBe('var(--chart-1)');
+    expect(square.textContent).toBe('');
+    expect(el.querySelector('.phone-bar .share-chip')!.textContent).toBe('100%');
+    expect(el.querySelector<HTMLElement>('.phone-bar')!.style.getPropertyValue('--cat')).toBe('var(--chart-1)');
+  });
+
+  it('no celular, a pendência é uma linha que leva à Revisar do mês', async () => {
+    await open({}, { toReview: [{ period: '2026-08', count: 3, outflow: 50 }] }, true);
+    expect(el.querySelector('.task-card')).toBeNull();
+    const pending = el.querySelector('.pend-line')!.textContent!.replace(/\s+/g, ' ');
+    expect(pending).toContain('3');
+    expect(pending).toContain('para revisar em agosto');
+    expect(pending).toContain('R$ 50,00 sem categoria');
+    expect(href('Revisar →')).toBe('/revisar/2026-08');
   });
 
   it('no computador, a ordem e o layout de sempre', async () => {
     await open();
     expect(el.querySelector('.totals')).not.toBeNull();
-    expect(el.querySelector('.phone-hero')).toBeNull();
+    expect(el.querySelector('.phone-summary')).toBeNull();
+    expect(el.querySelector('.cat-square')).toBeNull();
+    expect(el.querySelector('.task-card, .pend-line')).toBeNull();
+    // no computador, o "Fora do normal" continua antes das categorias
+    const order = [...el.querySelectorAll('.categories, .highlights')].map((e) => e.className.split(' ').at(-1));
+    expect(order).toEqual(['highlights', 'categories']);
   });
 });

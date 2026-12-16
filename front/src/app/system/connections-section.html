@@ -53,7 +53,7 @@
     <div class="list-row account">
       <span>{{ a.name }} <span class="muted">· {{ kindLabel(a.kind) }}</span></span>
       @if (a.accountId !== null) {
-      <a class="link-btn" [routerLink]="['/inicio', a.accountId]">→ {{ accounts.label(a.accountId) || 'conta do Cofre' }}</a>
+      <a class="link-btn" [routerLink]="['/contas', a.accountId]">→ {{ accounts.label(a.accountId) || 'conta do Cofre' }}</a>
       } @else {
       <span class="muted">ignorada</span>
       }

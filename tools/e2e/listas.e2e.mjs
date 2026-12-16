@@ -167,7 +167,7 @@ async function cartaoRevisar(page) {
   });
 }
 
-jornada('Mês: com a página estreita, o cartão "para revisar" põe o botão embaixo e o texto ocupa a largura do cartão', async ({ page }) => {
+jornada('Mês: com a página estreita, o cartão "para revisar" põe o botão embaixo; no celular, a pendência é uma linha', async ({ page }) => {
   const periodo = await mesFechado();
   assert.ok((await api('/overview')).toReview.some((r) => r.period === periodo), 'o mês fechado da demonstração tem transações para revisar');
 
@@ -185,12 +185,18 @@ jornada('Mês: com a página estreita, o cartão "para revisar" põe o botão em
   assert.ok(m.botao.right <= m.cartao.right + 1, 'o botão cabe no cartão');
   assert.ok(m.texto.width >= m.cartao.width * 0.6, `o texto ocupa a largura do cartão (${m.texto.width} de ${m.cartao.width})`);
 
+  // no celular (#646), a pendência vira uma linha: o número, o texto e o botão lado a lado, dentro da tela
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.waitForTimeout(300);
-  m = await cartaoRevisar(page);
-  assert.ok(m.botao.top >= m.texto.bottom - 1, 'no celular, o botão desce para baixo do texto');
-  assert.ok(m.botao.right <= m.cartao.right + 1, 'o botão cabe no cartão');
-  assert.ok(m.texto.width >= m.cartao.width * 0.6, `o texto ocupa a largura do cartão (${m.texto.width} de ${m.cartao.width})`);
+  const linha = page.locator('.pend-line');
+  await linha.waitFor();
+  assert.equal(await page.locator('.task-card').count(), 0, 'no celular, o cartão dá lugar à linha');
+  const l = await linha.evaluate((el) => {
+    const caixa = (seletor) => el.querySelector(seletor).getBoundingClientRect().toJSON();
+    return { linha: el.getBoundingClientRect().toJSON(), numero: caixa('.pend-count'), texto: caixa('.pend-text'), botao: caixa('.btn') };
+  });
+  assert.ok(l.botao.left >= l.texto.right - 1 && l.botao.top < l.texto.bottom, 'no celular, o botão fica ao lado do texto, na mesma linha');
+  assert.ok(l.numero.right <= l.texto.left + 1, 'o número vem antes do texto');
+  assert.ok(l.botao.right <= l.linha.right + 1, 'o botão cabe na linha');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nada passa da largura da janela');
 });

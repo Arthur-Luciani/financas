@@ -44,6 +44,13 @@ describe('revisão (tela)', () => {
   /** o que o back sugere para a transação da vez */
   let suggestions: RuleSuggestion[] = [];
   let viewport = fakeViewport();
+  /** o resumo do Mês (no celular, a cor das categorias): Mercado gasta mais que Lazer */
+  const monthSummary = {
+    spending: [
+      { accountId: LAZER.id, totals: { total: 50, dayToDay: 50 }, parts: [] },
+      { accountId: MERCADO.id, totals: { total: 300, dayToDay: 300 }, parts: [] },
+    ],
+  };
 
   /** Responde as leituras da tela (contas, fila, sugestões, visão geral). */
   function answerReads(): void {
@@ -54,6 +61,7 @@ describe('revisão (tela)', () => {
       else if (url === '/api/review') req.flush(month);
       else if (url === '/api/overview') req.flush({ toReview: [] });
       else if (url === '/api/rules/suggestions') req.flush(suggestions);
+      else if (url === '/api/month/2026-08') req.flush(monthSummary);
       else req.flush([]);
     }
   }
@@ -156,6 +164,7 @@ describe('revisão (tela)', () => {
     expect(text(el.querySelector('.guess'))).toBe('Lazer › Futebol↵');
     expect(text(el.querySelector('.guess-why'))).toBe('2 das 3 deste favorecido foram Lazer › Futebol.');
     expect([...el.querySelectorAll('.guess-alt')].map(text)).toEqual(['Lazer › Cinema1', 'Mercado2']);
+    expect(el.querySelector('.guesses .cat-square')).toBeNull();
     expect(el.querySelector('.guess-alt:last-child')?.getAttribute('title')).toBe(
       'Outro favorecido de nome parecido (Primor) está em Mercado.',
     );
@@ -912,6 +921,14 @@ describe('revisão (tela)', () => {
       expect([...el.querySelectorAll('.guess-alt')].map(text)).toEqual(['Lazer › Cinema', 'Mercado']);
       expect(text(el.querySelector('.current .other'))).toBe('Outra categoria…');
       expect(el.querySelector('.current app-category-picker')).toBeNull();
+    });
+
+    it('cada palpite com o quadrado na cor da categoria no Mês; a subcategoria, na da mãe (#646)', async () => {
+      await onPhone();
+
+      const squares = [...el.querySelectorAll<HTMLElement>('.guesses .cat-square')].map((s) => s.style.background);
+      expect(squares).toEqual(['var(--chart-2)', 'var(--chart-2)', 'var(--chart-1)']);
+      expect(el.querySelector('.guesses .cat-square')!.textContent).toBe('');
     });
 
     it('as teclas não aparecem no celular', async () => {

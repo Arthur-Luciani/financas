@@ -94,9 +94,9 @@ jornada('dividir uma saída: as partes aparecem no painel e o devedor entra em "
     assert.ok(Math.abs(abatido.balance - (devedor.balance - valor)) <= 0.01, 'o saldo caiu o valor do Pix');
   }
 
-  // o Início mostra o bloco "A receber" com o que a API traz, e o link leva às transações da conta, de qualquer mês
+  // as Contas mostram o bloco "A receber" com o que a API traz, e o link leva às transações da conta, de qualquer mês
   const atual = await api('/receivables');
-  await abrir(page, '/inicio');
+  await abrir(page, '/contas');
   const bloco = page.locator('.receivables');
   await bloco.waitFor();
   // o bloco visível não tem violação grave de acessibilidade (a animação de entrada muda o contraste medido)
@@ -105,7 +105,7 @@ jornada('dividir uma saída: as partes aparecem no painel e o devedor entra em "
   assert.deepEqual(graves.map((v) => `${v.id}: ${v.help}`), []);
   const linha = bloco.locator('.debtor', { hasText: 'Racha E2E' });
   const dele = atual.debtors.find((d) => d.name === 'Racha E2E');
-  assert.ok(texto(await linha.textContent()).includes(brl(Math.abs(dele.balance))), 'o Início mostra o saldo do devedor');
+  assert.ok(texto(await linha.textContent()).includes(brl(Math.abs(dele.balance))), 'as Contas mostram o saldo do devedor');
   assert.equal(await bloco.locator('.debtor').count(), atual.debtors.length);
   assert.ok(texto(await bloco.locator('.receivables-total').textContent()).includes(brl(atual.total)), 'o total bate com a API');
   assert.ok(!texto(await page.locator('.worth').textContent()).includes('A receber'), 'fora do "Você tem hoje"');

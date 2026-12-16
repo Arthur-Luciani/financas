@@ -56,7 +56,7 @@ erros no formato `{code, message}`.
 | `GET` | `/api/month/{period}` | O Mês |
 | `GET` | `/api/trends` | Tendências |
 | `GET` · `POST` | `/api/recurring` · `/dismiss` `/restore` | Recorrentes · "Não é recorrente" |
-| `GET` | `/api/net-worth` · `/api/accounts/{id}/activity` | Patrimônio · a conta do Início |
+| `GET` | `/api/net-worth` · `/api/accounts/{id}/activity` | Patrimônio · a conta das Contas |
 | `GET` | `/api/overview` | O "A fazer" e os meses com a cobertura |
 | `GET` | `/api/receivables` | A receber: cada devedor com saldo em aberto, o maior primeiro, e o total (ADR-0048) |
 | `GET` · `POST` | `/api/history` · `/api/history/{id}/undo` | Histórico (Sistema; `limit`, `offset` e `upTo`, devolve `{total, newest, changeSets}`) · desfazer (409 com as alterações a desfazer antes) |

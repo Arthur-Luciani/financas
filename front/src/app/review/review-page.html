@@ -76,8 +76,10 @@
           (focus)="guessTarget.set(g.accountId)"
           (blur)="guessTarget.set(null)"
         >
-          <span class="ellipsis">{{ accounts.label(g.accountId) }}</span>@if (phone()) {<span aria-hidden="true">✓</span>} @else
-          {<kbd>↵</kbd>}
+          @if (phone()) {<span class="cat-square" aria-hidden="true" [style.background]="colorOfCategory(g.accountId)"></span>}<span
+            class="ellipsis guess-name"
+            >{{ accounts.label(g.accountId) }}</span
+          >@if (phone()) {<span aria-hidden="true">✓</span>} @else {<kbd>↵</kbd>}
         </button>
         <p class="hint guess-why">{{ reasonOf(g) }}</p>
         @if (guesses().length > 1) {
@@ -93,7 +95,10 @@
             (focus)="guessTarget.set(a.accountId)"
             (blur)="guessTarget.set(null)"
           >
-            <span class="ellipsis">{{ accounts.label(a.accountId) }}</span>@if (!phone()) {<kbd>{{ i + 1 }}</kbd>}
+            @if (phone()) {<span class="cat-square" aria-hidden="true" [style.background]="colorOfCategory(a.accountId)"></span>}<span
+              class="ellipsis guess-name"
+              >{{ accounts.label(a.accountId) }}</span
+            >@if (!phone()) {<kbd>{{ i + 1 }}</kbd>}
           </button>
           }
         </div>

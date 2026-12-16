@@ -17,7 +17,7 @@ O Pluggy (Open Finance) entrega as **contas** e os **lançamentos** do banco. Ca
 **contrapartida** que diz para onde o dinheiro foi ou de onde veio (uma **categoria**, outra conta sua,
 o saldo inicial). A contrapartida nasce em "A classificar" e é decidida pelo app (automático, **regras**,
 **favorecidos**) ou pelo usuário na **revisão**. Em cima do livro vêm as leituras: o **Mês**, as
-**Transações**, o **Início** (a conta), as **Tendências**, os **Recorrentes** e o **A fazer**. Toda decisão passa
+**Transações**, as **Contas** (era o Início), as **Tendências**, os **Recorrentes** e o **A fazer**. Toda decisão passa
 por uma **alteração** do histórico, que se desfaz.
 
 ```mermaid
@@ -25,7 +25,7 @@ flowchart LR
     PLUGGY[/"Pluggy<br/>contas, transações, saldo"/] --> SRC[Fontes<br/>conciliação, registros de origem]
     SRC -->|"fato + A classificar"| LEDGER[Livro<br/>contas, transações, lançamentos, âncoras]
     CLS[Classificação<br/>favorecidos, regras, revisão] -->|"troca a contrapartida"| LEDGER
-    LEDGER --> INS([Leituras<br/>Mês, Transações, Início, Tendências, Recorrentes, A fazer])
+    LEDGER --> INS([Leituras<br/>Mês, Transações, Contas, Tendências, Recorrentes, A fazer])
     CLS --> INS
     HIST[(Histórico<br/>alterações, antes/depois)] -.- LEDGER
     HIST -.- CLS
@@ -46,7 +46,7 @@ O código fica em `back/src/main/java/dev/financas/`, um pacote por contexto (AD
 | Livro | `ledger` | conta, categoria, conta de sistema, conta a receber, transação, lançamento, fato, contrapartida, natureza, saldo, âncora, cobertura |
 | Classificação | `classification` | favorecido, identificador, apelido, regra, regra do favorecido, resolução, revisão, marca de revisão, palpite, sugestão, racha, empresa, pedido do email |
 | Fontes | `sources` | conexão, mapa de contas, registro de origem, sincronização, conciliação, fonte parada |
-| Leituras | `insights` | Mês, Transações, Início, Tendências, Recorrentes, A fazer |
+| Leituras | `insights` | Mês, Transações, Contas, Tendências, Recorrentes, A fazer |
 | Histórico | `history` | alteração, causa, fotografia, desfazer, evento de domínio |
 | Aplicação | `boot` | monta tudo: banco, backup, acesso pelo celular (ADR-0023, ADR-0025), a demonstração (ADR-0024), a migração do app antigo (ADR-0022) |
 
@@ -296,7 +296,7 @@ ADRs: [0016](adr/0016-historico-generico-por-fotografia.md), [0045](adr/0045-eve
 |---|---|
 | **Mês** | pela data da operação: gasto por categoria de topo (reembolso abate), entradas por categoria de receita, "Sem categoria" com as saídas pendentes, "Sobrou" = entradas − gasto; dia a dia sem os extraordinários, ou com eles |
 | **Transações** | a busca por período, natureza, categoria, conta, favorecido e texto, e só as ainda pendentes no banco; sem período (o favorecido ou a conta), uma página por vez, com o total e o gasto de todas |
-| **Início** (a conta) | o patrimônio das contas acompanhadas, o saldo, a curva e o livro mês a mês pela data de cada lançamento, com a cobertura; os devedores com saldo em aberto (ADR-0029, ADR-0048) |
+| **Contas** (era o Início) | o patrimônio das contas acompanhadas, o saldo, a curva e o livro mês a mês pela data de cada lançamento, com a cobertura; os devedores com saldo em aberto (ADR-0029, ADR-0048) |
 | **Tendências** | os números do Mês, mês a mês; média só dos meses cobertos; variação relevante |
 | **Recorrentes** | o que se repete nos gastos, mês a mês; "Não é recorrente" fica guardado |
 | **A fazer** | meses a revisar, contas sem dados novos, saldos que não batem, conexões com erro ou paradas |
