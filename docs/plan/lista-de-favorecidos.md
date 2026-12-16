@@ -1,0 +1,192 @@
+# Lista de Favorecidos por página: a identidade no banco, a lista no SQL e o "Juntar?" por consulta
+
+Issue: [#574](https://github.com/Arthur-Luciani/financas/issues/574). Decisões: [ADR-0052](../adr/0052-sensores-do-acesso-ao-banco.md)
+(item 6) e o ADR novo da etapa 1 (o modelo de leitura do favorecido e o "Juntar?" por consulta). Processo:
+[`processo.md`](processo.md), itens 4 (contrato e entrega) e 7 (o Piloto).
+
+Hoje cada página de `GET /api/payees` monta todos os favorecidos em memória (`ListPayeesUseCase.build`): agrega o
+histórico inteiro por contraparte (`TallyRepository.byCounterparty`), lê o cadastro inteiro em lotes de 200 e as fichas
+de todos os CNPJs, e compara cada nome com todos os outros para o "Juntar?" (O(n²)). Só depois corta a página. A etapa 7
+da [#558](https://github.com/Arthur-Luciani/financas/issues/558) paginou a resposta e deixou esse cálculo como estava
+(opção B), e o `ScaleFlowTest` aceita o `GET /api/payees` crescendo (`ROWS_MAY_GROW`) pela janela de 90 dias das dicas de
+regra. A medição da issue (16/12, dados inventados) mostra o agregado crescendo em linha com o histórico e o "Juntar?" ao
+quadrado dos nomes; a busca por ordem de chave dá os mesmos pares em milissegundos. Esta entrega faz a página ler só a
+página. As etapas andam na branch `entrega/574-lista-de-favorecidos`.
+
+**Decidido no discovery** (16/12, com o usuário): a área (`classification/payee` e `classification/resolution`, 3 issues
+e nenhum bug em 30 dias pelo `tools/area-quente.mjs`; o contexto `classification`, 7 e 1) não foi tratada como quente, e o
+mapa e a prova não foram feitos; o **"Juntar?" é calculado por consulta**, sem tabela de pares guardados (a mesma escolha
+da #558, etapa 7); **nenhuma etapa tem `Revisar: sim`**, porque o que se vê não muda e as propriedades provam que o
+resultado é o de hoje. A #512 (o que a regra dá vira decisão gravada) fica de fora: a coluna nova é da identidade
+informada pela fonte e não depende dela.
+
+**Fora do escopo:** mudar a heurística (o limite de 20 letras, novos motivos de juntar); a tela (o visual, o ↑/↓ entre
+páginas e o painel seguem como a #558 deixou); a #512; os outros usos do `TallyRepository.byCounterparty`
+(`EditPayeesUseCase`, `StandardizePayeeNamesUseCase`), que não são a rota da lista; `deploy/` e `installer/`.
+
+**Em toda etapa:** `domain` continua Java puro; a regra de casamento (`CounterpartyNames.truncationOf`, o CNPJ base de
+`PayeeIdentifier.companyBase`) fica no domínio, e o SQL só filtra candidatos, como o classificador sob demanda (#558,
+etapa 1); mudança de schema é migração Flyway nova em `db/cofre`; os sensores do ADR-0052 seguem sem achado (nenhum
+`SCAN` em tabela que cresce, nenhuma leitura completa, nenhum comando repetido); o PR cola o tempo de
+`GET /api/payees` no `ScaleFlowTest` antes e depois.
+
+| # | Etapa | Revisar |
+|---|---|---|
+| 1 | [A identidade no banco](#1-a-identidade-no-banco-a-chave-do-nome-sem-cadastro-na-resolução-com-índice-e-o-adr) | não |
+| 2 | [A lista no SQL](#2-a-lista-no-sql-agregado-ordem-busca-e-filtros-por-página) | não |
+| 3 | [O "Juntar?" por consulta](#3-o-juntar-por-consulta-com-o-filtro-e-o-chip-closes) | não |
+
+## 1. A identidade no banco: a chave do nome sem cadastro na resolução, com índice, e o ADR
+
+**Revisar:** não — coluna derivada nova, refeita pelo caminho que já refaz a resolução; nada visível muda.
+
+### Objetivo
+Cada transação passa a ter no banco a identidade da contraparte que o classificador usa (`Classifier.identityOf`): o
+favorecido (`payee_id`, que já existe) ou, sem cadastro, a chave normalizada do nome informado. É o que as etapas 2 e 3
+agrupam e procuram por índice.
+
+### Onde mexe
+- Migração nova `back/src/main/resources/db/cofre/V26__chave_da_contraparte_na_resolucao.sql` (o número é o próximo
+  livre): coluna `counterparty_key TEXT` em `transaction_resolution` e índice nela.
+- `classification/domain/classifier/Resolution.java`: o componente novo (a chave; nula sem nome informado).
+- `classification/domain/classifier/Classifier.java` (`resolve`, `:252`): preenche a chave com
+  `CounterpartyNames.key` do nome da contraparte do primeiro fato, a mesma de `identityOf(ReportedCounterparty)` (`:334`).
+- `classification/infra/resolution/JdbcResolutionRepository.java` (`save`, `:175`, e `map`): grava e lê a coluna.
+- `ResolutionsOnStartup` não muda: a subida refaz as resoluções que mudaram (`Reclassifier.refreshResolutions`), e todas
+  mudam uma vez, porque a chave é nova.
+- ADR novo em `docs/adr/` (o número é o próximo livre, hoje 0055) e o índice `docs/adr/README.md`; `docs/dominio.md`
+  (a resolução gravada) e a linha "Favorecidos que parecem o mesmo" de `docs/heuristicas.md` (onde a heurística passa a
+  rodar, citando o ADR).
+
+### Comportamentos
+- Domínio (TDD): `Classifier.resolve` devolve a chave do nome informado, igual à de `identityOf` quando não há
+  favorecido; com favorecido, a chave continua sendo a do nome informado (a identidade é o `payee_id`).
+- Propriedade (jqwik): para transações e cadastros gerados, a identidade lida da resolução gravada
+  (`payee:<payee_id>` ou `key:<counterparty_key>`) é igual a `Classifier.identityOf` de cada transação.
+- Fluxos via HTTP: depois de cadastrar, juntar, separar, apagar um favorecido, mudar o CNPJ (consulta) e sincronizar,
+  a resolução gravada de cada transação afetada tem a identidade certa (o caminho que já refaz a resolução cobre todos).
+- Persistência: a coluna gravada e lida; a resolução de antes da migração ganha a chave na subida.
+
+### Decidido
+- **A chave fica gravada**, não calculada no SQL: `CounterpartyNames.key` tira acento por NFD em Java, e o SQLite não faz
+  isso.
+- A chave é gravada em toda transação com nome informado, cadastrada ou não; a identidade sem cadastro é
+  `payee_id IS NULL` com a chave. Assim a etapa 3 acha os nomes cortados também nas transações dos cadastrados, se
+  precisar.
+- O ADR registra: o modelo de leitura do favorecido (a resolução gravada como fonte das contagens e da identidade), o
+  "Juntar?" por consulta (decisão do usuário em 16/12, igual à da #558) e a opção descartada (guardar os pares, com tabela
+  nova e reconstrução na subida), com o porquê (sem dado guardado, nada fica velho e não há gancho em cada caminho que
+  muda nome).
+
+### Parar se
+- Algum caminho que muda a identidade de uma transação (cadastro, juntar, separar, apagar, CNPJ, sincronização) não
+  passar hoje por `refreshResolutions` e precisar de gancho novo.
+- A chave da resolução divergir de `identityOf` em algum caso que a propriedade achar e que não seja defeito desta
+  etapa.
+
+### Pronto quando
+- `cd back && mvn -B clean install` verde, com a propriedade nova.
+- O sensor do plano sem achado nas consultas que usam a coluna nova.
+- O ADR novo no índice; `docs/dominio.md` e `docs/heuristicas.md` em dia; `node tools/verificar.mjs` verde.
+
+### Handoff
+
+## 2. A lista no SQL: agregado, ordem, busca e filtros por página
+
+**Revisar:** não — os mesmos itens, ordem e contagens de hoje, provados por propriedade contra a montagem atual.
+
+### Objetivo
+`GET /api/payees` lê só a página: a contagem, o total e as datas por identidade saem de um agregado no SQL com
+`LIMIT`/`OFFSET`, na ordem de hoje, com a busca e os filtros "Com regra" e "Sem regra" no SQL; o cadastro, as fichas da
+empresa, as regras e as dicas de regra são lidos só para os itens da página.
+
+### Onde mexe
+- `classification/application/payee/ListPayeesUseCase.java` (`execute`, `:260`; `build`, `:333`): a página vem de uma
+  consulta nova; o `build` de hoje sai do código de produção e fica no teste, como a referência da propriedade.
+- Port novo (ou método novo em `ResolutionRepository`/`TallyRepository`) e a implementação JDBC em
+  `classification/infra`: o agregado por identidade (`payee_id` ou `counterparty_key` da resolução, com os fatos para o
+  total), o `UNION` com os cadastrados sem transação, a ordem, a busca, os filtros, o total e o `focus`.
+- As dicas de regra (`RuleHints`, `RuleSuggestions.proposalFor`): a janela de 90 dias lida só para as identidades da
+  página (pelo índice de `payee_id` e da chave), não a janela inteira.
+- `classification/web/payee/PayeeController.java` (`GET`, `:127`): sem mudança de contrato.
+- `back/src/test/java/dev/financas/boot/web/scale/ScaleFlowTest.java`: `GET /api/payees` sai do `ROWS_MAY_GROW` (`:87`)
+  e o orçamento (`BUDGET`, `:78`) é o número que a rota executa depois da etapa.
+- `docs/api.md` (a linha de `/api/payees`, se algo do que a rota garante mudar de palavra) e `docs/dominio.md`.
+
+### Comportamentos
+- Propriedade (jqwik): para históricos e cadastros gerados, cada página da consulta nova (todos os filtros, com e sem
+  busca, com e sem `focus`) devolve os mesmos itens, na mesma ordem, com as mesmas contagens, totais, datas e o mesmo
+  `total` que a montagem atual em Java (a de hoje, mantida no teste).
+- Fluxos via HTTP: o `PayeePageFlowTest` segue verde sem mudança de expectativa.
+- Escala: no `ScaleFlowTest`, `GET /api/payees` lê as mesmas linhas com pouco e com muito histórico e cabe no orçamento.
+- O `FullReadSensorTest` segue exigindo que a rota não leia tabela inteira.
+
+### Decidido
+- O `focus` acha a página do favorecido pela posição dele na mesma ordem, numa consulta (`ROW_NUMBER()` só do id
+  pedido), como a #558 fez em Regras.
+- O que só o Java calcula e entra na ordem ou na busca (o nome mostrado, com `DisplayNames`, o nome da empresa e o
+  apelido) pode virar coluna derivada **da resolução**, gravada pelo mesmo caminho da etapa 1. Coluna nova em outra
+  tabela (o cadastro, por exemplo) não: ela pediria gancho em cada caminho que muda nome.
+- A consulta segue o padrão que o sensor do plano aceita (partir de tabela de cadastro e procurar as que crescem por
+  índice, como o `JdbcTallyRepository.byCounterparty`), sem `SCAN` em tabela que cresce.
+
+### Parar se
+- A ordem de hoje (mais transações, depois o nome mostrado) ou a busca não puder sair do SQL sem coluna derivada fora da
+  resolução.
+- A propriedade achar diferença com a montagem atual que não seja defeito da consulta (um empate de ordem que o Java
+  resolve por acaso, por exemplo).
+- As dicas de regra de um item dependerem de transações de outras identidades da janela.
+
+### Pronto quando
+- `cd back && mvn -B clean install` verde, com a propriedade contra a montagem atual.
+- No `ScaleFlowTest`, `GET /api/payees` fora do `ROWS_MAY_GROW` e dentro do orçamento; a rota não chama mais
+  `TallyRepository.byCounterparty`.
+- Os sensores sem achado; `node tools/e2e/rodar.mjs` e `node tools/verificar.mjs` verdes.
+
+### Handoff
+
+## 3. O "Juntar?" por consulta, com o filtro e o chip (`Closes`)
+
+**Revisar:** não — os mesmos pares de hoje, com os descartes, provados por propriedade contra a comparação de todos com
+todos.
+
+### Objetivo
+As sugestões de juntar de cada item da página, o filtro "Juntar?" e a contagem do chip saem de consultas por índice, sem
+comparar cada nome com todos os outros.
+
+### Onde mexe
+- `classification/application/payee/ListPayeesUseCase.java`: os pares candidatos dos itens da página, o filtro `MERGE` e
+  o `mergeCount` pela consulta nova; a comparação de todos com todos fica só no teste, como referência.
+- A implementação JDBC em `classification/infra`: os nomes cortados por intervalo de chave nos dois sentidos (os nomes
+  que começam com este, e os começos dele com 20 letras ou mais), sobre os nomes dos cadastrados (`payee_identifier`
+  `NAME`, cuja chave primária já ordena por valor) e as chaves sem cadastro da resolução; o mesmo CNPJ base por índice de
+  expressão em `payee_identifier` (migração nova); os descartes pela assinatura.
+- `classification/domain/payee/CounterpartyNames.java`: só se a regra precisar de um auxiliar puro (o começo mínimo, por
+  exemplo); a regra não muda.
+- O ADR da etapa 1 (o "como", se mudou), `docs/heuristicas.md` (onde roda), `docs/api.md` e `docs/dominio.md`.
+
+### Comportamentos
+- Propriedade (jqwik): para cadastros, nomes sem cadastro e descartes gerados, as sugestões de cada item (o outro, o
+  motivo, a assinatura, o CNPJ e as contagens dele), o conjunto do filtro "Juntar?" e o `mergeCount` são iguais aos da
+  comparação de todos com todos de hoje.
+- Propriedade: a assinatura montada pela consulta é igual à de `mergeSignature` (`:522`) nos dois sentidos.
+- Fluxos via HTTP: o "São diferentes" some com a sugestão nos dois lados e o chip baixa; juntar pela sugestão segue
+  igual.
+- Escala: `GET /api/payees` com o filtro "Juntar?" lê as mesmas linhas com pouco e com muito histórico.
+
+### Decidido
+- **Por consulta, sem pares guardados** (decisão do usuário em 16/12).
+- Com os dois motivos ao mesmo tempo, vale o CNPJ ("mesma empresa"), como hoje.
+- A assinatura no SQL é a do Java: `MERGE:` e as duas identidades em ordem (`payee:<id>` ou `key:<chave>`); as chaves
+  são só `A-Z`, `0-9` e espaço, então a ordem do SQLite e a do Java coincidem.
+
+### Parar se
+- O filtro "Juntar?" ou o chip não couberem numa junção por índice sem `SCAN` em tabela que cresce.
+- A propriedade achar um par que a consulta não acha (ou o contrário) que não seja defeito da consulta.
+
+### Pronto quando
+- `cd back && mvn -B clean install` verde, com as propriedades contra a comparação de todos com todos.
+- `node tools/e2e/rodar.mjs` e `node tools/verificar.mjs` verdes; os sensores sem achado.
+- ADR, `docs/heuristicas.md`, `docs/dominio.md` e `docs/api.md` em dia; o PR fecha a #574 (`Closes #574`).
+
+### Handoff
