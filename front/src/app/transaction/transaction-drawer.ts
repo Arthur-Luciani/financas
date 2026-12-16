@@ -38,6 +38,7 @@ import { neighbor, panelKey, positionOf, typingIn } from '../shared/list-panel';
 import { PanelPosition } from '../shared/ui/panel-position';
 import { Viewport } from '../shared/viewport';
 import { BackCloses } from '../shared/back-closes';
+import { SheetDrag } from '../shared/sheet-drag';
 import { guessReason } from '../shared/guess';
 import { Dialog } from '../shared/ui/dialog';
 
@@ -80,6 +81,7 @@ interface FactRecords {
     Skeleton,
     UnsavedChoice,
     Dialog,
+    SheetDrag,
   ],
   templateUrl: './transaction-drawer.html',
   styleUrl: './transaction-drawer.css',
@@ -503,6 +505,9 @@ export class TransactionDrawer {
       this.drawer.open(next, this.drawer.ids(), true);
     }
   }
+
+  /** Puxar a folha fecha só sem alteração não salva (#643): com ela, a folha volta ao lugar; o × continua descartando. */
+  protected readonly canDragClose = (): boolean => !this.dirty();
 
   protected close(): void {
     if (this.open()) {

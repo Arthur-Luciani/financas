@@ -165,6 +165,97 @@
 }
 
 /*
+ * Entre as abas do celular (#643; a marca `data-aba-vt` é do `skipOnSameScreen`, em `app.config.ts`): o topo e a barra
+ * de abas têm nome próprio e ficam parados (o desenho novo aparece de uma vez), e só o conteúdo desliza curto para o
+ * lado, na ordem das abas: ir para a direita entra pela direita. A Revisar ocupa a tela sem o topo e a barra: a página
+ * dela é o conteúdo que desliza, e o topo e a barra somem (ou aparecem) de uma vez. O resto das trocas de tela continua
+ * cruzando.
+ */
+html[data-aba-vt] .phone-top {
+  view-transition-name: vt-topo;
+}
+
+html[data-aba-vt] .phone-tabs {
+  view-transition-name: vt-abas;
+}
+
+html[data-aba-vt] .phone-shell .content,
+html[data-aba-vt] app-review-page {
+  view-transition-name: vt-conteudo;
+}
+
+html[data-aba-vt]::view-transition-old(root),
+html[data-aba-vt]::view-transition-new(root),
+html[data-aba-vt]::view-transition-group(vt-topo),
+html[data-aba-vt]::view-transition-new(vt-topo),
+html[data-aba-vt]::view-transition-group(vt-abas),
+html[data-aba-vt]::view-transition-new(vt-abas),
+html[data-aba-vt]::view-transition-group(vt-conteudo) {
+  animation: none;
+}
+
+html[data-aba-vt]::view-transition-old(vt-topo),
+html[data-aba-vt]::view-transition-old(vt-abas) {
+  display: none;
+}
+
+html[data-aba-vt]::view-transition-group(vt-conteudo) {
+  overflow: clip;
+}
+
+html[data-aba-vt]::view-transition-old(vt-conteudo),
+html[data-aba-vt]::view-transition-new(vt-conteudo) {
+  animation-duration: var(--dur);
+  animation-timing-function: var(--ease);
+  animation-fill-mode: both;
+  mix-blend-mode: normal;
+}
+
+html[data-aba-vt='direita']::view-transition-old(vt-conteudo) {
+  animation-name: aba-sai-pela-esquerda;
+}
+
+html[data-aba-vt='direita']::view-transition-new(vt-conteudo) {
+  animation-name: aba-entra-pela-direita;
+}
+
+html[data-aba-vt='esquerda']::view-transition-old(vt-conteudo) {
+  animation-name: aba-sai-pela-direita;
+}
+
+html[data-aba-vt='esquerda']::view-transition-new(vt-conteudo) {
+  animation-name: aba-entra-pela-esquerda;
+}
+
+@keyframes aba-entra-pela-direita {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+
+@keyframes aba-entra-pela-esquerda {
+  from {
+    opacity: 0;
+    transform: translateX(-32px);
+  }
+}
+
+@keyframes aba-sai-pela-esquerda {
+  to {
+    opacity: 0;
+    transform: translateX(-32px);
+  }
+}
+
+@keyframes aba-sai-pela-direita {
+  to {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+
+/*
  * O conteúdo recuando com o painel lateral (View Transitions, #458, `shared/panel-transition.ts`): o conteúdo já
  * está no layout final e cada bloco e cada filho de linha vai da posição antiga para a nova, no ritmo do painel
  * (entra em --dur-slow, sai em --dur). Os nomes só existem durante a transição. A página inteira não cruza: o

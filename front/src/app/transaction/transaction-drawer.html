@@ -1,27 +1,30 @@
 @if (open()) {
 <app-side-panel #panel class="drawer" [class.sheet]="phone()" label="Corrigir transação" [focusOnOpen]="drawer.focusPanel">
   <div class="top">
-    @if (phone()) {
-    <div class="handle" aria-hidden="true"></div>
-    }
-    <div class="meta-row">
-      <div class="meta">
-        @if (subject(); as s) { {{ dayMonth(s.transaction.date) }} @if (fact()?.channel) { · {{ channelLabel(fact()!.channel) }} } ·
-        <b>{{ reportedName() ?? fact()?.description ?? '' }}</b>
-        @if (statusPending()) {
-        <span class="note"> · pendente no banco</span>
+    <!-- no celular, a alça e a linha da data e do favorecido são a faixa de arraste: puxar para baixo fecha (#643) -->
+    <div class="grip" [appSheetDrag]="phone()" [sheetDragCanClose]="canDragClose" (sheetDragClose)="close()">
+      @if (phone()) {
+      <div class="handle" aria-hidden="true"></div>
+      }
+      <div class="meta-row">
+        <div class="meta">
+          @if (subject(); as s) { {{ dayMonth(s.transaction.date) }} @if (fact()?.channel) { · {{ channelLabel(fact()!.channel) }} } ·
+          <b>{{ reportedName() ?? fact()?.description ?? '' }}</b>
+          @if (statusPending()) {
+          <span class="note"> · pendente no banco</span>
+          } }
+        </div>
+        @if (position(); as at) { @if (!phone()) {
+        <app-panel-position
+          [index]="at.index"
+          [total]="at.total"
+          previousLabel="Transação anterior"
+          nextLabel="Próxima transação"
+          (step)="step($event)"
+        />
         } }
+        <button class="close" (click)="close()" aria-label="Fechar">×</button>
       </div>
-      @if (position(); as at) { @if (!phone()) {
-      <app-panel-position
-        [index]="at.index"
-        [total]="at.total"
-        previousLabel="Transação anterior"
-        nextLabel="Próxima transação"
-        (step)="step($event)"
-      />
-      } }
-      <button class="close" (click)="close()" aria-label="Fechar">×</button>
     </div>
     @if (draft(); as d) {
     <div class="name-row">

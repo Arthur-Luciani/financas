@@ -455,12 +455,33 @@
   animation-name: sheet-down;
 }
 
+/* a alça: 44px de altura de toque, com o traço no alto (#643) */
 .handle {
+  display: flex;
+  justify-content: center;
+  height: 44px;
+  margin: -18px 0 -16px;
+  padding-top: 8px;
+}
+
+.handle::before {
+  content: '';
   width: 40px;
   height: 4px;
-  margin: -8px auto 10px;
   border-radius: var(--radius-pill);
   background: var(--line-strong);
+}
+
+/* a faixa de arraste (#643): o navegador não rola nem atualiza a página com o dedo nela */
+.sheet .grip {
+  touch-action: none;
+  cursor: grab;
+}
+
+/* a rolagem do corpo não passa para o Mês de trás nem puxa o atualizar do navegador */
+.drawer.sheet,
+.sheet .body {
+  overscroll-behavior: contain;
 }
 
 .sheet .top {

@@ -315,6 +315,96 @@ jornada('a folha aberta não tem violação grave de acessibilidade', async ({ p
   assert.deepEqual(graves.map((v) => `${v.id}: ${v.help} → ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), []);
 });
 
+// Puxar a folha para baixo (#643): pela alça ou pelo topo fecha; soltar cedo devolve; o corpo rola sem arrastar; com
+// alteração não salva, a folha volta ao lugar.
+
+/**
+ * Arrasta um dedo de verdade (eventos de toque do Chromium) na vertical, devagar, e para antes de soltar. Devolve quanto
+ * a folha tinha descido logo antes de soltar (px).
+ */
+async function arrastar(page, x, de, ate, { passos = 10, intervalo = 40 } = {}) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: de }] });
+  for (let i = 1; i <= passos; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: de + ((ate - de) * i) / passos }] });
+    await page.waitForTimeout(intervalo);
+  }
+  await page.waitForTimeout(150); // parado: solta sem velocidade, só a distância decide
+  const desceu = await page.evaluate(() => {
+    const el = document.querySelector('app-side-panel.sheet');
+    return el ? new DOMMatrix(getComputedStyle(el).transform).m42 : 0;
+  });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+  return desceu;
+}
+
+/** Abre a primeira transação do Mês como folha e devolve a caixa dela e o centro da alça. */
+async function folhaAberta(page) {
+  await abrir(page, `/mes/${await mesFechado()}`);
+  await abrirTransacao(page);
+  await folha(page).waitFor();
+  await page.locator('.sheet .name-input').waitFor();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  const caixa = await folha(page).boundingBox();
+  const alca = await folha(page).locator('.handle').boundingBox();
+  assert.ok(alca.height >= 44, `a alça tem 44px de toque: ${alca.height}`);
+  return { caixa, x: alca.x + alca.width / 2, y: alca.y + alca.height / 2 };
+}
+
+/** A folha voltou ao lugar (sem deslocamento) e continua aberta. */
+async function noLugar(page) {
+  await page.waitForFunction(() => {
+    const el = document.querySelector('app-side-panel.sheet');
+    return el !== null && el.style.transform === '' && getComputedStyle(el).transform === 'none';
+  });
+  assert.ok(await folha(page).isVisible(), 'a folha continua aberta');
+}
+
+jornada('puxar a folha pela alça fecha, libera o voltar e devolve o foco à linha', async ({ page }) => {
+  const periodo = await mesFechado();
+  const { caixa, x, y } = await folhaAberta(page);
+  await arrastar(page, x, y, y + caixa.height * 0.5);
+  await folha(page).waitFor({ state: 'detached' });
+  await page.waitForFunction(() => history.state?.cofreCamada === undefined);
+  assert.equal(new URL(page.url()).pathname, `/mes/${periodo}`, 'continua no Mês');
+  assert.ok(await page.evaluate(() => document.activeElement?.matches('button.tx') ?? false), 'o foco volta para a linha');
+
+  // pelo topo (a linha da data e do favorecido) também
+  await abrirTransacao(page);
+  await folha(page).waitFor();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  const meta = await folha(page).locator('.meta').boundingBox();
+  await arrastar(page, meta.x + 20, meta.y + meta.height / 2, meta.y + caixa.height * 0.5);
+  await folha(page).waitFor({ state: 'detached' });
+});
+
+jornada('soltar a folha antes do limite a devolve; rolar o corpo não a arrasta', async ({ page }) => {
+  const { caixa, x, y } = await folhaAberta(page);
+  assert.ok((await arrastar(page, x, y, y + caixa.height * 0.15)) > 40, 'a folha acompanha o dedo');
+  await noLugar(page);
+
+  const corpo = await folha(page).locator('.body').boundingBox();
+  assert.equal(await arrastar(page, corpo.x + corpo.width / 2, corpo.y + 40, corpo.y + corpo.height - 10), 0, 'o corpo não arrasta');
+  await noLugar(page);
+});
+
+jornada('com alteração não salva, puxar não fecha: a folha volta ao lugar, sem achado grave do axe', async ({ page }) => {
+  const { caixa, x, y } = await folhaAberta(page);
+  await page.locator('.sheet .name-input').fill('Nome de teste da folha');
+  assert.ok((await arrastar(page, x, y, y + caixa.height * 0.6)) > caixa.height / 3, 'passou do limite');
+  await noLugar(page);
+  assert.equal(await page.locator('.sheet .name-input').inputValue(), 'Nome de teste da folha', 'a alteração continua');
+
+  const resultado = await new AxeBuilder({ page }).include('app-side-panel').analyze();
+  const graves = resultado.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert.deepEqual(graves.map((v) => `${v.id}: ${v.help} → ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), []);
+
+  // o × continua descartando, como hoje
+  await folha(page).getByRole('button', { name: 'Fechar' }).tap();
+  await folha(page).waitFor({ state: 'detached' });
+});
+
 jornadasDosAtalhos(jornada, { largura: '390px', toque: true });
 
 // A Revisar no toque (#627, etapa 6): um cartão por vez, o palpite em destaque, "Outra categoria…" numa folha, o
