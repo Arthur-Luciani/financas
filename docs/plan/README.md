@@ -34,6 +34,7 @@ sessões: [prompt-de-sessao.md](prompt-de-sessao.md).
 | Leituras do banco: nenhuma lista sem limite, e os sensores em falha (ADR-0052) | [#558](https://github.com/Arthur-Luciani/financas/issues/558) | [leituras-do-banco.md](leituras-do-banco.md) |
 | Comando repetido nas gravações: uma leitura por operação e o sensor em falha (ADR-0052) | [#565](https://github.com/Arthur-Luciani/financas/issues/565) | [comando-repetido.md](comando-repetido.md) |
 | O Cofre no celular: abas Mês, Revisar e Explorar, folha de correção e app instalável (ADR-0023 revisto) | [#627](https://github.com/Arthur-Luciani/financas/issues/627) | [celular.md](celular.md) |
+| Lista de Favorecidos por página: a identidade no banco, a lista no SQL e o "Juntar?" por consulta (ADR-0052) | [#574](https://github.com/Arthur-Luciani/financas/issues/574) | [lista-de-favorecidos.md](lista-de-favorecidos.md) |
 
 Os planos em pastas são do processo anterior (uma pasta por plano, uma fase por arquivo, com cabeçalhos
 YAML) e ficam como registro; todos estão encerrados. Os de arquivo único seguem o
