@@ -119,6 +119,13 @@
       "para": "em_revisao",
       "evento": "pr",
       "nota": "etapa 3"
+    },
+    {
+      "em": "2026-12-16T22:53:42.500Z",
+      "de": "em_revisao",
+      "para": "em_revisao",
+      "evento": "aprovado",
+      "nota": "etapa 3"
     }
   ]
 }
