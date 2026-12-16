@@ -1,0 +1,26 @@
+{
+  "versao": 1,
+  "issue": 654,
+  "estado": "disparada",
+  "etapa": 1,
+  "desde": "2026-12-16T23:06:53.353Z",
+  "tentativas": 0,
+  "entrega": null,
+  "pr": null,
+  "painel": 7788727044,
+  "sessao": null,
+  "pergunta": null,
+  "resposta": null,
+  "anterior": null,
+  "artefatos": [],
+  "provaDoDebrief": null,
+  "historico": [
+    {
+      "em": "2026-12-16T23:06:53.353Z",
+      "de": null,
+      "para": "disparada",
+      "evento": "iniciar",
+      "nota": "etapa 1"
+    }
+  ]
+}
