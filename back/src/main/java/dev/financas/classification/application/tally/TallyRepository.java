@@ -1,6 +1,8 @@
 package dev.financas.classification.application.tally;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 import dev.financas.classification.domain.guess.CategoryGuesses;
 
@@ -19,4 +21,11 @@ public interface TallyRepository {
 
 	/** Os grupos pela contraparte do primeiro fato ({@link CounterpartyTally}), na ordem da primeira transação de cada um. */
 	List<CounterpartyTally> byCounterparty();
+
+	/**
+	 * Os grupos de {@link #byCounterparty} só destas identidades (#574, etapa 2), pela resolução gravada: a de cada
+	 * transação é o favorecido dela ({@code payee:3}) ou, sem favorecido, a chave do nome informado ({@code key:ZAMP S
+	 * A}). Por identidade, na ordem da primeira transação de cada grupo; a identidade sem transação fica de fora.
+	 */
+	Map<String, List<CounterpartyTally>> byIdentity(Collection<Long> payeeIds, Collection<String> keys);
 }

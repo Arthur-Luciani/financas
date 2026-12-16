@@ -91,6 +91,33 @@ agrupam e procuram por índice.
 
 ### Handoff
 
+- **Feito:** a `Resolution` ganhou o componente `counterpartyKey` (a chave do nome informado no primeiro fato,
+  `CounterpartyNames.key`, gravada com favorecido ou sem; nula sem nome) e o método `identity()` (`payee:<id>`, senão
+  `key:<chave>`, igual a `Classifier.identityOf`). O `Classifier.resolve` a preenche pelo mesmo `keyOf` que o
+  `identityOf` usa. Migração `V26__chave_da_contraparte_na_resolucao.sql`: coluna `counterparty_key` e o índice
+  `idx_transaction_resolution_counterparty_key`; o `JdbcResolutionRepository` grava e lê a coluna. ADR-0055 (o modelo
+  de leitura do favorecido e o "Juntar?" por consulta, com as opções descartadas) no índice; `docs/dominio.md` (a
+  resolução e a tabela) e a linha "Favorecidos que parecem o mesmo" de `docs/heuristicas.md` em dia.
+- **Verificado:** `ClassifierTest` (3 testes novos, em TDD), a propriedade `ResolutionIdentityPropertyTest` (200
+  tentativas: a identidade lida da resolução gravada, pelo repositório e pelas colunas, é a do `identityOf`, com nomes
+  acentuados, cortados, vazios e só de pontuação, e cadastros por nome e por documento), o `CounterpartyIdentityFlowTest`
+  (cadastrar, juntar, separar, apagar pelo desfazer, a consulta do CNPJ e a subida com a coluna nula) e o
+  `SyncIdentityFlowTest` (a sincronização que traz e a que revisa o nome), os dois conferindo todas as transações pelo
+  `StoredIdentities` (suporte de teste novo); o `ClassificationPersistenceTest` confere a ida e volta da coluna e que a
+  procura por igualdade e por intervalo de chave vai pelo índice (`SEARCH … USING … INDEX`). `mvn -B clean install` e
+  `node tools/verificar.mjs` verdes.
+- **Decisões:** nenhum gancho novo: a chave depende só do fato, e todo caminho que muda fato ou cadastro já passa pelo
+  `refreshResolutions` (o `ClassifyOnChangeSetClose` refaz as tocadas, ou todas quando o cadastro muda; a consulta do
+  CNPJ pelo `refreshResolutionsOfCnpj`; a subida pelo `ResolutionsOnStartup`) → o "Parar se" do gancho não disparou.
+  A chave vai como último componente do record (menos mudança nos testes que montam a resolução) → resolvida aqui.
+- **Pegadinhas:** "apagar um favorecido" não tem rota própria: o favorecido some no juntar (o outro) e no desfazer do
+  cadastro; o fluxo usa o desfazer. O `separate` devolve o mesmo favorecido sem o identificador: a transação do nome
+  separado fica sem cadastro (identidade pela chave). O `HealthFlowTest` fixa a versão do esquema e a lista das
+  migrações: migração nova pede a linha nele.
+- **Para a etapa 2:** a identidade por transação é `payee_id` (índice da V22) ou `payee_id IS NULL` com
+  `counterparty_key` (índice da V26). A rota `GET /api/payees` não mudou nesta etapa.
+- **Pendências descobertas:** nenhuma.
+
 ## 2. A lista no SQL: agregado, ordem, busca e filtros por página
 
 **Revisar:** não — os mesmos itens, ordem e contagens de hoje, provados por propriedade contra a montagem atual.
@@ -145,6 +172,45 @@ empresa, as regras e as dicas de regra são lidos só para os itens da página.
 
 ### Handoff
 
+- **Feito:** `GET /api/payees` lê a página do SQL (`PayeeListRepository.page`, `JdbcPayeeListRepository`): a contagem
+  por identidade pela resolução gravada (partindo das contas, como o `JdbcTallyRepository`), o `UNION` com os
+  cadastrados sem transação, a ordem de hoje (mais transações, o nome mostrado pela ordenação `JAVA`, e no empate os
+  cadastrados por id antes dos nomes sem cadastro pela primeira transação), a busca (nome, identificadores, a chave e
+  as contas das regras, pelo `lower_root`), os filtros "Com regra" e "Sem regra", o total e o `focus` (pela posição na
+  mesma ordem) numa consulta só, com o começo da página calculado no SQL como o Java fazia. Só os itens da página são
+  montados: os grupos deles (`TallyRepository.byIdentity`, pelos índices da resolução), a janela das dicas de regra só
+  das identidades da página com 3 ou mais escolhas à mão nela (`PayeeListRepository.windowOf`), o classificador, as
+  fichas e as regras deles. A rota não chama mais o `byCounterparty` (que segue para `EditPayeesUseCase` e
+  `StandardizePayeeNamesUseCase`, fora do escopo). Funções do Java registradas em cada conexão do SQLite
+  (`SqliteFunctions`, no `DataSourceConfig` e no `TestDatabase`): `company_name`, `lower_root`, `is_blank` e a ordenação
+  `JAVA`; no domínio, `Company.displayName(fantasia, razão)` e `PayeeNames.fitting`, em TDD. ADR-0055 ganhou o item 3;
+  `docs/dominio.md` em dia; `docs/api.md` não muda (o que a rota garante é o mesmo).
+- **Verificado:** a propriedade `PayeeListPropertyTest` (60 tentativas, num app de verdade): cada página, nos quatro
+  filtros, com nove buscas (com e sem acento, documento, conta da regra, chave), páginas de 2 em todos os começos, a
+  lista inteira e o `focus` de cada favorecido, é igual à da montagem antiga (`ListPayeesReference`, no teste), com
+  nomes que empatam, acentuados, cortados, vazios, CNPJ com ficha e com nome que não cabe, descartes do "Juntar?" e um
+  cenário que pede regra. Conferido que ela reprova sem o desempate, com o `lower()` do SQLite e sem a janela das dicas.
+  `SqliteFunctionsTest`, `CompanyTest`, `PayeeNamesTest`, `PayeePageFlowTest` sem mudança de expectativa,
+  `ScaleFlowTest`/`ScaleManyFlowTest` e os sensores sem achado. `mvn -B clean install` e `node tools/verificar.mjs`
+  verdes.
+- **Escala** (`ScaleFlowTest`, `GET /api/payees`, pouco → muito histórico): antes, 15 comandos e 38 → 68 linhas
+  (`ROWS_MAY_GROW`), cerca de 10,9 → 13,9 ms por pedido; depois, 14 comandos e 33 → 33 linhas (fora do
+  `ROWS_MAY_GROW`, orçamento 14), cerca de 10,0 → 12,9 ms. O tempo, medido à parte (média de 50 pedidos), quase não muda
+  nessa escala: o agregado ainda passa pelo histórico no SQL; o que mudou é o que volta ao Java.
+- **Decisões:** a opção A da parada (`/seguir A`): funções do Java na conexão, nada guardado → ADR-0055, item 3. O nome
+  mostrado de quem tem transação vem da resolução (`payee_name`) da primeira transação com nome informado (a mesma
+  contraparte que a montagem usava); sem ela, o do cadastro pelas funções. O total e o começo da página saem da mesma
+  consulta da página (janelas `row_number` e `count`), então a rota tem uma consulta a menos.
+- **Pegadinhas:** o `lower()` do SQLite só converte ASCII, e a ordem `BINARY` (por ponto de código) difere da do Java
+  fora do plano básico: por isso as funções. A resolução refeita é pressuposto (ela já é o modelo de leitura do ADR-0055):
+  transação sem linha em `transaction_resolution` não entra na contagem. A consulta usa as funções: no `sqlite3` de
+  linha de comando ela não roda.
+- **Para a etapa 3:** as sugestões de juntar ainda comparam todos com todos em `ListPayeesUseCase.merges`, que lê o
+  cadastro inteiro em lotes e as chaves sem cadastro (`PayeeListRepository.unregisteredKeys`); o filtro "Juntar?" passa
+  a lista de quem tem sugestão para a consulta da página (`Query.merge`), e o `mergeCount` é o tamanho dela. A etapa 3
+  troca `merges` pela consulta e tira essas duas leituras; o resto da página não depende delas.
+- **Pendências descobertas:** o cadastro ainda é lido inteiro pelo "Juntar?" → #574, etapa 3.
+
 ## 3. O "Juntar?" por consulta, com o filtro e o chip (`Closes`)
 
 **Revisar:** não — os mesmos pares de hoje, com os descartes, provados por propriedade contra a comparação de todos com
@@ -190,3 +256,42 @@ comparar cada nome com todos os outros.
 - ADR, `docs/heuristicas.md`, `docs/dominio.md` e `docs/api.md` em dia; o PR fecha a #574 (`Closes #574`).
 
 ### Handoff
+
+- **Feito:** o "Juntar?" sai de uma consulta (`JdbcPayeeListRepository.MERGES`, um `WITH RECURSIVE`): as chaves sem
+  cadastro saltando de uma para a seguinte no índice parcial novo da resolução sem favorecido; cada nome (cadastrado ou
+  não) com mais de 20 letras gera os começos dele, de 20 letras até um a menos que ele, procurados por igualdade na chave
+  primária de `payee_identifier` e no índice parcial; o corte decidido pelo domínio (`truncation_of`, função nova em
+  `SqliteFunctions`, que chama `CounterpartyNames.truncationOf`); os pares nos dois sentidos; o mesmo CNPJ base pelo
+  índice de expressão novo; o CNPJ vale quando há os dois motivos; a assinatura montada no SQL (`SIGNATURE`) e os
+  descartes por ela. O filtro "Juntar?" e a contagem do chip entram na consulta da página (a linha do começo vem sempre,
+  com a contagem, mesmo na página vazia); as sugestões dos itens da página saem de `PayeeListRepository.merges`. O caso
+  de uso não lê mais o cadastro inteiro nem as chaves sem cadastro: só os favorecidos da página e os das sugestões deles
+  (`findByIds`). Saíram `unregisteredKeys`, o `Query.merge` e a `mergeSignature` do caso de uso (que ficou no
+  `ListPayeesReference`, como referência). Migração `V27__juntar_por_consulta.sql` (os dois índices); `HealthFlowTest`
+  com a V27. ADR-0055 (item 2 detalhado, item 3 com a função), `docs/heuristicas.md`, `docs/dominio.md` e `docs/api.md`
+  em dia.
+- **Verificado:** `PayeeListPropertyTest` (60 tentativas) com uma cadeia de cortes nova (29, 26, 21 e 20 letras, que
+  valem, e 19, que não), até 8 cadastros e de 0 a 3 pares dispensados: cada página, nos quatro filtros e nas buscas,
+  com as sugestões, o filtro "Juntar?" e o `mergeCount`, igual à da comparação de todos com todos
+  (`ListPayeesReference`). Conferido que ela reprova sem o sentido inverso dos pares e sem os descartes.
+  `MergeQueryTest`: a assinatura do SQL igual à de antes nos dois sentidos (300 tentativas) e o plano pelos índices
+  (sem `SCAN` da resolução). `SqliteFunctionsTest` (`truncation_of`), `PayeesFlowTest` (o "São diferentes" baixa o chip
+  em dois e tira os dois do filtro), `PayeePageFlowTest` sem mudança. `mvn -B clean install` (1641 testes),
+  `node tools/e2e/rodar.mjs` (88 jornadas) e `node tools/verificar.mjs` verdes; os sensores sem achado.
+- **Escala** (`ScaleFlowTest`/`ScaleManyFlowTest`, pouco → muito histórico): `GET /api/payees` de 14 para 13 comandos
+  (orçamento baixado), 27 → 27 linhas; `GET /api/payees?filter=MERGE`, medida nova, 3 comandos e 6 → 6 linhas
+  (orçamento 3). O tempo (média de 50 pedidos, medido à parte): antes, 13,9 → 16,3 ms sem filtro e 9,7 → 9,3 ms com o
+  "Juntar?"; depois, 12,8 → 16,0 ms e 9,8 → 10,3 ms. Nessa escala (poucos nomes) o tempo quase não muda; o que mudou é a
+  forma do custo: uma busca por índice por começo de nome, em vez do quadrado dos nomes e do cadastro inteiro em Java.
+- **Decisões:** os nomes que começam com este não saem por intervalo de chave, como o ADR dizia, e sim pelos começos
+  do nome longo procurados por igualdade: cada par aparece dos dois lados, então um sentido basta e a procura por
+  igualdade usa a chave primária e o índice parcial sem depender do alfabeto da chave → ADR-0055, item 2. O índice
+  parcial (`WHERE payee_id IS NULL`) foi preciso porque o da V26 cobre também as linhas com favorecido, e o salto de
+  chave em chave passaria pelas transações delas; a consulta o pede com `INDEXED BY`, porque o planejador preferia o
+  índice do favorecido. O contrato diz que o PR fecha a #574, mas o PR da etapa vai para a entrega com `Refs #574`
+  (a skill do Piloto): quem fecha é o PR final → resolvida (o PR final).
+- **Pegadinhas:** o sensor de plano lê os apelidos pelo texto do SQL: na consulta do "Juntar?" cada tabela que cresce
+  tem um apelido só dela (`uk`, `sr`), e os apelidos de `account` e `rule` da busca (`d`, `u`) não se repetem nela.
+  Um CTE usado duas vezes (o filtro e a contagem) é `MATERIALIZED`. O `ScaleFlowTest` agora mede a mesma rota com
+  outro nome (`measure(…, name, route, …)`).
+- **Pendências descobertas:** nenhuma.

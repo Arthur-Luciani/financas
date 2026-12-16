@@ -4,8 +4,15 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -31,7 +38,7 @@ public class JdbcTallyRepository implements TallyRepository {
 			+ " f.counterparty_bank, f.counterparty_branch, f.counterparty_account_number";
 
 	/** A chave de ordem de uma transação: a data e o id, como o Livro as lê ({@code ORDER BY t.date, t.id}). */
-	static final String ORDER_KEY = "t.date || ' ' || printf('%019d', t.id)";
+	public static final String ORDER_KEY = "t.date || ' ' || printf('%019d', t.id)";
 
 	private final JdbcClient jdbc;
 
@@ -84,15 +91,65 @@ public class JdbcTallyRepository implements TallyRepository {
 				FROM (%s) g
 				GROUP BY 1, 2, 3, 4, 5, 6, 7
 				ORDER BY first""".formatted(COUNTERPARTY.replace("f.", "g."), perTransaction))
-			.query((rs, i) -> {
-				long factAccount = rs.getLong("fact_account");
-				Long factAccountId = rs.wasNull() ? null : factAccount;
-				String pending = rs.getString("latest_pending");
-				return new CounterpartyTally(counterparty(rs), factAccountId, rs.getInt("n"),
-						BigDecimal.valueOf(rs.getLong("cents"), 2), at(rs.getString("first")), at(rs.getString("latest")),
-						pending == null ? null : at(pending));
-			})
+			.query((rs, i) -> tally(rs))
 			.list();
+	}
+
+	@Override
+	public Map<String, List<CounterpartyTally>> byIdentity(Collection<Long> payeeIds, Collection<String> keys) {
+		List<Long> ids = List.copyOf(new LinkedHashSet<>(payeeIds));
+		List<String> names = List.copyOf(new LinkedHashSet<>(keys));
+		List<String> any = new ArrayList<>();
+		Map<String, Object> params = new HashMap<>();
+		if (!ids.isEmpty()) {
+			any.add("r.payee_id IN (:payeeIds)");
+			params.put("payeeIds", ids);
+		}
+		if (!names.isEmpty()) {
+			any.add("(r.payee_id IS NULL AND r.counterparty_key IN (:keys))");
+			params.put("keys", names);
+		}
+		Map<String, List<CounterpartyTally>> found = new LinkedHashMap<>();
+		if (any.isEmpty()) {
+			return found;
+		}
+		// a resolução das identidades pedidas pelos índices dela, e dali a transação e o primeiro fato pelas chaves
+		String perTransaction = """
+				SELECT CASE WHEN r.payee_id IS NOT NULL THEN 'payee:' || r.payee_id
+				        ELSE 'key:' || r.counterparty_key END AS identity, %s,
+				    CASE WHEN (SELECT count(*) FROM entry x WHERE x.transaction_id = t.id AND x.role = 'FACT') = 1
+				        THEN f.account_id END AS fact_account,
+				    (SELECT sum(CAST(round(x.amount * 100) AS INTEGER)) FROM entry x
+				        WHERE x.transaction_id = t.id AND x.role = 'FACT') AS cents,
+				    EXISTS (SELECT 1 FROM entry x JOIN account s ON s.id = x.account_id
+				        WHERE x.transaction_id = t.id AND s.system_code = 'SUSPENSE') AS pending,
+				    %s AS k
+				FROM transaction_resolution r
+				CROSS JOIN ledger_transaction t ON t.id = r.transaction_id
+				CROSS JOIN entry f ON f.transaction_id = t.id AND f.role = 'FACT'
+				WHERE %s
+				    AND f.id = (SELECT min(x.id) FROM entry x WHERE x.transaction_id = t.id AND x.role = 'FACT')"""
+			.formatted(COUNTERPARTY, ORDER_KEY, "(" + String.join(" OR ", any) + ")");
+		jdbc.sql("""
+				SELECT g.identity, %s, g.fact_account, count(*) AS n, sum(g.cents) AS cents, min(g.k) AS first,
+				    max(g.k) AS latest, max(CASE WHEN g.pending THEN g.k END) AS latest_pending
+				FROM (%s) g
+				GROUP BY 1, 2, 3, 4, 5, 6, 7, 8
+				ORDER BY first""".formatted(COUNTERPARTY.replace("f.", "g."), perTransaction))
+			.params(params)
+			.query((RowCallbackHandler) rs -> found.computeIfAbsent(rs.getString("identity"), k -> new ArrayList<>())
+				.add(tally(rs)));
+		return found;
+	}
+
+	/** Um grupo de {@link #byCounterparty} (ou de {@link #byIdentity}) lido da linha. */
+	private static CounterpartyTally tally(ResultSet rs) throws SQLException {
+		long factAccount = rs.getLong("fact_account");
+		Long factAccountId = rs.wasNull() ? null : factAccount;
+		String pending = rs.getString("latest_pending");
+		return new CounterpartyTally(counterparty(rs), factAccountId, rs.getInt("n"),
+				BigDecimal.valueOf(rs.getLong("cents"), 2), at(rs.getString("first")), at(rs.getString("latest")),
+				pending == null ? null : at(pending));
 	}
 
 	/** A transação pela chave de ordem ({@link #ORDER_KEY}): a data e o id. */

@@ -67,6 +67,9 @@ class ScaleFlowTest extends FlowTest {
 	/** A pendente que a Revisar classifica: a compra no débito (n.º 3 das fixtures, sem regra que a resolva). */
 	private static final int PENDING_TRANSACTION = 3;
 
+	/** A lista de Favorecidos com o filtro "Juntar?" (#574, etapa 3), medida à parte da lista sem filtro. */
+	static final String PAYEES_MERGE = "GET /api/payees?filter=MERGE";
+
 	/**
 	 * O orçamento de comandos de cada rota quente (#558): o que ela executa hoje, com as linhas iguais com muito histórico.
 	 * Uma consulta a mais reprova mesmo sem crescer; quem tira uma consulta baixa o número aqui.
@@ -75,7 +78,7 @@ class ScaleFlowTest extends FlowTest {
 			Map.entry("GET /api/transactions/{id}/resolution", 9L), Map.entry("GET /api/rules/suggestions", 12L),
 			Map.entry("GET /api/review", 11L), Map.entry("GET /api/month/{period}", 7L),
 			Map.entry("GET /api/transactions", 1L), Map.entry("GET /api/transactions/search", 5L),
-			Map.entry("GET /api/payees", 15L), Map.entry("GET /api/rules", 4L),
+			Map.entry("GET /api/payees", 13L), Map.entry(PAYEES_MERGE, 3L), Map.entry("GET /api/rules", 4L),
 			Map.entry("GET /api/join-suggestions", 2L), Map.entry("GET /api/overview", 5L),
 			Map.entry("POST /api/review/{id}", 24L), Map.entry("POST /api/transactions/{id}/correction", 24L),
 			Map.entry("POST /api/history/{id}/undo", 25L));
@@ -86,8 +89,6 @@ class ScaleFlowTest extends FlowTest {
 	 */
 	static final Map<String, String> ROWS_MAY_GROW = Map.of(
 			"GET /api/transactions/search", "uma página (50) do favorecido: com pouco histórico a página não enche",
-			"GET /api/payees", "a janela fixa de 90 dias da tela: com muito histórico fora do período pedido, mais "
-					+ "favorecidos têm movimento nela",
 			"GET /api/overview", "um agregado por mês com pendente: um mês a mais, uma linha a mais");
 
 	private static final FakePluggy PLUGGY = new FakePluggy();
@@ -166,6 +167,7 @@ class ScaleFlowTest extends FlowTest {
 			measure(measures, seen, "GET /api/transactions/search",
 					() -> api().get("/api/transactions/search?payeeId={payee}", payee));
 			measure(measures, seen, "GET /api/payees", () -> api().get("/api/payees"));
+			measure(measures, seen, PAYEES_MERGE, "GET /api/payees", () -> api().get("/api/payees?filter=MERGE"));
 			measure(measures, seen, "GET /api/rules", () -> api().get("/api/rules"));
 			measure(measures, seen, "GET /api/join-suggestions", () -> api().get("/api/join-suggestions"));
 			measure(measures, seen, "GET /api/overview", () -> api().get("/api/overview"));
@@ -194,6 +196,12 @@ class ScaleFlowTest extends FlowTest {
 
 	/** Chama a rota e guarda o que a unidade dela fez; as unidades que terminaram no caminho ficam em {@code seen}. */
 	private static void measure(Map<String, Measure> measures, List<WorkUnit> seen, String route, Runnable call) {
+		measure(measures, seen, route, route, call);
+	}
+
+	/** Mede a rota {@code route} com o nome {@code name}: a mesma rota pedida de outro jeito (um filtro) é outra medida. */
+	private static void measure(Map<String, Measure> measures, List<WorkUnit> seen, String name, String route,
+			Runnable call) {
 		SensorsConfig.awaitRequests(Duration.ofSeconds(5));
 		seen.addAll(WorkUnit.drainFinished());
 		call.run();
@@ -208,7 +216,7 @@ class ScaleFlowTest extends FlowTest {
 			.orElseThrow(() -> new AssertionError("nenhuma unidade de " + route + ": " + finished.stream()
 				.map(WorkUnit::name)
 				.toList()));
-		measures.put(route, Measure.of(unit));
+		measures.put(name, Measure.of(unit));
 	}
 
 	/** A transação do mês cujo lançamento de fato veio da transação modelo {@code n} das fixtures. */

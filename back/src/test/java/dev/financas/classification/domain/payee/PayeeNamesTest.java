@@ -69,4 +69,12 @@ class PayeeNamesTest {
 		assertThat(PayeeNames.of(comCnpj, informada("CAFE GRAO", CNPJ), longa))
 			.contains(new PayeeNames.Shown("Cafe Grao", PayeeNameSource.REPORTED));
 	}
+
+	@Test
+	void aCompanyNameFitsUpToTheNicknameLength() {
+		assertThat(PayeeNames.fitting("Cafe Grao")).contains("Cafe Grao");
+		assertThat(PayeeNames.fitting("N".repeat(Payee.MAX_NICKNAME_LENGTH))).isPresent();
+		assertThat(PayeeNames.fitting("N".repeat(Payee.MAX_NICKNAME_LENGTH + 1))).isEmpty();
+		assertThat(PayeeNames.fitting(null)).isEmpty();
+	}
 }
