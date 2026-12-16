@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 643,
-  "estado": "disparada",
+  "estado": "executando",
   "etapa": 1,
-  "desde": "2026-12-16T13:54:47.473Z",
+  "desde": "2026-12-16T13:55:56.729Z",
   "tentativas": 0,
   "entrega": null,
   "pr": null,
@@ -20,6 +20,13 @@
       "de": null,
       "para": "disparada",
       "evento": "iniciar",
+      "nota": "etapa 1"
+    },
+    {
+      "em": "2026-12-16T13:55:56.729Z",
+      "de": "disparada",
+      "para": "executando",
+      "evento": "comecei",
       "nota": "etapa 1"
     }
   ]
