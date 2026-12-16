@@ -1,15 +1,37 @@
 {
   "versao": 1,
   "issue": 574,
-  "estado": "executando",
+  "estado": "parada",
   "etapa": 2,
-  "desde": "2026-12-16T21:08:58.411Z",
+  "desde": "2026-12-16T21:11:01.050Z",
   "tentativas": 0,
   "entrega": "entrega/574-lista-de-favorecidos",
   "pr": null,
   "painel": 7782305245,
   "sessao": "https://claude.ai/code/cse_015EoPZs8bmgp85EGTWn3o8U",
-  "pergunta": null,
+  "pergunta": {
+    "branch": null,
+    "feito": "Nada implementado: a etapa parou na leitura do contrato e do código (ListPayeesUseCase.build, PayeeNames, DisplayNames, Payee.label, a tabela company e os sensores do ADR-0052). A entrega já continha a main, sem merge a enviar.",
+    "opcoes": [
+      {
+        "letra": "A",
+        "recomendada": true,
+        "texto": "Funções do Java registradas na conexão do SQLite (o nome escrito pelo DisplayNames e o minúsculo da busca). O nome do cadastrado sem transação e a busca saem do SQL sem nada guardado. O ADR-0055 ganha esse item."
+      },
+      {
+        "letra": "B",
+        "recomendada": false,
+        "texto": "Colunas derivadas no cadastro (o nome mostrado e o texto da busca em payee), gravadas por cada caminho que muda nome: cadastro, apelido, juntar, separar e a consulta do CNPJ. É contra o Decidido da etapa, por pedir esses ganchos."
+      },
+      {
+        "letra": "C",
+        "recomendada": false,
+        "texto": "Modo misto: os que têm transação são ordenados, buscados e paginados no SQL pela resolução. Os cadastrados sem transação, que ficam sempre no fim (0 transações), são lidos em lotes e ordenados em Java só quando a página ou a busca chega neles. Isso afrouxa o \"cadastro só dos itens da página\" nessa cauda, que não cresce com o histórico."
+      }
+    ],
+    "porque": "É o primeiro \"Parar se\" da etapa 2. A lista de hoje inclui todo cadastrado, mesmo sem transação, e ordena por mais transações e depois pelo nome mostrado. Quem não tem transação não tem linha em transaction_resolution, e o nome dele é o apelido, o nome da empresa (company.trade_name ou legal_name passado pelo DisplayNames, em Java) ou o primeiro identificador (Payee.label). A busca usa toLowerCase(Locale.ROOT), e o lower() do SQLite só converte ASCII: \"água\" não acharia \"Água\". Ordenar e filtrar esses itens no SQL pede uma coluna derivada fora da resolução, o que o Decidido proíbe, ou outro mecanismo que o contrato não prevê. Recomendo A: não guarda nada (o mesmo princípio do ADR-0055 e do \"Juntar?\" por consulta), reaproveita o DisplayNames e o toLowerCase do domínio (a ordem e a busca ficam iguais às de hoje) e cumpre o \"Pronto quando\" (o cadastro, as fichas e as regras só dos itens da página). O custo é um mecanismo novo (funções do Java registradas na conexão do SQLite), que entra no ADR-0055, e um SQL que o sqlite3 de linha de comando não roda sozinho.",
+    "texto": "Como ordenar e buscar no SQL os favorecidos cadastrados sem transação, cujo nome mostrado só o Java calcula?"
+  },
   "resposta": null,
   "anterior": null,
   "artefatos": [],
@@ -62,6 +84,13 @@
       "de": "disparada",
       "para": "executando",
       "evento": "comecei",
+      "nota": "etapa 2"
+    },
+    {
+      "em": "2026-12-16T21:11:01.050Z",
+      "de": "executando",
+      "para": "parada",
+      "evento": "parei",
       "nota": "etapa 2"
     }
   ]
