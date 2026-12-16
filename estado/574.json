@@ -1,11 +1,11 @@
 {
   "versao": 1,
   "issue": 574,
-  "estado": "aguardando_plano",
+  "estado": "disparada",
   "etapa": 1,
-  "desde": "2026-12-16T19:02:13.805Z",
+  "desde": "2026-12-16T20:32:16.031Z",
   "tentativas": 0,
-  "entrega": null,
+  "entrega": "entrega/574-lista-de-favorecidos",
   "pr": null,
   "painel": 7782305245,
   "sessao": null,
@@ -20,6 +20,13 @@
       "de": null,
       "para": "aguardando_plano",
       "evento": "iniciar",
+      "nota": "etapa 1"
+    },
+    {
+      "em": "2026-12-16T20:32:16.031Z",
+      "de": "aguardando_plano",
+      "para": "disparada",
+      "evento": "plano",
       "nota": "etapa 1"
     }
   ]
