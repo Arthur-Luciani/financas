@@ -34,7 +34,7 @@ class HealthFlowTest extends FlowTest {
 			.body(new ParameterizedTypeReference<>() {
 			});
 
-		assertThat(health).containsEntry("status", "ok").containsEntry("db", "26");
+		assertThat(health).containsEntry("status", "ok").containsEntry("db", "27");
 		// do build do Maven; rodando da IDE sem o build-info, "dev"
 		BuildProperties properties = build.getIfAvailable();
 		assertThat(health).containsEntry("version", properties == null ? "dev" : properties.getVersion());
@@ -81,7 +81,7 @@ class HealthFlowTest extends FlowTest {
 				"V8__marca_de_revisao.sql", "V9__padrao_e_sou_eu_viram_regras.sql", "V10__favorecido_sem_padrao_e_sou_eu.sql",
 				"V11__marca_de_revisao_por_regra.sql", "V12__consulta_de_cnpj.sql", "V13__pedidos_do_email.sql", "V14__nome_do_pedido_aplicado.sql", "V15__layout_dos_emails.sql", "V16__pedidos_pelo_modelo.sql", "V17__eventos_de_dominio.sql", "V18__tipo_da_ultima_falha.sql", "V19__origem_do_nome_do_favorecido.sql", "V20__ficha_do_favorecido.sql", "V21__alteracao.sql", "V22__favorecido_da_resolucao.sql",
 				"V23__regras_da_resolucao.sql", "V24__fatos_por_nome_e_por_valor.sql", "V25__documento_do_fato.sql",
-				"V26__chave_da_contraparte_na_resolucao.sql");
+				"V26__chave_da_contraparte_na_resolucao.sql", "V27__juntar_por_consulta.sql");
 		String file = jdbc.queryForObject("PRAGMA database_list", (rs, i) -> rs.getString("file"));
 		assertThat(file).isEqualTo(databaseFile().toString());
 	}

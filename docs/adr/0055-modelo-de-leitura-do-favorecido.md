@@ -9,7 +9,7 @@ Aceito (2026-12-16). Origem: [#574](https://github.com/Arthur-Luciani/financas/i
 [`lista-de-favorecidos.md`](../plan/lista-de-favorecidos.md). Aplica o [ADR-0052](0052-sensores-do-acesso-ao-banco.md),
 item 6 (a tela lê só o que mostra), e estende a resolução gravada do [ADR-0017](0017-classificacao-no-livro.md) e do
 [ADR-0012](0012-motor-de-regras.md), item 9. Item 3 acrescentado em 2026-12-16, na etapa 2 (a resposta do usuário à parada
-dela).
+dela). Item 2 detalhado em 2026-12-16, na etapa 3 (como os candidatos saem dos índices).
 
 ## Contexto
 A lista de Favorecidos (`GET /api/payees`) é derivada: cada página monta todos os favorecidos em memória
@@ -44,11 +44,18 @@ a diferir da gravada.
 ### 2. O "Juntar?" é calculado por consulta
 Decisão do usuário em 2026-12-16, a mesma da [#558](https://github.com/Arthur-Luciani/financas/issues/558), etapa 7: as
 sugestões de juntar saem de consultas por índice a cada página, sem pares guardados. Os candidatos de nome cortado saem
-por intervalo de chave (os nomes que começam com este, e os começos dele com 20 letras ou mais); os de mesmo CNPJ base,
-por índice de expressão em `payee_identifier`. O SQL só filtra candidatos: a regra de casamento
-(`CounterpartyNames.truncationOf`, `PayeeIdentifier.companyBase`) fica no domínio, que decide, como no classificador sob
-demanda. A assinatura do descarte ("São diferentes") montada pela consulta tem de ser a de `mergeSignature`; uma
-propriedade contra a versão em Java confere.
+pelos começos de cada nome com 20 letras ou mais, procurados por igualdade: os nomes dos cadastrados pela chave primária
+de `payee_identifier` (`kind`, `value`) e os nomes sem cadastro pelo índice parcial da resolução sem favorecido
+(`idx_transaction_resolution_unregistered_key`, migração V27), que também dá as chaves sem cadastro saltando de uma para
+a seguinte, sem passar pelas transações. Cada par sai dos dois lados (o curto acha o longo e vice-versa), então os nomes
+que começam com este não precisam de intervalo. Os de mesmo CNPJ base saem pelo índice de expressão
+`idx_payee_identifier_company_base` (`substr(value, 1, 8)` do documento completo, V27). O SQL só filtra candidatos: o
+corte é decidido pelo domínio (`CounterpartyNames.truncationOf`, pela função `truncation_of` do item 3), e o CNPJ base
+é o de `PayeeIdentifier.companyBase` (14 dígitos, sem máscara). Com os dois motivos, vale o CNPJ. A assinatura do
+descarte ("São diferentes") é montada pela consulta (`MERGE:` e as duas identidades em ordem, só ASCII, então a ordem do
+SQLite é a do Java), e o descarte sai por ela. Uma só consulta (`JdbcPayeeListRepository`) dá o filtro "Juntar?" e a
+contagem do chip (dentro da consulta da página) e as sugestões dos itens da página; propriedades contra a comparação de
+todos com todos e contra a assinatura de antes conferem.
 
 ### 3. O que só o Java calcula entra no SQL por função registrada na conexão
 Decisão do usuário em 2026-12-16, na parada da etapa 2 da #574 (opção A). A lista ordena pelo nome mostrado e busca em
@@ -57,7 +64,8 @@ ou o primeiro identificador) não está na resolução. Em vez de guardar esse n
 cada caminho que muda nome), o app registra em cada conexão do SQLite (`SqliteFunctions`, no `DataSource`) funções que
 chamam o mesmo código do domínio: `company_name` (o nome da empresa como o favorecido o mostra, se cabe), `lower_root`
 (o minúsculo do Java; o `lower()` do SQLite só converte ASCII, e "água" não acharia "Água"), `is_blank` (o
-`String.isBlank`) e a ordenação `JAVA` (a do `String.compareTo`). Nada é guardado, e a ordem e a busca ficam as de
+`String.isBlank`), `truncation_of` (o `CounterpartyNames.truncationOf` do "Juntar?", item 2) e a ordenação `JAVA` (a do
+`String.compareTo`). Nada é guardado, e a ordem e a busca ficam as de
 antes, o que uma propriedade contra a montagem em memória confere.
 
 A chave da contraparte continua gravada (item 1): ela é a identidade, procurada por índice; uma função não serve de
@@ -80,7 +88,8 @@ A chave da contraparte continua gravada (item 1): ela é a identidade, procurada
 ## Consequências
 - A subida depois da V26 regrava uma vez todas as resoluções (a chave é nova). No banco real, perto de 460 transações
   por ano, isso é imperceptível.
-- As etapas 2 e 3 da #574 leem a lista e o "Juntar?" por página, pela identidade gravada.
+- As etapas 2 e 3 da #574 leem a lista e o "Juntar?" por página, pela identidade gravada. O custo do "Juntar?" cresce com
+  o número de nomes (uma busca por índice por começo de nome), não com o histórico nem com o quadrado dos nomes.
 - O SQL da lista usa as funções do item 3: ele só roda numa conexão aberta pelo app (o `sqlite3` de linha de comando
   não as conhece). Banco aberto à mão para conferir a lista pede o app.
 - A heurística "Favorecidos que parecem o mesmo" não muda; muda onde ela roda (`docs/heuristicas.md`).

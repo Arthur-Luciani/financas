@@ -60,6 +60,8 @@ class PayeesFlowTest extends ClassificationFlowTest {
 		long b = payeeWithDocument(checking, "Diferente Shopping", "24356789000270", "2026-08-03");
 		JsonNode entry = payees().stream().filter(p -> p.get("id").asLong() == a).findFirst().orElseThrow();
 		String signature = list(entry.get("mergeSuggestions")).getFirst().get("signature").asString();
+		int chip = api().get("/api/payees").ok().get("mergeCount").asInt();
+		assertThat(merging()).contains(a, b);
 
 		api().post(Map.of("signature", signature), "/api/payees/merge-suggestions/dismissed").ok();
 		api().post(Map.of("signature", signature), "/api/payees/merge-suggestions/dismissed").ok();
@@ -68,6 +70,17 @@ class PayeesFlowTest extends ClassificationFlowTest {
 			assertThat(list(payees().stream().filter(p -> p.get("id").asLong() == id).findFirst().orElseThrow()
 				.get("mergeSuggestions"))).isEmpty();
 		}
+		assertThat(api().get("/api/payees").ok().get("mergeCount").asInt()).as("o chip baixa pelos dois lados")
+			.isEqualTo(chip - 2);
+		assertThat(merging()).doesNotContain(a, b);
+	}
+
+	/** Os favorecidos do filtro "Juntar?". */
+	private List<Long> merging() {
+		return list(api().get("/api/payees?filter=MERGE&limit=200").ok()).stream()
+			.filter(p -> !p.get("id").isNull())
+			.map(p -> p.get("id").asLong())
+			.toList();
 	}
 
 	@Test

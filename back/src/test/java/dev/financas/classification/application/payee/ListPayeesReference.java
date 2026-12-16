@@ -61,7 +61,7 @@ import dev.financas.classification.application.payee.ListPayeesUseCase.RuleHint;
  * ({@link TallyRepository#byCounterparty}), e só depois a página. Fica no teste como a referência da propriedade
  * ({@code PayeeListPropertyTest}): a página lida do SQL tem de ser igual à desta, item por item.
  */
-final class ListPayeesReference {
+public final class ListPayeesReference {
 
 	private final TransactionRepository transactions;
 
@@ -418,8 +418,12 @@ final class ListPayeesReference {
 		return counts.entrySet().stream().map(e -> new IdentifierCount(e.getKey().kind(), e.getKey().value(), e.getValue())).toList();
 	}
 
-	private static String mergeSignature(String identity, String other) {
-		return ListPayeesUseCase.mergeSignature(identity, other);
+	/**
+	 * A assinatura do par como o Java a montava, igual nos dois sentidos ("São diferentes" vale para os dois lados): a
+	 * referência da que o SQL monta ({@code MergeQueryTest}).
+	 */
+	public static String mergeSignature(String identity, String other) {
+		return identity.compareTo(other) <= 0 ? "MERGE:" + identity + "|" + other : "MERGE:" + other + "|" + identity;
 	}
 
 	/** A primeira contraparte informada com nome entre as transações; nula se nenhuma. */

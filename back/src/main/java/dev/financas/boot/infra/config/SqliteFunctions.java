@@ -11,6 +11,7 @@ import org.sqlite.SQLiteConnection;
 import org.sqlite.SQLiteDataSource;
 
 import dev.financas.classification.domain.company.Company;
+import dev.financas.classification.domain.payee.CounterpartyNames;
 import dev.financas.classification.domain.payee.PayeeNames;
 
 /**
@@ -25,6 +26,8 @@ import dev.financas.classification.domain.payee.PayeeNames;
  * <li>{@code is_blank(texto)}: 1 se o texto é nulo ou só tem espaço no sentido do Java ({@code String.isBlank}).</li>
  * <li>{@code company_name(fantasia, razão)}: o nome da empresa como o favorecido o mostra
  * ({@link Company#displayName(String, String)} e {@link PayeeNames#fitting}); nulo se não cabe.</li>
+ * <li>{@code truncation_of(curto, longo)}: 1 se o curto parece o longo cortado pelo banco
+ * ({@link CounterpartyNames#truncationOf}, o "Juntar?", #574, etapa 3); o SQL só acha os candidatos pelo índice.</li>
  * <li>a ordenação {@code JAVA}: a de {@code String.compareTo} (por unidade UTF-16), que é a ordem da tela; a
  * {@code BINARY} do SQLite compara por ponto de código e difere dela fora do plano básico.</li>
  * </ul>
@@ -75,6 +78,15 @@ public final class SqliteFunctions {
 				else {
 					result(name);
 				}
+			}
+		}, 2, Function.FLAG_DETERMINISTIC);
+		Function.create(connection, "truncation_of", new Function() {
+
+			@Override
+			protected void xFunc() throws SQLException {
+				boolean cut = value_type(0) != SQLITE_NULL && value_type(1) != SQLITE_NULL
+						&& CounterpartyNames.truncationOf(value_text(0), value_text(1));
+				result(cut ? 1 : 0);
 			}
 		}, 2, Function.FLAG_DETERMINISTIC);
 		Collation.create(connection, "JAVA", new Collation() {
