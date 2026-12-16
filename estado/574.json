@@ -1,19 +1,25 @@
 {
   "versao": 1,
   "issue": 574,
-  "estado": "debrief",
+  "estado": "entrega_aberta",
   "etapa": 3,
-  "desde": "2026-12-16T22:53:42.500Z",
+  "desde": "2026-12-16T22:56:42.290Z",
   "tentativas": 0,
   "entrega": "entrega/574-lista-de-favorecidos",
-  "pr": null,
+  "pr": 660,
   "painel": 7782305245,
   "sessao": "https://claude.ai/code/cse_015EoPZtV75kYgecDLh9BsnT",
   "pergunta": null,
   "resposta": null,
   "anterior": null,
-  "artefatos": [],
-  "provaDoDebrief": null,
+  "artefatos": [
+    {
+      "tipo": "debrief",
+      "url": "https://claude.ai/artifact/V2BPXucbJsJHc7drknxmAv",
+      "em": "2026-12-16T22:56:42.290Z"
+    }
+  ],
+  "provaDoDebrief": "pendente",
   "historico": [
     {
       "em": "2026-12-16T19:02:13.805Z",
@@ -132,6 +138,13 @@
       "de": "em_revisao",
       "para": "debrief",
       "evento": "mergeada",
+      "nota": "etapa 3"
+    },
+    {
+      "em": "2026-12-16T22:56:42.290Z",
+      "de": "debrief",
+      "para": "entrega_aberta",
+      "evento": "artefato",
       "nota": "etapa 3"
     }
   ]
