@@ -36,3 +36,29 @@ export const PHONE_TABS: readonly PhoneTab[] = [
   { path: '/revisar', label: 'Revisar', icon: 'review' },
   { path: '/explorar', label: 'Explorar', icon: 'explore' },
 ];
+
+/**
+ * Como a troca de tela anima (#643): `none` na mesma tela (só o mês ou um filtro mudou), `forward` e `backward` entre
+ * duas abas do celular (o conteúdo desliza na ordem das abas, com o topo e a barra parados) e `cross` no resto (o
+ * cruzamento de sempre, e todo o computador). `from` e `to` são o primeiro trecho do caminho (`mes`, `revisar`).
+ */
+export type ScreenMove = 'none' | 'cross' | 'forward' | 'backward';
+
+export function screenMove(from: string, to: string, sameScreen: boolean, phone: boolean): ScreenMove {
+  if (sameScreen) {
+    return 'none';
+  }
+  if (!phone) {
+    return 'cross';
+  }
+  const a = tabIndex(from);
+  const b = tabIndex(to);
+  if (a < 0 || b < 0 || a === b) {
+    return 'cross';
+  }
+  return b > a ? 'forward' : 'backward';
+}
+
+function tabIndex(segment: string): number {
+  return PHONE_TABS.findIndex((t) => t.path === `/${segment}`);
+}
