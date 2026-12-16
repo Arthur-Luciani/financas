@@ -1,0 +1,26 @@
+{
+  "versao": 1,
+  "issue": 574,
+  "estado": "aguardando_plano",
+  "etapa": 1,
+  "desde": "2026-12-16T19:02:13.805Z",
+  "tentativas": 0,
+  "entrega": null,
+  "pr": null,
+  "painel": 7782305245,
+  "sessao": null,
+  "pergunta": null,
+  "resposta": null,
+  "anterior": null,
+  "artefatos": [],
+  "provaDoDebrief": null,
+  "historico": [
+    {
+      "em": "2026-12-16T19:02:13.805Z",
+      "de": null,
+      "para": "aguardando_plano",
+      "evento": "iniciar",
+      "nota": "etapa 1"
+    }
+  ]
+}
