@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 574,
-  "estado": "disparada",
+  "estado": "executando",
   "etapa": 2,
-  "desde": "2026-12-16T21:07:57.754Z",
+  "desde": "2026-12-16T21:08:58.411Z",
   "tentativas": 0,
   "entrega": "entrega/574-lista-de-favorecidos",
   "pr": null,
@@ -55,6 +55,13 @@
       "de": "em_revisao",
       "para": "disparada",
       "evento": "mergeada",
+      "nota": "etapa 2"
+    },
+    {
+      "em": "2026-12-16T21:08:58.411Z",
+      "de": "disparada",
+      "para": "executando",
+      "evento": "comecei",
       "nota": "etapa 2"
     }
   ]
