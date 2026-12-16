@@ -256,3 +256,42 @@ comparar cada nome com todos os outros.
 - ADR, `docs/heuristicas.md`, `docs/dominio.md` e `docs/api.md` em dia; o PR fecha a #574 (`Closes #574`).
 
 ### Handoff
+
+- **Feito:** o "Juntar?" sai de uma consulta (`JdbcPayeeListRepository.MERGES`, um `WITH RECURSIVE`): as chaves sem
+  cadastro saltando de uma para a seguinte no índice parcial novo da resolução sem favorecido; cada nome (cadastrado ou
+  não) com mais de 20 letras gera os começos dele, de 20 letras até um a menos que ele, procurados por igualdade na chave
+  primária de `payee_identifier` e no índice parcial; o corte decidido pelo domínio (`truncation_of`, função nova em
+  `SqliteFunctions`, que chama `CounterpartyNames.truncationOf`); os pares nos dois sentidos; o mesmo CNPJ base pelo
+  índice de expressão novo; o CNPJ vale quando há os dois motivos; a assinatura montada no SQL (`SIGNATURE`) e os
+  descartes por ela. O filtro "Juntar?" e a contagem do chip entram na consulta da página (a linha do começo vem sempre,
+  com a contagem, mesmo na página vazia); as sugestões dos itens da página saem de `PayeeListRepository.merges`. O caso
+  de uso não lê mais o cadastro inteiro nem as chaves sem cadastro: só os favorecidos da página e os das sugestões deles
+  (`findByIds`). Saíram `unregisteredKeys`, o `Query.merge` e a `mergeSignature` do caso de uso (que ficou no
+  `ListPayeesReference`, como referência). Migração `V27__juntar_por_consulta.sql` (os dois índices); `HealthFlowTest`
+  com a V27. ADR-0055 (item 2 detalhado, item 3 com a função), `docs/heuristicas.md`, `docs/dominio.md` e `docs/api.md`
+  em dia.
+- **Verificado:** `PayeeListPropertyTest` (60 tentativas) com uma cadeia de cortes nova (29, 26, 21 e 20 letras, que
+  valem, e 19, que não), até 8 cadastros e de 0 a 3 pares dispensados: cada página, nos quatro filtros e nas buscas,
+  com as sugestões, o filtro "Juntar?" e o `mergeCount`, igual à da comparação de todos com todos
+  (`ListPayeesReference`). Conferido que ela reprova sem o sentido inverso dos pares e sem os descartes.
+  `MergeQueryTest`: a assinatura do SQL igual à de antes nos dois sentidos (300 tentativas) e o plano pelos índices
+  (sem `SCAN` da resolução). `SqliteFunctionsTest` (`truncation_of`), `PayeesFlowTest` (o "São diferentes" baixa o chip
+  em dois e tira os dois do filtro), `PayeePageFlowTest` sem mudança. `mvn -B clean install` (1641 testes),
+  `node tools/e2e/rodar.mjs` (88 jornadas) e `node tools/verificar.mjs` verdes; os sensores sem achado.
+- **Escala** (`ScaleFlowTest`/`ScaleManyFlowTest`, pouco → muito histórico): `GET /api/payees` de 14 para 13 comandos
+  (orçamento baixado), 27 → 27 linhas; `GET /api/payees?filter=MERGE`, medida nova, 3 comandos e 6 → 6 linhas
+  (orçamento 3). O tempo (média de 50 pedidos, medido à parte): antes, 13,9 → 16,3 ms sem filtro e 9,7 → 9,3 ms com o
+  "Juntar?"; depois, 12,8 → 16,0 ms e 9,8 → 10,3 ms. Nessa escala (poucos nomes) o tempo quase não muda; o que mudou é a
+  forma do custo: uma busca por índice por começo de nome, em vez do quadrado dos nomes e do cadastro inteiro em Java.
+- **Decisões:** os nomes que começam com este não saem por intervalo de chave, como o ADR dizia, e sim pelos começos
+  do nome longo procurados por igualdade: cada par aparece dos dois lados, então um sentido basta e a procura por
+  igualdade usa a chave primária e o índice parcial sem depender do alfabeto da chave → ADR-0055, item 2. O índice
+  parcial (`WHERE payee_id IS NULL`) foi preciso porque o da V26 cobre também as linhas com favorecido, e o salto de
+  chave em chave passaria pelas transações delas; a consulta o pede com `INDEXED BY`, porque o planejador preferia o
+  índice do favorecido. O contrato diz que o PR fecha a #574, mas o PR da etapa vai para a entrega com `Refs #574`
+  (a skill do Piloto): quem fecha é o PR final → resolvida (o PR final).
+- **Pegadinhas:** o sensor de plano lê os apelidos pelo texto do SQL: na consulta do "Juntar?" cada tabela que cresce
+  tem um apelido só dela (`uk`, `sr`), e os apelidos de `account` e `rule` da busca (`d`, `u`) não se repetem nela.
+  Um CTE usado duas vezes (o filtro e a contagem) é `MATERIALIZED`. O `ScaleFlowTest` agora mede a mesma rota com
+  outro nome (`measure(…, name, route, …)`).
+- **Pendências descobertas:** nenhuma.
