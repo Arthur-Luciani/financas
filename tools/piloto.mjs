@@ -546,7 +546,8 @@ const mesmoSha = (parecer, head) => !!parecer && !!head && head.startsWith(parec
 /**
  * Os portões do merge automático de um PR de etapa na entrega (ADR-0037, item 5), na ordem; o motivo é o primeiro
  * que falha. `daSessao` diz se quem resolve é a sessão (CI vermelho, parecer, conflito) e não o usuário ou o tempo:
- * é o que o vigia usa para retomar um PR parado. `etapaDaVez` é o número da etapa da vez na issue.
+ * é o que o vigia usa para retomar um PR parado. `etapaDaVez` é o número da etapa da vez na issue. `revisar` só vem
+ * quando o único portão que falta é o `Revisar: sim`: é o que leva o aviso ao dono (`textoDaRevisao`).
  */
 export function portao({ pr, etapaDaVez: vez, ci, comentarios = [], contrato }) {
   const nao = (motivo, daSessao = false) => ({ merge: false, motivo, daSessao });
@@ -570,7 +571,7 @@ export function portao({ pr, etapaDaVez: vez, ci, comentarios = [], contrato }) 
   if (parecer[1] !== 'aprovado') return nao('parecer do conferir-contrato reprovado', true);
   if (!mesmoSha(parecer[2], pr.head?.sha)) return nao('o parecer do conferir-contrato é de outro SHA (houve push depois)', true);
 
-  if (contrato.revisar === 'sim') return nao('Revisar: sim — espera o merge do usuário');
+  if (contrato.revisar === 'sim') return { ...nao('Revisar: sim — espera o merge do usuário'), revisar: true };
   if (contrato.revisar !== 'não') return nao('o contrato da etapa não tem Revisar: sim|não');
   return { merge: true, motivo: 'todos os portões passaram', daSessao: false };
 }
@@ -666,8 +667,17 @@ export function corpoDoPrFinal({ numero, plano, etapas, debrief = null }) {
 }
 
 // ---------- os textos na issue ----------
-// O que o App diz na issue: o painel (editado no lugar), a parada, a recusa e a entrega. Puros, com o Markdown fixado
-// nos testes: o texto é a interface com o usuário.
+// O que o App diz na issue: o painel (editado no lugar), a parada, a recusa, a entrega e o aviso do `Revisar: sim`.
+// Puros, com o Markdown fixado nos testes: o texto é a interface com o usuário.
+
+/**
+ * A menção ao dono do repositório (`@dono`), que faz o GitHub avisar no celular e por email (#654). Só vai em
+ * comentário novo (menção em texto editado não notifica, então o painel fica sem ela); sem dono, nada.
+ */
+const mencao = (dono) => (dono ? `@${dono}` : null);
+
+/** O dono do repositório (`GITHUB_REPOSITORY` = `dono/repo`): é quem o Piloto marca quando a entrega espera por ele. */
+export const donoDoRepositorio = (repo) => String(repo ?? '').split('/')[0] || null;
 
 /** Cada estado em palavras, com o emoji da primeira linha do painel. */
 const ESTADOS_NO_PAINEL = {
@@ -763,14 +773,17 @@ export function textoDoPainel(estado, issue, etapas, agora) {
 }
 
 /**
- * A parada: o título, a pergunta e o porquê, a tabela das opções (a recomendada em negrito), a resposta pronta e, num
- * `<details>`, o que já foi feito e a branch (a pergunta do próprio Piloto não tem nenhum dos dois, e fica sem ele).
+ * A parada: a menção ao dono (antes do título, para aparecer na notificação), o título, a pergunta e o porquê, a tabela
+ * das opções (a recomendada em negrito), a resposta pronta e, num `<details>`, o que já foi feito e a branch (a pergunta
+ * do próprio Piloto não tem nenhum dos dois, e fica sem ele).
  */
-export function textoDaParada(estado) {
+export function textoDaParada(estado, dono = null) {
   const p = estado.pergunta ?? {};
   const opcoes = p.opcoes ?? [];
   const recomendada = opcoes.find((o) => o.recomendada);
-  const linhas = [`<!-- piloto:parada etapa=${estado.etapa} -->`, `## ⏸️ Etapa ${estado.etapa} parada: preciso de uma decisão`, '', `**${numaLinha(p.texto)}**`];
+  const linhas = [`<!-- piloto:parada etapa=${estado.etapa} -->`];
+  if (mencao(dono)) linhas.push(`${mencao(dono)}, a etapa ${estado.etapa} parou e espera a sua decisão.`, '');
+  linhas.push(`## ⏸️ Etapa ${estado.etapa} parada: preciso de uma decisão`, '', `**${numaLinha(p.texto)}**`);
   if (p.porque) linhas.push('', p.porque);
   linhas.push('', '| | Opção |', '|---|---|');
   for (const o of opcoes) {
@@ -800,14 +813,28 @@ export function textoDaRecusa(faltas) {
 }
 
 /**
- * O aviso de entrega pronta, com o PR final (o `#N` vira link na issue); sem ele (faltou o App), o que fazer à mão.
- * Com o debrief, o link dele; sem ele, quando o estado acaba de sair de `debrief` (o prazo venceu), o aviso.
+ * O aviso de entrega pronta, com a menção ao dono e o PR final (o `#N` vira link na issue); sem ele (faltou o App), o
+ * que fazer à mão. Com o debrief, o link dele; sem ele, quando o estado acaba de sair de `debrief` (o prazo venceu), o
+ * aviso.
  */
-export function textoDaEntrega(estado) {
+export function textoDaEntrega(estado, dono = null) {
   const debrief = linkDoDebrief(estado);
   const doDebrief = debrief ? `\n\nDebrief: ${debrief}` : estado.estado === 'entrega_aberta' && (estado.historico ?? []).at(-1)?.de === 'debrief' ? '\n\nO debrief não chegou no prazo: o PR final abriu sem ele.' : '';
-  if (estado.pr) return `Entrega pronta para a sua revisão: PR #${estado.pr}.${doDebrief}`;
-  return `Entrega pronta para a sua revisão, mas o PR final não foi aberto (falta o token do App): abra \`${estado.entrega}\` → \`main\` à mão.${doDebrief}`;
+  const inicio = mencao(dono) ? `${mencao(dono)}, a entrega está pronta` : 'Entrega pronta';
+  if (estado.pr) return `${inicio} para a sua revisão: PR #${estado.pr}.${doDebrief}`;
+  return `${inicio} para a sua revisão, mas o PR final não foi aberto (falta o token do App): abra \`${estado.entrega}\` → \`main\` à mão.${doDebrief}`;
+}
+
+/** O marcador do aviso do `Revisar: sim` do PR `pr` da etapa `etapa`: é por ele que o aviso sai uma vez por PR. */
+export const marcadorDaRevisao = (etapa, pr) => `<!-- piloto:revisar etapa=${etapa} pr=${pr} -->`;
+
+/** O aviso de que o PR da etapa passou nos portões e só falta o merge do dono (`Revisar: sim`), com a menção. */
+export function textoDaRevisao({ etapa, pr, dono }) {
+  const quem = mencao(dono) ? `${mencao(dono)}, o PR` : 'O PR';
+  return [
+    marcadorDaRevisao(etapa, pr),
+    `${quem} #${pr} da etapa ${etapa} passou nos portões e espera a sua revisão: com \`Revisar: sim\`, o merge na entrega é seu.`,
+  ].join('\n');
 }
 
 const ORIGEM_EM_PALAVRAS = { discovery: 'discovery', bug: 'depois de um bug', debrief: 'debrief', avulsa: 'avulsa' };
@@ -1119,6 +1146,14 @@ async function abrirPrFinal(ctx, n, titulo, entrega, debrief = null) {
     body: corpoDoPrFinal({ numero: n, plano: textoDoPlano, etapas, debrief }),
   });
   ctx.log(`PR final aberto: ${aberto.html_url}`);
+  // A revisão pedida ao dono põe o PR em "Review requested" do GitHub; se falhar, o PR já está aberto e só fica o aviso.
+  const dono = donoDoRepositorio(ctx.repo);
+  try {
+    await final.post(`/pulls/${aberto.number}/requested_reviewers`, { reviewers: [dono] });
+    ctx.log(`PR final #${aberto.number}: revisão pedida a ${dono}.`);
+  } catch (erro) {
+    ctx.log(`::warning::PR final #${aberto.number}: não pedi a revisão de ${dono}: ${erro.message}`);
+  }
   return aberto.number;
 }
 
@@ -1201,9 +1236,9 @@ async function abrirIdeias(ctx, n, prova) {
 
 const TEXTOS = {
   prova: (_estado, _efeito, { evento, ideias }) => textoDaProva(evento.prova, ideias),
-  parada: (estado) => textoDaParada(estado),
+  parada: (estado, _efeito, { dono }) => textoDaParada(estado, dono),
   recusa: (_estado, efeito) => textoDaRecusa(efeito.faltas),
-  entrega: (estado) => textoDaEntrega(estado),
+  entrega: (estado, _efeito, { dono }) => textoDaEntrega(estado, dono),
 };
 
 const REACOES = { entendi: 'eyes', confuso: 'confused' };
@@ -1247,7 +1282,7 @@ async function fazerEfeitos(ctx, n, estado, efeitos, evento) {
         break;
       }
       case 'comentar':
-        await falar(ctx).post(`/issues/${n}/comments`, { body: TEXTOS[efeito.texto]({ ...estado, ...extra }, efeito, { evento, ideias }) });
+        await falar(ctx).post(`/issues/${n}/comments`, { body: TEXTOS[efeito.texto]({ ...estado, ...extra }, efeito, { evento, ideias, dono: donoDoRepositorio(ctx.repo) }) });
         if (efeito.texto === 'recusa') ctx.log(`::warning::#${n}: o contrato não está completo: falta ${efeito.faltas.join('; ')}`);
         break;
       case 'ideias':
@@ -1314,10 +1349,26 @@ async function isolar(ctx, rotulo, fn) {
   try { await fn(); } catch (erro) { ctx.erros.push(`${rotulo}: ${erro.message}`); ctx.log(`::error::${rotulo}: ${erro.message}`); }
 }
 
+/**
+ * O PR da etapa parado só pelo `Revisar: sim`, com a issue em revisão dele: um comentário novo na issue, com a menção ao
+ * dono e o link do PR, uma vez por PR (o marcador `marcadorDaRevisao` nos comentários). Outra avaliação do mesmo PR (o
+ * CI de outro push, outro parecer, o vigia de hora em hora) acha o marcador e não escreve de novo.
+ */
+async function avisarRevisao(ctx, avaliado, estado) {
+  if (!avaliado.portao.revisar || avaliado.pr.state !== 'open') return;
+  if (estado?.estado !== 'em_revisao' || estado.pr !== avaliado.numero) return;
+  const marcador = marcadorDaRevisao(avaliado.etapa, avaliado.numero);
+  const comentarios = await ctx.gh.lista(`/issues/${avaliado.issue}/comments`);
+  if (comentarios.some((c) => (c.body ?? '').includes(marcador))) return;
+  await falar(ctx).post(`/issues/${avaliado.issue}/comments`, { body: textoDaRevisao({ etapa: avaliado.etapa, pr: avaliado.numero, dono: donoDoRepositorio(ctx.repo) }) });
+  ctx.log(`#${avaliado.issue}: PR #${avaliado.numero} espera a revisão do dono (Revisar: sim); aviso escrito.`);
+}
+
 /** O CI terminou num PR ou saiu um parecer: se o PR de etapa passa no portão, a issue recebe o `aprovado`. */
 async function avaliarEAprovar(ctx, numero) {
   const avaliado = await avaliarPr(ctx, numero);
   if (avaliado.pr.state !== 'open') return;
+  if (avaliado.portao.revisar) await avisarRevisao(ctx, avaliado, await ctx.estados.lerEstado(avaliado.issue));
   if (!avaliado.portao.merge) { ctx.log(`PR #${numero}: sem merge (${avaliado.portao.motivo}).`); return; }
   await aplicar(ctx, avaliado.issue, { tipo: 'aprovado', numero, sha: avaliado.pr.head.sha });
 }
@@ -1335,6 +1386,7 @@ async function rodarVigia(ctx) {
         const lido = await ctx.gh.get(`/pulls/${estado.pr}`);
         pr = { ...lido, etapa: etapaDoPr(lido.body) };
         if (lido.state === 'open') avaliado = await avaliarPr(ctx, estado.pr);
+        if (avaliado) await avisarRevisao(ctx, avaliado, estado);
       }
       const planoNaMain = estado.estado === 'aguardando_plano' && !!planoDaIssue(await ctx.planos(), n);
       const evento = eventoDoVigia({ estado, aberta: issue.state === 'open', planoNaMain, pr, avaliado, agora: ctx.agora });
