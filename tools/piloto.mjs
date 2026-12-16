@@ -1358,10 +1358,16 @@ async function avisarRevisao(ctx, avaliado, estado) {
   if (!avaliado.portao.revisar || avaliado.pr.state !== 'open') return;
   if (estado?.estado !== 'em_revisao' || estado.pr !== avaliado.numero) return;
   const marcador = marcadorDaRevisao(avaliado.etapa, avaliado.numero);
-  const comentarios = await ctx.gh.lista(`/issues/${avaliado.issue}/comments`);
-  if (comentarios.some((c) => (c.body ?? '').includes(marcador))) return;
-  await falar(ctx).post(`/issues/${avaliado.issue}/comments`, { body: textoDaRevisao({ etapa: avaliado.etapa, pr: avaliado.numero, dono: donoDoRepositorio(ctx.repo) }) });
-  ctx.log(`#${avaliado.issue}: PR #${avaliado.numero} espera a revisão do dono (Revisar: sim); aviso escrito.`);
+  // O aviso que falha não segura o resto (o vigia ainda entrega o evento da issue): fica o aviso no log, e a próxima
+  // avaliação, sem o marcador, tenta de novo.
+  try {
+    const comentarios = await ctx.gh.lista(`/issues/${avaliado.issue}/comments`);
+    if (comentarios.some((c) => (c.body ?? '').includes(marcador))) return;
+    await falar(ctx).post(`/issues/${avaliado.issue}/comments`, { body: textoDaRevisao({ etapa: avaliado.etapa, pr: avaliado.numero, dono: donoDoRepositorio(ctx.repo) }) });
+    ctx.log(`#${avaliado.issue}: PR #${avaliado.numero} espera a revisão do dono (Revisar: sim); aviso escrito.`);
+  } catch (erro) {
+    ctx.log(`::warning::#${avaliado.issue}: não avisei a revisão do PR #${avaliado.numero}: ${erro.message}`);
+  }
 }
 
 /** O CI terminou num PR ou saiu um parecer: se o PR de etapa passa no portão, a issue recebe o `aprovado`. */

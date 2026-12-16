@@ -1213,6 +1213,15 @@ describe('executar: o portão e o merge', () => {
     assert.equal(gh.escritas.filter((e) => e.caminho === '/issues/299/comments').length, 1);
   });
 
+  test('o aviso de revisão que falha não segura o vigia: a issue fechada vai para concluida, e fica o aviso no log', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao() }, plano: PLANO, comentariosDaIssue: [], falharComentario: true });
+    gh.dados.issue.state = 'closed';
+    const logs = [];
+    await rodar(gh, 'schedule', {}, AMBIENTE, (m) => logs.push(m));
+    assert.ok(logs.some((m) => m.startsWith('::warning::#299: não avisei a revisão do PR #7')));
+    assert.equal(gh.dados.estados[299].estado, 'concluida');
+  });
+
   test('Revisar: sim sem a issue em revisão desse PR não avisa (o pr da sessão ainda não chegou)', async () => {
     for (const estados of [{}, { 299: emRevisao({ estado: 'executando', pr: null }) }]) {
       const gh = githubDeMentira({ estados, plano: PLANO, comentariosDaIssue: [] });
