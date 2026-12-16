@@ -20,6 +20,16 @@ class CompanyTest {
 	}
 
 	@Test
+	void theDisplayNameComesFromTheColumnsAlone() {
+		assertThat(Company.displayName("CANTINA DO PORTO", "PORTO ALIMENTOS LTDA")).isEqualTo("Cantina do Porto");
+		assertThat(Company.displayName(null, " PORTO ALIMENTOS LTDA ")).isEqualTo("Porto Alimentos Ltda");
+		assertThat(Company.displayName("  ", "PORTO ALIMENTOS LTDA")).isEqualTo("Porto Alimentos Ltda");
+		assertThat(Company.displayName("CANTINA", null)).isEqualTo("Cantina");
+		assertThat(Company.displayName(null, null)).isNull();
+		assertThat(Company.displayName(null, "  ")).isNull();
+	}
+
+	@Test
 	void cnaeClassIsTheFirstFiveDigits() {
 		assertThat(company(null, "X", "5611203").cnaeClass()).isEqualTo("56112");
 		assertThat(company(null, "X", "5611201").cnaeClass()).isEqualTo("56112");

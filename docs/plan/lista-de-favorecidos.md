@@ -172,6 +172,45 @@ empresa, as regras e as dicas de regra são lidos só para os itens da página.
 
 ### Handoff
 
+- **Feito:** `GET /api/payees` lê a página do SQL (`PayeeListRepository.page`, `JdbcPayeeListRepository`): a contagem
+  por identidade pela resolução gravada (partindo das contas, como o `JdbcTallyRepository`), o `UNION` com os
+  cadastrados sem transação, a ordem de hoje (mais transações, o nome mostrado pela ordenação `JAVA`, e no empate os
+  cadastrados por id antes dos nomes sem cadastro pela primeira transação), a busca (nome, identificadores, a chave e
+  as contas das regras, pelo `lower_root`), os filtros "Com regra" e "Sem regra", o total e o `focus` (pela posição na
+  mesma ordem) numa consulta só, com o começo da página calculado no SQL como o Java fazia. Só os itens da página são
+  montados: os grupos deles (`TallyRepository.byIdentity`, pelos índices da resolução), a janela das dicas de regra só
+  das identidades da página com 3 ou mais escolhas à mão nela (`PayeeListRepository.windowOf`), o classificador, as
+  fichas e as regras deles. A rota não chama mais o `byCounterparty` (que segue para `EditPayeesUseCase` e
+  `StandardizePayeeNamesUseCase`, fora do escopo). Funções do Java registradas em cada conexão do SQLite
+  (`SqliteFunctions`, no `DataSourceConfig` e no `TestDatabase`): `company_name`, `lower_root`, `is_blank` e a ordenação
+  `JAVA`; no domínio, `Company.displayName(fantasia, razão)` e `PayeeNames.fitting`, em TDD. ADR-0055 ganhou o item 3;
+  `docs/dominio.md` em dia; `docs/api.md` não muda (o que a rota garante é o mesmo).
+- **Verificado:** a propriedade `PayeeListPropertyTest` (60 tentativas, num app de verdade): cada página, nos quatro
+  filtros, com nove buscas (com e sem acento, documento, conta da regra, chave), páginas de 2 em todos os começos, a
+  lista inteira e o `focus` de cada favorecido, é igual à da montagem antiga (`ListPayeesReference`, no teste), com
+  nomes que empatam, acentuados, cortados, vazios, CNPJ com ficha e com nome que não cabe, descartes do "Juntar?" e um
+  cenário que pede regra. Conferido que ela reprova sem o desempate, com o `lower()` do SQLite e sem a janela das dicas.
+  `SqliteFunctionsTest`, `CompanyTest`, `PayeeNamesTest`, `PayeePageFlowTest` sem mudança de expectativa,
+  `ScaleFlowTest`/`ScaleManyFlowTest` e os sensores sem achado. `mvn -B clean install` e `node tools/verificar.mjs`
+  verdes.
+- **Escala** (`ScaleFlowTest`, `GET /api/payees`, pouco → muito histórico): antes, 15 comandos e 38 → 68 linhas
+  (`ROWS_MAY_GROW`), cerca de 10,9 → 13,9 ms por pedido; depois, 14 comandos e 33 → 33 linhas (fora do
+  `ROWS_MAY_GROW`, orçamento 14), cerca de 10,0 → 12,9 ms. O tempo, medido à parte (média de 50 pedidos), quase não muda
+  nessa escala: o agregado ainda passa pelo histórico no SQL; o que mudou é o que volta ao Java.
+- **Decisões:** a opção A da parada (`/seguir A`): funções do Java na conexão, nada guardado → ADR-0055, item 3. O nome
+  mostrado de quem tem transação vem da resolução (`payee_name`) da primeira transação com nome informado (a mesma
+  contraparte que a montagem usava); sem ela, o do cadastro pelas funções. O total e o começo da página saem da mesma
+  consulta da página (janelas `row_number` e `count`), então a rota tem uma consulta a menos.
+- **Pegadinhas:** o `lower()` do SQLite só converte ASCII, e a ordem `BINARY` (por ponto de código) difere da do Java
+  fora do plano básico: por isso as funções. A resolução refeita é pressuposto (ela já é o modelo de leitura do ADR-0055):
+  transação sem linha em `transaction_resolution` não entra na contagem. A consulta usa as funções: no `sqlite3` de
+  linha de comando ela não roda.
+- **Para a etapa 3:** as sugestões de juntar ainda comparam todos com todos em `ListPayeesUseCase.merges`, que lê o
+  cadastro inteiro em lotes e as chaves sem cadastro (`PayeeListRepository.unregisteredKeys`); o filtro "Juntar?" passa
+  a lista de quem tem sugestão para a consulta da página (`Query.merge`), e o `mergeCount` é o tamanho dela. A etapa 3
+  troca `merges` pela consulta e tira essas duas leituras; o resto da página não depende delas.
+- **Pendências descobertas:** o cadastro ainda é lido inteiro pelo "Juntar?" → #574, etapa 3.
+
 ## 3. O "Juntar?" por consulta, com o filtro e o chip (`Closes`)
 
 **Revisar:** não — os mesmos pares de hoje, com os descartes, provados por propriedade contra a comparação de todos com

@@ -75,7 +75,7 @@ class ScaleFlowTest extends FlowTest {
 			Map.entry("GET /api/transactions/{id}/resolution", 9L), Map.entry("GET /api/rules/suggestions", 12L),
 			Map.entry("GET /api/review", 11L), Map.entry("GET /api/month/{period}", 7L),
 			Map.entry("GET /api/transactions", 1L), Map.entry("GET /api/transactions/search", 5L),
-			Map.entry("GET /api/payees", 15L), Map.entry("GET /api/rules", 4L),
+			Map.entry("GET /api/payees", 14L), Map.entry("GET /api/rules", 4L),
 			Map.entry("GET /api/join-suggestions", 2L), Map.entry("GET /api/overview", 5L),
 			Map.entry("POST /api/review/{id}", 24L), Map.entry("POST /api/transactions/{id}/correction", 24L),
 			Map.entry("POST /api/history/{id}/undo", 25L));
@@ -86,8 +86,6 @@ class ScaleFlowTest extends FlowTest {
 	 */
 	static final Map<String, String> ROWS_MAY_GROW = Map.of(
 			"GET /api/transactions/search", "uma página (50) do favorecido: com pouco histórico a página não enche",
-			"GET /api/payees", "a janela fixa de 90 dias da tela: com muito histórico fora do período pedido, mais "
-					+ "favorecidos têm movimento nela",
 			"GET /api/overview", "um agregado por mês com pendente: um mês a mais, uma linha a mais");
 
 	private static final FakePluggy PLUGGY = new FakePluggy();

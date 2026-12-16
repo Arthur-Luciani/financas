@@ -8,7 +8,8 @@ status: aceito
 Aceito (2026-12-16). Origem: [#574](https://github.com/Arthur-Luciani/financas/issues/574), etapa 1 do plano
 [`lista-de-favorecidos.md`](../plan/lista-de-favorecidos.md). Aplica o [ADR-0052](0052-sensores-do-acesso-ao-banco.md),
 item 6 (a tela lê só o que mostra), e estende a resolução gravada do [ADR-0017](0017-classificacao-no-livro.md) e do
-[ADR-0012](0012-motor-de-regras.md), item 9.
+[ADR-0012](0012-motor-de-regras.md), item 9. Item 3 acrescentado em 2026-12-16, na etapa 2 (a resposta do usuário à parada
+dela).
 
 ## Contexto
 A lista de Favorecidos (`GET /api/payees`) é derivada: cada página monta todos os favorecidos em memória
@@ -49,9 +50,26 @@ por índice de expressão em `payee_identifier`. O SQL só filtra candidatos: a 
 demanda. A assinatura do descarte ("São diferentes") montada pela consulta tem de ser a de `mergeSignature`; uma
 propriedade contra a versão em Java confere.
 
+### 3. O que só o Java calcula entra no SQL por função registrada na conexão
+Decisão do usuário em 2026-12-16, na parada da etapa 2 da #574 (opção A). A lista ordena pelo nome mostrado e busca em
+minúsculas, e o nome do favorecido cadastrado sem transação (o apelido, o nome da empresa escrito pelo `DisplayNames`
+ou o primeiro identificador) não está na resolução. Em vez de guardar esse nome numa coluna (no cadastro, com gancho em
+cada caminho que muda nome), o app registra em cada conexão do SQLite (`SqliteFunctions`, no `DataSource`) funções que
+chamam o mesmo código do domínio: `company_name` (o nome da empresa como o favorecido o mostra, se cabe), `lower_root`
+(o minúsculo do Java; o `lower()` do SQLite só converte ASCII, e "água" não acharia "Água"), `is_blank` (o
+`String.isBlank`) e a ordenação `JAVA` (a do `String.compareTo`). Nada é guardado, e a ordem e a busca ficam as de
+antes, o que uma propriedade contra a montagem em memória confere.
+
+A chave da contraparte continua gravada (item 1): ela é a identidade, procurada por índice; uma função não serve de
+índice.
+
 ## Alternativas consideradas
 - **Calcular a chave no SQL.** Recusada: o SQLite não tira acento, e uma função registrada no driver valeria só para
-  quem abre o banco pelo app.
+  quem abre o banco pelo app; e a chave é procurada por índice, o que uma função não dá. Para o nome mostrado e a busca,
+  que só ordenam e filtram, a função foi aceita (item 3).
+- **Ordenar em Java os cadastrados sem transação** (o modo misto da parada da etapa 2): eles ficam sempre no fim da
+  lista (0 transações), e seriam lidos em lotes só quando a página ou a busca chega neles. Recusada: afrouxa o "lê só a
+  página" nessa cauda e deixa dois caminhos para a mesma ordem.
 - **Guardar os pares do "Juntar?"** numa tabela, reconstruída na subida. Recusada: o dado guardado fica velho, e cada
   caminho que muda nome (cadastro, juntar, separar, apagar, CNPJ, sincronização) precisaria de gancho para atualizá-la.
   A busca por ordem de chave dá os mesmos pares em milissegundos, sem nada guardado.
@@ -63,4 +81,6 @@ propriedade contra a versão em Java confere.
 - A subida depois da V26 regrava uma vez todas as resoluções (a chave é nova). No banco real, perto de 460 transações
   por ano, isso é imperceptível.
 - As etapas 2 e 3 da #574 leem a lista e o "Juntar?" por página, pela identidade gravada.
+- O SQL da lista usa as funções do item 3: ele só roda numa conexão aberta pelo app (o `sqlite3` de linha de comando
+  não as conhece). Banco aberto à mão para conferir a lista pede o app.
 - A heurística "Favorecidos que parecem o mesmo" não muda; muda onde ela roda (`docs/heuristicas.md`).
