@@ -91,13 +91,16 @@ export class SheetDrag {
     if (!sheet) {
       return;
     }
+    // pegou a folha ainda voltando ao lugar: continua de onde ela está, sem pular
+    const offset = offsetOf(sheet);
     this.settling?.();
     this.host.nativeElement.setPointerCapture?.(e.pointerId);
     sheet.style.transition = 'none';
+    sheet.style.transform = offset > 0 ? `translateY(${offset}px)` : '';
     this.drag = {
       sheet,
       pointer: e.pointerId,
-      start: e.clientY,
+      start: e.clientY - offset,
       height: sheet.getBoundingClientRect().height,
       samples: [{ y: e.clientY, t: e.timeStamp }],
     };
@@ -147,13 +150,28 @@ export class SheetDrag {
     sheet.style.transform = '';
     const done = (): void => {
       clearTimeout(timer);
-      sheet.removeEventListener('transitionend', done);
+      sheet.removeEventListener('transitionend', onEnd);
       sheet.style.transition = '';
       this.settling = null;
     };
     // o transitionend não vem se a folha já estava no lugar
     const timer = setTimeout(done, 400);
-    sheet.addEventListener('transitionend', done);
+    // o transitionend de um filho (a cor de um botão) sobe até a folha: só o da própria folha encerra
+    const onEnd = (ev: TransitionEvent): void => {
+      if (ev.target === sheet && ev.propertyName === 'transform') {
+        done();
+      }
+    };
+    sheet.addEventListener('transitionend', onEnd);
     this.settling = done;
   }
+}
+
+/** Quanto a folha está descida agora (px), pelo estilo calculado (no meio da volta, o valor da transição). */
+function offsetOf(sheet: HTMLElement): number {
+  if (typeof DOMMatrixReadOnly !== 'function') {
+    return 0;
+  }
+  const transform = getComputedStyle(sheet).transform;
+  return transform && transform !== 'none' ? Math.max(0, new DOMMatrixReadOnly(transform).m42) : 0;
 }

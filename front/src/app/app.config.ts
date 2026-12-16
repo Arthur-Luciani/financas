@@ -46,15 +46,17 @@ const TAB_MOVE = 'data-aba-vt';
 export function skipOnSameScreen({ transition, from, to }: ViewTransitionInfo): void {
   const phone = inject(Viewport).phone();
   const move = screenMove(firstSegment(from), firstSegment(to), leaf(from).routeConfig === leaf(to).routeConfig, phone);
+  // toda troca começa limpando a marca de uma troca entre abas que ainda não terminou: senão esta deslizaria também
+  const mine = ++tabMoves;
+  const root = typeof document === 'undefined' ? null : document.documentElement;
+  root?.removeAttribute(TAB_MOVE);
   if (move === 'none') {
     transition.skipTransition();
     return;
   }
-  if (move === 'cross' || typeof document === 'undefined') {
+  if (move === 'cross' || root === null) {
     return;
   }
-  const root = document.documentElement;
-  const mine = ++tabMoves;
   root.setAttribute(TAB_MOVE, move === 'forward' ? 'direita' : 'esquerda');
   // a transição pulada por uma troca seguinte termina depois que a seguinte marcou: só a última tira a marca
   const clear = (): void => {

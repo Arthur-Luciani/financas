@@ -57,6 +57,13 @@ describe('transição entre telas', () => {
     expect(run(explore, month, true).mark).toBe('esquerda');
   });
 
+  it('uma troca que começa antes do fim do deslizar das abas não herda a marca: cruza', () => {
+    expect(run(month, explore, true).mark).toBe('direita');
+    expect(run(explore, trends, true)).toEqual({ skipped: false, mark: null });
+    expect(run(month, review, true).mark).toBe('direita');
+    expect(run(month, month, true)).toEqual({ skipped: true, mark: null });
+  });
+
   it('no celular, fora das abas, cruza', () => {
     expect(run(explore, trends, true)).toEqual({ skipped: false, mark: null });
   });
