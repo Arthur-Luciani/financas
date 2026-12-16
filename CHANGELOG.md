@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.24.0](https://github.com/Arthur-Luciani/financas/compare/v1.23.0...v1.24.0) (2026-12-16)
+
+
+### Features
+
+* gestos na folha de correção e transição entre abas no celular ([#648](https://github.com/Arthur-Luciani/financas/issues/648)) ([546c9f3](https://github.com/Arthur-Luciani/financas/commit/546c9f3a590c9fa16211e66e3b2cee5a3464b6db))
+
+
+### Bug Fixes
+
+* marca do "Fora da rotina" volta ao quadrado de 16 px no celular ([#651](https://github.com/Arthur-Luciani/financas/issues/651)) ([95c3c74](https://github.com/Arthur-Luciani/financas/commit/95c3c7448ea30b21737a3f42f777e09b0f7cd0ac)), refs [#649](https://github.com/Arthur-Luciani/financas/issues/649)
+
 ## [1.23.0](https://github.com/Arthur-Luciani/financas/compare/v1.22.0...v1.23.0) (2026-12-16)
 
 
