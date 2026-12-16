@@ -83,3 +83,4 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0052](0052-sensores-do-acesso-ao-banco.md) | Sensores do acesso ao banco nos testes (leitura completa, comando repetido, plano, escala), primeiro avisando | Aceito |
 | [0053](0053-leituras-da-transacao-do-banco.md) | O que a transação do banco já leu não se relê nela: uma peça presa à transação, esquecida a cada gravação do tipo | Aceito |
 | [0054](0054-ollama-ligado-pela-bandeja.md) | O Ollama ligado pela bandeja do Cofre, e a bandeja com um programa companheiro | Aceito |
+| [0055](0055-modelo-de-leitura-do-favorecido.md) | O modelo de leitura do favorecido: a identidade da contraparte na resolução gravada, e o "Juntar?" por consulta | Aceito |

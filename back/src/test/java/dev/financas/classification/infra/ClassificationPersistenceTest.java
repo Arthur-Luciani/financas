@@ -178,9 +178,9 @@ class ClassificationPersistenceTest {
 		Transaction ofThePayee = withDocument.apply(null);
 		Transaction ofAnotherPayee = withDocument.apply(null);
 		resolutions.save(ofThePayee.id(), new Resolution(7L, "Primor", PayeeNameSource.REPORTED, "Primor",
-				NameSource.REPORTED, null, null, null));
+				NameSource.REPORTED, null, null, null, null));
 		resolutions.save(ofAnotherPayee.id(), new Resolution(8L, "Aurora", PayeeNameSource.REPORTED, "Aurora",
-				NameSource.REPORTED, null, null, null));
+				NameSource.REPORTED, null, null, null, null));
 
 		assertThat(resolutions.transactionsOfDocument("12345678000190", List.of(7L)))
 			.containsExactly(digits.id(), masked.id(), ofThePayee.id())
@@ -196,8 +196,9 @@ class ClassificationPersistenceTest {
 		Entry fact = Entry.fact(checking, new BigDecimal("-10.00"), LocalDate.of(2026, 8, 5), EntryStatus.POSTED,
 				Channel.PIX, "PIX", null);
 		Transaction tx = transactions.save(Transaction.pending(LocalDate.of(2026, 8, 5), fact, suspense));
-		Resolution first = new Resolution(null, null, null, "PIX", NameSource.REPORTED, null, null, null);
-		Resolution second = new Resolution(4L, "Beltrano", PayeeNameSource.NICKNAME, "Futebol", NameSource.RULE, 1L, 2L, 3L);
+		Resolution first = new Resolution(null, null, null, "PIX", NameSource.REPORTED, null, null, null, null);
+		Resolution second = new Resolution(4L, "Beltrano", PayeeNameSource.NICKNAME, "Futebol", NameSource.RULE, 1L, 2L, 3L,
+				"BELTRANO AUGUSTO");
 
 		resolutions.save(tx.id(), first);
 		resolutions.save(tx.id(), second);
@@ -230,15 +231,34 @@ class ClassificationPersistenceTest {
 			ids[i] = transactions.save(Transaction.pending(days[i], fact, suspense)).id();
 		}
 		// a mesma regra em duas colunas conta uma vez; a regra que sumiu do cadastro não aparece
-		resolutions.save(ids[0], new Resolution(null, null, null, "Dia 5", NameSource.RULE, naming.id(), naming.id(), null));
+		resolutions.save(ids[0], new Resolution(null, null, null, "Dia 5", NameSource.RULE, naming.id(), naming.id(), null, null));
 		resolutions.save(ids[1], new Resolution(null, null, null, "PIX", NameSource.REPORTED, null, account.id(),
-				account.id()));
-		resolutions.save(ids[2], new Resolution(null, null, null, "Dia 5", NameSource.RULE, naming.id(), 999L, null));
+				account.id(), null));
+		resolutions.save(ids[2], new Resolution(null, null, null, "Dia 5", NameSource.RULE, naming.id(), 999L, null, null));
 
 		assertThat(resolutions.ruleUses()).containsOnlyKeys(naming.id(), account.id())
 			.containsEntry(naming.id(), new ResolutionRepository.RuleUse(2, LocalDate.of(2026, 8, 5)))
 			.containsEntry(account.id(), new ResolutionRepository.RuleUse(1, LocalDate.of(2026, 9, 1)))
 			.doesNotContainKey(unused.id());
+	}
+
+	/**
+	 * A chave da contraparte tem índice (#574, etapa 1): a procura por igualdade e por intervalo (os nomes que começam
+	 * com outro, o "Juntar?" das etapas seguintes) vai pelo índice, sem varrer a tabela, que cresce com o histórico.
+	 */
+	@Test
+	void theCounterpartyKeyIsSearchedByItsIndex() {
+		for (String where : List.of("counterparty_key = :key", "counterparty_key >= :from AND counterparty_key < :to")) {
+			List<String> plan = jdbc.sql("EXPLAIN QUERY PLAN SELECT transaction_id FROM transaction_resolution WHERE " + where)
+				.query((rs, i) -> rs.getString("detail"))
+				.list();
+
+			assertThat(plan).as(where)
+				.singleElement()
+				.asString()
+				.startsWith("SEARCH transaction_resolution USING")
+				.contains("INDEX idx_transaction_resolution_counterparty_key");
+		}
 	}
 
 	@Test

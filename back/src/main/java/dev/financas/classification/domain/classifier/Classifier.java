@@ -279,7 +279,13 @@ public final class Classifier {
 		return new Resolution(payee.map(Payee::id).orElse(null), payeeName,
 				shown.map(PayeeNames.Shown::source).orElse(null), name, source,
 				naming.map(Rule::id).orElse(null), accountRule(tx, matching).map(Rule::id).orElse(null),
-				matching.stream().filter(rule -> rule.then().extraordinary()).findFirst().map(Rule::id).orElse(null));
+				matching.stream().filter(rule -> rule.then().extraordinary()).findFirst().map(Rule::id).orElse(null),
+				keyOf(reported));
+	}
+
+	/** A chave do nome informado; nula sem contraparte ou sem nome. */
+	private static String keyOf(ReportedCounterparty reported) {
+		return reported == null ? null : CounterpartyNames.key(reported.name());
 	}
 
 	/**
@@ -336,7 +342,7 @@ public final class Classifier {
 		if (payee.isPresent()) {
 			return "payee:" + payee.get().id();
 		}
-		String key = reported == null ? null : CounterpartyNames.key(reported.name());
+		String key = keyOf(reported);
 		return key == null ? null : "key:" + key;
 	}
 

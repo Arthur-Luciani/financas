@@ -90,7 +90,7 @@ class ResolutionAndMarkReadsInTransactionTest {
 	void aResolutionReadIsNotReadAgainUntilItIsSaved() {
 		long tx = save("-10.00").id();
 		long other = save("-20.00").id();
-		Resolution first = new Resolution(null, null, null, "PIX", NameSource.REPORTED, null, null, null);
+		Resolution first = new Resolution(null, null, null, "PIX", NameSource.REPORTED, null, null, null, null);
 		resolutions.save(tx, first);
 
 		inTransaction.executeWithoutResult(status -> {
@@ -104,7 +104,7 @@ class ResolutionAndMarkReadsInTransactionTest {
 				.as("o lote sai do que já se leu")
 				.isEmpty();
 
-			Resolution second = new Resolution(null, null, null, "Mercado", NameSource.MANUAL, null, null, null);
+			Resolution second = new Resolution(null, null, null, "Mercado", NameSource.MANUAL, null, null, null, null);
 			resolutions.save(tx, second);
 			assertThat(resolutions.find(tx)).contains(second);
 		});
@@ -114,7 +114,7 @@ class ResolutionAndMarkReadsInTransactionTest {
 	void onlyTheLastLotOfResolutionsStaysInTheTransaction() {
 		long a = save("-10.00").id();
 		long b = save("-20.00").id();
-		Resolution reported = new Resolution(null, null, null, "PIX", NameSource.REPORTED, null, null, null);
+		Resolution reported = new Resolution(null, null, null, "PIX", NameSource.REPORTED, null, null, null, null);
 		resolutions.save(a, reported);
 		resolutions.save(b, reported);
 
@@ -130,7 +130,7 @@ class ResolutionAndMarkReadsInTransactionTest {
 	@Test
 	void aResolutionGoneWithItsTransactionIsForgotten() {
 		Transaction gone = save("-10.00");
-		resolutions.save(gone.id(), new Resolution(null, null, null, "PIX", NameSource.REPORTED, null, null, null));
+		resolutions.save(gone.id(), new Resolution(null, null, null, "PIX", NameSource.REPORTED, null, null, null, null));
 
 		inTransaction.executeWithoutResult(status -> {
 			assertThat(resolutions.find(gone.id())).isPresent();
