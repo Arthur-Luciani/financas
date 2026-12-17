@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -87,11 +88,16 @@ class MergeQueryTest {
 			.query((rs, i) -> rs.getString("detail"))
 			.list();
 
+		// "USING INDEX" ou "USING COVERING INDEX": desde o SQLite 3.55 as chaves sem cadastro saem só do índice.
 		assertThat(plan).as("as chaves sem cadastro, de uma em uma, e os começos de nome por igualdade")
-			.contains("SEARCH uk USING INDEX idx_transaction_resolution_unregistered_key (counterparty_key>?)",
-					"SEARCH sr EXISTS USING INDEX idx_transaction_resolution_unregistered_key (counterparty_key=?)",
-					"SEARCH si USING INDEX sqlite_autoindex_payee_identifier_1 (kind=? AND value=?)",
-					"SEARCH cb USING INDEX idx_payee_identifier_company_base (<expr>=?)")
+			.anyMatch(usesIndex("SEARCH uk", "idx_transaction_resolution_unregistered_key (counterparty_key>?)"))
+			.anyMatch(usesIndex("SEARCH sr EXISTS", "idx_transaction_resolution_unregistered_key (counterparty_key=?)"))
+			.anyMatch(usesIndex("SEARCH si", "sqlite_autoindex_payee_identifier_1 (kind=? AND value=?)"))
+			.anyMatch(usesIndex("SEARCH cb", "idx_payee_identifier_company_base (<expr>=?)"))
 			.noneMatch(line -> line.matches("SCAN (uk|sr)\\b.*"));
+	}
+
+	private static Predicate<String> usesIndex(String step, String index) {
+		return line -> line.equals(step + " USING INDEX " + index) || line.equals(step + " USING COVERING INDEX " + index);
 	}
 }
