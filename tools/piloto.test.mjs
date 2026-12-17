@@ -11,6 +11,7 @@ import {
   haQuanto, lerComando, nomeDaEntrega, perguntaDoPiloto, planoDaIssue, portao, textoDaEntrega, textoDaParada, textoDaRecusa, textoDoDisparo,
   textoDoPainel, tipoDaMaioria, transicao,
   LIMITES_DA_PROVA, falaDaSessao, marcadorDaIdeia, textoDaIdeia, textoDaProva,
+  donoDoRepositorio, marcadorDaRevisao, textoDaRevisao,
 } from './piloto.mjs';
 
 /** O contrato mínimo de uma issue do Piloto (processo.md, item 3): o que o vigia exige antes de disparar. */
@@ -994,8 +995,15 @@ function githubDeMentira(estado = {}) {
     if (caminho === '/issues/299') return resposta(dados.issue);
     const outra = /^\/issues\/(\d+)$/.exec(caminho);
     if (outra && (dados.issues ?? []).some((i) => i.number === Number(outra[1]))) return resposta(dados.issues.find((i) => i.number === Number(outra[1])));
-    if (metodo === 'POST' && /^\/issues\/\d+\/comments$/.test(caminho)) return dados.falharComentario ? resposta({ message: 'erro' }, 500) : resposta({ id: proximoId++ });
+    if (metodo === 'POST' && /^\/issues\/\d+\/comments$/.test(caminho)) {
+      if (dados.falharComentario) return resposta({ message: 'erro' }, 500);
+      // Com `comentariosDaIssue`, o comentário escrito na issue passa a ser lido de volta, como o GitHub faria.
+      if (dados.comentariosDaIssue && caminho === `/issues/${dados.issue.number}/comments`) dados.comentariosDaIssue.push({ body: corpo.body, author_association: 'NONE' });
+      return resposta({ id: proximoId++ });
+    }
+    if (dados.comentariosDaIssue && caminho === `/issues/${dados.issue.number}/comments`) return resposta(dados.comentariosDaIssue);
     if (/^\/issues\/\d+\/comments$/.test(caminho)) return resposta(dados.comentarios);
+    if (metodo === 'POST' && /^\/pulls\/\d+\/requested_reviewers$/.test(caminho)) return dados.falharRevisor ? resposta({ message: 'Reviews may only be requested from collaborators' }, 422) : resposta({ number: Number(caminho.split('/')[2]) });
     if (caminho === `/pulls/${dados.pr.number}`) return resposta(dados.pr);
     if (caminho === '/pulls/50' && dados.finalAberto) {
       if (metodo === 'PATCH') dados.corpoDoFinal = corpo.body;
@@ -1177,8 +1185,53 @@ describe('executar: o portão e o merge', () => {
     assert.deepEqual(gh.escritas, []);
   });
 
-  test('Revisar: sim: espera o merge do usuário', async () => {
-    const gh = githubDeMentira({ estados: { 299: emRevisao() }, plano: PLANO });
+  test('Revisar: sim: espera o merge do usuário e avisa o dono uma vez por PR, com a menção e o link (#654)', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao() }, plano: PLANO, comentariosDaIssue: [] });
+    await rodar(gh, 'workflow_run', eventoCi);
+    assert.equal(gh.escritas.some((e) => e.caminho === '/pulls/7/merge'), false);
+    assert.equal(gravacoes(gh).length, 0);
+    const [aviso, ...outros] = gh.escritas;
+    assert.deepEqual(outros, []);
+    assert.equal(aviso.caminho, '/issues/299/comments');
+    assert.equal(aviso.token, 'Bearer p');
+    assert.equal(aviso.corpo.body, [
+      '<!-- piloto:revisar etapa=2 pr=7 -->',
+      '@o, o PR #7 da etapa 2 passou nos portões e espera a sua revisão: com `Revisar: sim`, o merge na entrega é seu.',
+    ].join('\n'));
+    // A segunda avaliação do mesmo PR: o parecer de outro push, o vigia de hora em hora e o CI de novo.
+    await rodar(gh, 'issue_comment', { issue: { number: 7, pull_request: {} }, comment: { body: aprovado().body } });
+    await rodar(gh, 'schedule', {});
+    await rodar(gh, 'workflow_run', eventoCi);
+    assert.equal(gh.escritas.filter((e) => e.caminho === '/issues/299/comments').length, 1);
+  });
+
+  test('Revisar: sim: o vigia também avisa, e o PR de outro número ganha o seu aviso', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao() }, plano: PLANO, comentariosDaIssue: [{ body: '<!-- piloto:revisar etapa=2 pr=6 -->\n@o, …', author_association: 'NONE' }] });
+    await rodar(gh, 'schedule', {});
+    assert.deepEqual(gh.escritas.filter((e) => e.caminho === '/issues/299/comments').map((e) => e.corpo.body.split('\n')[0]), ['<!-- piloto:revisar etapa=2 pr=7 -->']);
+    await rodar(gh, 'schedule', {});
+    assert.equal(gh.escritas.filter((e) => e.caminho === '/issues/299/comments').length, 1);
+  });
+
+  test('o aviso de revisão que falha não segura o vigia: a issue fechada vai para concluida, e fica o aviso no log', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao() }, plano: PLANO, comentariosDaIssue: [], falharComentario: true });
+    gh.dados.issue.state = 'closed';
+    const logs = [];
+    await rodar(gh, 'schedule', {}, AMBIENTE, (m) => logs.push(m));
+    assert.ok(logs.some((m) => m.startsWith('::warning::#299: não avisei a revisão do PR #7')));
+    assert.equal(gh.dados.estados[299].estado, 'concluida');
+  });
+
+  test('Revisar: sim sem a issue em revisão desse PR não avisa (o pr da sessão ainda não chegou)', async () => {
+    for (const estados of [{}, { 299: emRevisao({ estado: 'executando', pr: null }) }]) {
+      const gh = githubDeMentira({ estados, plano: PLANO, comentariosDaIssue: [] });
+      await rodar(gh, 'workflow_run', eventoCi);
+      assert.deepEqual(gh.escritas, []);
+    }
+  });
+
+  test('o portão que falha por outro motivo não avisa o dono', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao() }, plano: PLANO, comentarios: [], comentariosDaIssue: [] });
     await rodar(gh, 'workflow_run', eventoCi);
     assert.deepEqual(gh.escritas, []);
   });
@@ -1264,8 +1317,28 @@ describe('executar: o portão e o merge', () => {
     assert.equal(salvo.pr, 50);
     assert.equal(salvo.provaDoDebrief, 'pendente');
     const aviso = gh.escritas.find((e) => e.caminho === '/issues/299/comments');
-    assert.equal(aviso.corpo.body, `Entrega pronta para a sua revisão: PR #50.\n\nDebrief: ${URL_DEBRIEF}`);
+    assert.equal(aviso.corpo.body, `@o, a entrega está pronta para a sua revisão: PR #50.\n\nDebrief: ${URL_DEBRIEF}`);
+    const revisao = gh.escritas.find((e) => e.caminho === '/pulls/50/requested_reviewers');
+    assert.deepEqual(revisao.corpo, { reviewers: ['o'] });
+    assert.equal(revisao.token, 'Bearer p');
     assert.equal(disparos(gh).length, 0);
+  });
+
+  test('a revisão do dono que falha só avisa no log: o PR final, a entrega e o comentário seguem (#654)', async () => {
+    const gh = githubDeMentira({ falharRevisor: true, estados: { 299: emRevisao({ estado: 'debrief', pr: null }) }, issue: { number: 299, title: 'Trabalho grande', state: 'open', body: '## Etapas\n\n- [x] a\n- [x] b\n' } });
+    const logs = [];
+    await rodar(gh, 'repository_dispatch', { action: 'piloto', client_payload: { issue: 299, evento: 'artefato', dados: { tipo: 'debrief', url: URL_DEBRIEF } } }, AMBIENTE, (m) => logs.push(m));
+    assert.ok(logs.some((m) => m.startsWith('::warning::PR final #50: não pedi a revisão de o')));
+    assert.equal(gh.dados.estados[299].estado, 'entrega_aberta');
+    assert.equal(gh.dados.estados[299].pr, 50);
+    assert.match(gh.escritas.find((e) => e.caminho === '/issues/299/comments').corpo.body, /^@o, a entrega está pronta/);
+  });
+
+  test('o PR final que já existe não pede a revisão de novo', async () => {
+    const gh = githubDeMentira({ finalAberto: true, estados: { 299: emRevisao({ estado: 'debrief', pr: null }) }, issue: { number: 299, title: 'Trabalho grande', state: 'open', body: '## Etapas\n\n- [x] a\n- [x] b\n' } });
+    await rodar(gh, 'repository_dispatch', { action: 'piloto', client_payload: { issue: 299, evento: 'artefato', dados: { tipo: 'debrief', url: URL_DEBRIEF } } });
+    assert.equal(gh.escritas.some((e) => e.caminho.endsWith('/requested_reviewers')), false);
+    assert.equal(gh.dados.estados[299].pr, 50);
   });
 
   test('o prazo do debrief vencido abre o PR final sem o link, com o aviso, e não pede outra sessão', async () => {
@@ -1276,7 +1349,7 @@ describe('executar: o portão e o merge', () => {
     assert.equal(gh.dados.estados[299].estado, 'entrega_aberta');
     assert.equal(gh.dados.estados[299].pr, 50);
     assert.equal(gh.escritas.find((e) => e.caminho === '/issues/299/comments').corpo.body,
-      'Entrega pronta para a sua revisão: PR #50.\n\nO debrief não chegou no prazo: o PR final abriu sem ele.');
+      '@o, a entrega está pronta para a sua revisão: PR #50.\n\nO debrief não chegou no prazo: o PR final abriu sem ele.');
     assert.equal(disparos(gh).length, 0);
   });
 
@@ -1574,6 +1647,12 @@ describe('os textos do App na issue', () => {
     ].join('\n'));
   });
 
+  test('parada com o dono: a menção antes do título, depois do marcador (#654)', () => {
+    const texto = textoDaParada({ etapa: 2, pergunta: perguntaDoPiloto(2) }, 'dono');
+    assert.match(texto, /^<!-- piloto:parada etapa=2 -->\n@dono, a etapa 2 parou e espera a sua decisão\.\n\n## ⏸️ Etapa 2 parada: preciso de uma decisão\n/);
+    assert.equal(texto.replace('@dono, a etapa 2 parou e espera a sua decisão.\n\n', ''), textoDaParada({ etapa: 2, pergunta: perguntaDoPiloto(2) }));
+  });
+
   test('parada do próprio Piloto: sem feito nem branch, sem o <details>', () => {
     const texto = textoDaParada({ etapa: 2, pergunta: perguntaDoPiloto(2) });
     assert.match(texto, /^<!-- piloto:parada etapa=2 -->\n## ⏸️ Etapa 2 parada: preciso de uma decisão\n\n\*\*A sessão da etapa 2 caiu/);
@@ -1602,6 +1681,28 @@ describe('os textos do App na issue', () => {
       '',
       'Corrija o corpo e comente `/piloto iniciar` de novo.',
     ].join('\n'));
+  });
+
+  test('entrega com o dono: a menção abre o aviso, com o PR final ou sem ele (#654)', () => {
+    assert.equal(textoDaEntrega({ pr: 530, entrega: 'entrega/514-x' }, 'dono'), '@dono, a entrega está pronta para a sua revisão: PR #530.');
+    assert.equal(textoDaEntrega({ pr: null, entrega: 'entrega/514-x' }, 'dono'),
+      '@dono, a entrega está pronta para a sua revisão, mas o PR final não foi aberto (falta o token do App): abra `entrega/514-x` → `main` à mão.');
+  });
+
+  test('revisão: o marcador por PR, a menção e o link do PR da etapa (#654)', () => {
+    assert.equal(marcadorDaRevisao(3, 521), '<!-- piloto:revisar etapa=3 pr=521 -->');
+    assert.equal(textoDaRevisao({ etapa: 3, pr: 521, dono: 'dono' }), [
+      '<!-- piloto:revisar etapa=3 pr=521 -->',
+      '@dono, o PR #521 da etapa 3 passou nos portões e espera a sua revisão: com `Revisar: sim`, o merge na entrega é seu.',
+    ].join('\n'));
+    assert.equal(donoDoRepositorio('Arthur-Luciani/financas'), 'Arthur-Luciani');
+    assert.equal(donoDoRepositorio(undefined), null);
+  });
+
+  test('o painel nunca leva a menção: ele é editado no lugar, e menção editada não notifica (#654)', () => {
+    for (const estado of ['parada', 'em_revisao', 'entrega_aberta']) {
+      assert.doesNotMatch(textoDoPainel({ ...NO_PAINEL, estado }, ISSUE, MERGEADOS, AGORA_TEXTO), /(^|[^\p{L}\p{N}`])@/u, estado);
+    }
   });
 
   test('entrega: o PR final; sem ele, o que fazer à mão', () => {
@@ -1633,14 +1734,24 @@ describe('executar: quem fala na issue', () => {
     assert.equal(gh.escritas.find((e) => e.caminho === '/pulls').token, 'Bearer p');
     for (const caminho of ['/pulls/7/merge', '/issues/299']) assert.equal(gh.escritas.find((e) => e.caminho === caminho).token, 'Bearer t', caminho);
     assert.ok(gravacoes(gh).every((g) => g.token === 'Bearer t'));
-    assert.equal(gh.escritas.find((e) => e.caminho === '/issues/299/comments').corpo.body, `Entrega pronta para a sua revisão: PR #50.\n\nDebrief: ${URL_DEBRIEF}`);
+    assert.equal(gh.escritas.find((e) => e.caminho === '/issues/299/comments').corpo.body, `@o, a entrega está pronta para a sua revisão: PR #50.\n\nDebrief: ${URL_DEBRIEF}`);
 
     const parou = githubDeMentira({ estados: { 299: emRevisao({ estado: 'executando', pr: null }) } });
     await rodar(parou, 'repository_dispatch', { action: 'piloto', client_payload: { issue: 299, etapa: 2, evento: 'parei', dados: { pergunta: PERGUNTA } } });
     const parada = parou.escritas.find((e) => e.caminho === '/issues/299/comments');
     assert.equal(parada.token, 'Bearer p');
-    assert.match(parada.corpo.body, /^<!-- piloto:parada etapa=2 -->\n## ⏸️ Etapa 2 parada/);
+    assert.match(parada.corpo.body, /^<!-- piloto:parada etapa=2 -->\n@o, a etapa 2 parou e espera a sua decisão\.\n\n## ⏸️ Etapa 2 parada/);
     assert.match(parada.corpo.body, /Branch: `feat\/514-x`/);
+  });
+
+  test('a parada do relógio na última tentativa também marca o dono, e o painel não (#654)', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'executando', pr: null, tentativas: MAX_TENTATIVAS - 1, desde: '2026-10-27T01:00:00Z' }) } });
+    await rodar(gh, 'schedule', {});
+    assert.equal(gh.dados.estados[299].estado, 'parada');
+    const parada = gh.escritas.find((e) => e.metodo === 'POST' && e.caminho === '/issues/299/comments');
+    assert.match(parada.corpo.body, /^<!-- piloto:parada etapa=2 -->\n@o, a etapa 2 parou e espera a sua decisão\.\n\n## ⏸️ Etapa 2 parada: preciso de uma decisão\n\n\*\*A sessão da etapa 2 caiu/);
+    const painel = gh.escritas.find((e) => e.metodo === 'PATCH' && e.caminho === '/issues/comments/77');
+    assert.doesNotMatch(painel.corpo.body, /@o\b/);
   });
 
   test('sem o token do App: fala com o GITHUB_TOKEN, avisa uma vez e não abre o PR final', async () => {

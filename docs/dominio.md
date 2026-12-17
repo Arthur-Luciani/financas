@@ -197,8 +197,16 @@ flowchart LR
 - **Origem da classificação**: `AUTO` (o app, sem regra), `RULE` (uma regra), `MANUAL` (o usuário).
 - **Reaplicar**: ao fim de cada alteração, o app classifica as pendentes; mudar o cadastro reaplica só nas pendentes,
   e as já classificadas ficam onde estão (ADR-0033, item 3). O desfazer não reaplica: só restaura.
-- **Resolução**: para cada transação, o favorecido, o nome e as regras que ela seguiu, gravados para as telas só
-  lerem.
+- **Resolução**: para cada transação, o favorecido, o nome, as regras que ela seguiu e a chave do nome informado
+  pela fonte, gravados para as telas só lerem. A **identidade** de quem está do outro lado é o favorecido, senão a
+  chave do nome sem cadastro, a mesma que o classificador dá; é por ela que a lista de Favorecidos agrupa e procura no
+  banco (ADR-0055).
+- **Lista de Favorecidos por página** (ADR-0055): a contagem por identidade, a ordem (mais transações, depois o nome
+  mostrado), a busca e os filtros saem do banco, pela resolução; só os itens da página são montados (o movimento, as
+  dicas de regra, a ficha e as regras de cada um). O nome mostrado é o da resolução da primeira transação com nome
+  informado; sem ela, o do cadastro (apelido, nome da empresa ou o primeiro identificador). As sugestões de juntar, o
+  filtro "Juntar?" e a contagem do chip também saem do banco, por consulta e sem pares guardados: os começos de cada
+  nome com 20 letras ou mais procurados entre os nomes, e o mesmo CNPJ base, sem os pares dispensados.
 - **Prévia**: o que uma regra criada, editada ou apagada muda antes de gravar; "aplicar também" leva junto as já
   classificadas escolhidas.
 
@@ -464,6 +472,7 @@ erDiagram
         INTEGER name_rule_id
         INTEGER account_rule_id
         INTEGER extraordinary_rule_id
+        TEXT counterparty_key
     }
     review_mark {
         INTEGER transaction_id PK

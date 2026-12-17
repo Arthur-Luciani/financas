@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
 
+import dev.financas.boot.infra.config.SqliteFunctions;
 import dev.financas.boot.support.sensors.JdbcObserver;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -48,7 +49,7 @@ public final class TestDatabase {
 		Path db = TemplateDatabase.copyTo(dir);
 		SQLiteConfig config = new SQLiteConfig();
 		config.enforceForeignKeys(true);
-		SQLiteDataSource dataSource = new SQLiteDataSource(config);
+		SQLiteDataSource dataSource = SqliteFunctions.dataSource(config);
 		dataSource.setUrl("jdbc:sqlite:" + db);
 		return dataSource;
 	}

@@ -176,13 +176,14 @@ public class JdbcResolutionRepository implements ResolutionRepository {
 		reads.wrote(KIND, List.of(transactionId));
 		jdbc.sql("""
 				INSERT INTO transaction_resolution (transaction_id, payee_id, payee_name, payee_name_source, name, name_source,
-				    name_rule_id, account_rule_id, extraordinary_rule_id)
-				VALUES (:id, :payeeId, :payeeName, :payeeNameSource, :name, :nameSource, :nameRuleId, :accountRuleId, :extraordinaryRuleId)
+				    name_rule_id, account_rule_id, extraordinary_rule_id, counterparty_key)
+				VALUES (:id, :payeeId, :payeeName, :payeeNameSource, :name, :nameSource, :nameRuleId, :accountRuleId, :extraordinaryRuleId,
+				    :counterpartyKey)
 				ON CONFLICT (transaction_id) DO UPDATE SET payee_id = excluded.payee_id,
 				    payee_name = excluded.payee_name, payee_name_source = excluded.payee_name_source,
 				    name = excluded.name, name_source = excluded.name_source,
 				    name_rule_id = excluded.name_rule_id, account_rule_id = excluded.account_rule_id,
-				    extraordinary_rule_id = excluded.extraordinary_rule_id""")
+				    extraordinary_rule_id = excluded.extraordinary_rule_id, counterparty_key = excluded.counterparty_key""")
 			.param("id", transactionId)
 			.param("payeeId", r.payeeId())
 			.param("payeeName", r.payeeName())
@@ -192,6 +193,7 @@ public class JdbcResolutionRepository implements ResolutionRepository {
 			.param("nameRuleId", r.nameRuleId())
 			.param("accountRuleId", r.accountRuleId())
 			.param("extraordinaryRuleId", r.extraordinaryRuleId())
+			.param("counterpartyKey", r.counterpartyKey())
 			.update();
 	}
 
@@ -199,7 +201,7 @@ public class JdbcResolutionRepository implements ResolutionRepository {
 		return new Resolution(longOrNull(rs, "payee_id"), rs.getString("payee_name"),
 				sourceOrNull(rs.getString("payee_name_source")), rs.getString("name"),
 				NameSource.valueOf(rs.getString("name_source")), longOrNull(rs, "name_rule_id"),
-				longOrNull(rs, "account_rule_id"), longOrNull(rs, "extraordinary_rule_id"));
+				longOrNull(rs, "account_rule_id"), longOrNull(rs, "extraordinary_rule_id"), rs.getString("counterparty_key"));
 	}
 
 	private static PayeeNameSource sourceOrNull(String value) {

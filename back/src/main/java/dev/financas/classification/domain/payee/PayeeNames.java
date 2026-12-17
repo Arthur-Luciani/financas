@@ -49,6 +49,11 @@ public final class PayeeNames {
 			.orElseGet(() -> new Shown(DisplayNames.of(description), PayeeNameSource.REPORTED));
 	}
 
+	/** O nome da empresa, se cabe como nome mostrado (o limite do apelido); vazio se não cabe ou se é nulo. */
+	public static Optional<String> fitting(String companyName) {
+		return Optional.ofNullable(companyName).filter(PayeeNames::fits);
+	}
+
 	/** O nome da empresa cabe como nome mostrado (o limite do apelido)? */
 	private static boolean fits(String name) {
 		return name != null && name.length() <= Payee.MAX_NICKNAME_LENGTH;

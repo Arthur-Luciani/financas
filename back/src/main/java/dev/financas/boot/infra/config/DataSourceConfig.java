@@ -52,7 +52,8 @@ public class DataSourceConfig {
 		sqliteConfig.setGetGeneratedKeys(true);
 		sqliteConfig.enforceForeignKeys(true);
 
-		SQLiteDataSource dataSource = new SQLiteDataSource(sqliteConfig);
+		// as funções do Java que o SQL da lista de Favorecidos usa (ADR-0055, item 3), em cada conexão
+		SQLiteDataSource dataSource = SqliteFunctions.dataSource(sqliteConfig);
 		dataSource.setUrl("jdbc:sqlite:" + dbPath);
 
 		log.info("Banco SQLite: {}", dbPath);
