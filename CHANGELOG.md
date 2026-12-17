@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.25.0](https://github.com/Arthur-Luciani/financas/compare/v1.24.0...v1.25.0) (2026-12-17)
+
+
+### Features
+
+* melhoria: modelo de leitura da lista de Favorecidos ([#574](https://github.com/Arthur-Luciani/financas/issues/574)) ([#660](https://github.com/Arthur-Luciani/financas/issues/660)) ([4ded39d](https://github.com/Arthur-Luciani/financas/commit/4ded39d5de40b991e738bcedc9639651b898d2c8))
+* o Piloto marca o dono do repositório quando a entrega espera por ele ([#662](https://github.com/Arthur-Luciani/financas/issues/662)) ([e6a3604](https://github.com/Arthur-Luciani/financas/commit/e6a360450a9db34df55048aa4c4bad813e52ded3))
+
 ## [1.24.0](https://github.com/Arthur-Luciani/financas/compare/v1.23.0...v1.24.0) (2026-12-16)
 
 
