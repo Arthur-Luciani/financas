@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.25.1](https://github.com/Arthur-Luciani/financas/compare/v1.25.0...v1.25.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **piloto:** a parada passa o texto da sessão pelo filtro de menções e comentários ([#666](https://github.com/Arthur-Luciani/financas/issues/666)) ([b0c870f](https://github.com/Arthur-Luciani/financas/commit/b0c870f18238915fd0f9ebe59dec6a3edf61a2d3)), refs [#661](https://github.com/Arthur-Luciani/financas/issues/661)
+
 ## [1.25.0](https://github.com/Arthur-Luciani/financas/compare/v1.24.0...v1.25.0) (2026-12-17)
 
 
