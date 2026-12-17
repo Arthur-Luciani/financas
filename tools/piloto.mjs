@@ -783,19 +783,21 @@ export function textoDaParada(estado, dono = null) {
   const recomendada = opcoes.find((o) => o.recomendada);
   const linhas = [`<!-- piloto:parada etapa=${estado.etapa} -->`];
   if (mencao(dono)) linhas.push(`${mencao(dono)}, a etapa ${estado.etapa} parou e espera a sua decisão.`, '');
-  linhas.push(`## ⏸️ Etapa ${estado.etapa} parada: preciso de uma decisão`, '', `**${numaLinha(p.texto)}**`);
-  if (p.porque) linhas.push('', p.porque);
+  linhas.push(`## ⏸️ Etapa ${estado.etapa} parada: preciso de uma decisão`, '', `**${numaLinha(marcacaoDaSessao(p.texto))}**`);
+  if (p.porque) linhas.push('', marcacaoDaSessao(p.porque));
   linhas.push('', '| | Opção |', '|---|---|');
   for (const o of opcoes) {
-    linhas.push(o.recomendada ? `| **${o.letra}** | **${naCelula(o.texto)}** (recomendada) |` : `| ${o.letra} | ${naCelula(o.texto)} |`);
+    const letra = naCelula(marcacaoDaSessao(o.letra));
+    const texto = naCelula(marcacaoDaSessao(o.texto));
+    linhas.push(o.recomendada ? `| **${letra}** | **${texto}** (recomendada) |` : `| ${letra} | ${texto} |`);
   }
   linhas.push('', recomendada
-    ? `Responda \`/seguir ${recomendada.letra}\` (ou \`/seguir\` e o que quiser dizer).`
+    ? `Responda \`/seguir ${noCodigo(recomendada.letra)}\` (ou \`/seguir\` e o que quiser dizer).`
     : 'Responda `/seguir` e a letra da opção (ou o que quiser dizer).');
   if (p.feito || p.branch) {
     linhas.push('', '<details><summary>O que já foi feito</summary>', '');
-    if (p.feito) linhas.push(p.feito);
-    if (p.branch) linhas.push(...(p.feito ? [''] : []), `Branch: \`${p.branch}\``);
+    if (p.feito) linhas.push(marcacaoDaSessao(p.feito));
+    if (p.branch) linhas.push(...(p.feito ? [''] : []), `Branch: \`${noCodigo(p.branch)}\``);
     linhas.push('', '</details>');
   }
   return linhas.join('\n');
@@ -847,11 +849,38 @@ const DESTINO_EM_PALAVRAS = { nao_sabia: 'eu não sabia', estranho: 'o sistema e
  * O `@` depois de letra ou número (um email) não é menção, e fica.
  */
 export function falaDaSessao(texto) {
-  return numaLinha(String(texto ?? '').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<!--|-->/g, ' '))
+  return numaLinha(semComentario(texto))
     .replace(/`/g, "'")
-    .replace(/(^|[^\p{L}\p{N}])@([A-Za-z0-9][A-Za-z0-9-]*(?:\/[A-Za-z0-9._-]+)?)/gu, '$1`@$2`')
+    .replace(MENCAO, '$1`@$2`')
     .replace(/\s{2,}/g, ' ');
 }
+
+/** A menção do GitHub (`@nome` ou `@org/time`); o `@` depois de letra ou número (um email) não é menção. */
+const MENCAO = /(^|[^\p{L}\p{N}])@([A-Za-z0-9][A-Za-z0-9-]*(?:\/[A-Za-z0-9._-]+)?)/gu;
+/** Sem comentário HTML, nem um `<!--` ou `-->` solto. */
+const semComentario = (texto) => String(texto ?? '').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<!--|-->/g, ' ');
+/** Um trecho de código (crases de abertura e de fechamento do mesmo tamanho), como o Markdown os pareia. */
+const TRECHO_DE_CODIGO = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g;
+
+/**
+ * O texto livre da sessão na parada (#661): como o `falaDaSessao`, sem comentário HTML e com cada menção fora de código
+ * entre crases, mas guardando as quebras de linha (o `feito`) e os trechos de código (o `/seguir A` da pergunta do
+ * próprio Piloto). Só a crase solta vira aspas simples: ela casaria com a da menção e a deixaria de fora.
+ */
+function marcacaoDaSessao(texto) {
+  const limpo = semComentario(texto);
+  let saida = '';
+  let desde = 0;
+  const fora = (trecho) => trecho.replace(/`/g, "'").replace(MENCAO, '$1`@$2`').replace(/[ \t]{2,}/g, ' ');
+  for (const m of limpo.matchAll(TRECHO_DE_CODIGO)) {
+    saida += fora(limpo.slice(desde, m.index)) + m[0];
+    desde = m.index + m[0].length;
+  }
+  return (saida + fora(limpo.slice(desde))).replace(/[ \t]+$/gm, '');
+}
+
+/** O texto da sessão que vai dentro de um trecho de código da parada (a branch, a letra no `/seguir`). */
+const noCodigo = (texto) => numaLinha(texto).replace(/`/g, "'");
 
 /** O marcador do corpo da ideia aberta para a questão `q` da prova `id`: é por ele que a mesma ideia não se repete. */
 export const marcadorDaIdeia = (id, q) => `<!-- piloto:ideia prova=${id} questao=${q} -->`;

@@ -1666,6 +1666,36 @@ describe('os textos do App na issue', () => {
     assert.ok(texto.includes('| **A** | **manter porque x \\| y** (recomendada) |'));
   });
 
+  test('parada com menção e comentário HTML vindos da sessão: a menção entre crases, o comentário some (#661)', () => {
+    const pergunta = {
+      texto: 'Falo com @fulano? <!-- piloto:painel -->',
+      porque: 'O @org/time decide <!-- solto',
+      opcoes: [{ letra: 'A', texto: 'pedir a @fulano --> já', recomendada: true }, { letra: 'B', texto: 'não', recomendada: false }],
+      feito: 'Linha 1 com @fulano\nLinha 2 com `código @dentro` e ` solta <!-- x -->\nfim',
+      branch: 'feat/661-`x`',
+    };
+    const texto = textoDaParada({ etapa: 1, pergunta }, 'dono');
+    assert.ok(texto.includes('**Falo com `@fulano`?**'));
+    assert.ok(texto.includes('\nO `@org/time` decide solto\n'));
+    assert.ok(texto.includes('| **A** | **pedir a `@fulano` já** (recomendada) |'));
+    assert.ok(texto.includes("Linha 1 com `@fulano`\nLinha 2 com `código @dentro` e ' solta\nfim"));
+    assert.ok(texto.includes("Branch: `feat/661-'x'`"));
+    assert.equal(texto.match(/<!--/g).length, 1, 'só o marcador do Piloto');
+    assert.ok(!texto.includes('-->', texto.indexOf('\n')));
+    const foraDeCodigo = texto.replace(/(`+)[\s\S]*?\1/g, '');
+    assert.deepEqual(foraDeCodigo.match(/@[\w/-]+/g), ['@dono'], 'nenhuma menção fora de código além do dono');
+  });
+
+  test('parada do próprio Piloto e menção ao dono saem como antes (#661)', () => {
+    const texto = textoDaParada({ etapa: 2, pergunta: perguntaDoPiloto(2) }, 'dono');
+    const p = perguntaDoPiloto(2);
+    assert.ok(texto.startsWith('<!-- piloto:parada etapa=2 -->\n@dono, a etapa 2 parou e espera a sua decisão.\n\n'));
+    assert.ok(texto.includes(`**${p.texto}**`));
+    assert.ok(texto.includes(`\n${p.porque}\n`));
+    assert.ok(texto.includes('| **A** | **tentar de novo (`/seguir A`)** (recomendada) |'));
+    assert.ok(texto.includes('| B | pausar e olhar à mão (`/piloto pausar`) |'));
+  });
+
   test('parada sem recomendada pede a letra', () => {
     const texto = textoDaParada({ etapa: 1, pergunta: { texto: 'A ou B?', opcoes: [{ letra: 'A', texto: 'a' }, { letra: 'B', texto: 'b' }] } });
     assert.ok(texto.includes('Responda `/seguir` e a letra da opção (ou o que quiser dizer).'));
