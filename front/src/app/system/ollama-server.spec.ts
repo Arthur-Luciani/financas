@@ -26,7 +26,10 @@ describe('servidor do Ollama', () => {
     await settle();
   }
 
+  // Com o setTimeout falso, o agendador do Angular (corrida entre setTimeout e requestAnimationFrame) só roda
+  // quando o relógio anda: desde o jsdom 31.3 o requestAnimationFrame também anda pelo setTimeout.
   async function settle(): Promise<void> {
+    await vi.advanceTimersByTimeAsync(0);
     await fixture.whenStable();
     fixture.detectChanges();
   }
