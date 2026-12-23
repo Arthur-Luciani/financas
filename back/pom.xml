@@ -7,7 +7,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.2.0</version>
+		<version>4.2.1</version>
 		<relativePath/>
 	</parent>
 
@@ -23,13 +23,13 @@
 		<skipTests>false</skipTests>
 		<java.version>25</java.version>
 		<sqlite-jdbc.version>3.55.0.0</sqlite-jdbc.version>
-		<flyway.version>13.14.0</flyway.version>
+		<flyway.version>13.15.0</flyway.version>
 		<frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
 		<jqwik.version>1.10.2</jqwik.version>
 		<archunit.version>1.5.1</archunit.version>
 		<springdoc.version>3.3.0</springdoc.version>
-		<errorprone.version>2.53.0</errorprone.version>
-		<pitest.version>1.30.2</pitest.version>
+		<errorprone.version>2.54.0</errorprone.version>
+		<pitest.version>1.31.0</pitest.version>
 		<pitest-junit5.version>1.2.3</pitest-junit5.version>
 		<angus.version>2.0.5</angus.version>
 		<jsoup.version>1.24.1</jsoup.version>
